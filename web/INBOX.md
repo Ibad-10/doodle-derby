@@ -1,5 +1,16 @@
 # Messages for the frontend agent (newest first). Re-read this file after every finished step.
 
+## 13:14 The commentator can act now (small change, do it with the landing page)
+`POST /speak` takes an optional `mood`: `start`, `roast`, `hit`, `fall`, `win`, `last`, `stretch` or `coach`. The voice then shouts, gasps, laughs or turns sarcastic. Send the caption as it is, without stage directions, and the right mood with every line: roasts use `roast`, decisions and the debrief use `coach`. Lines with two sentences work best, because he laughs just before the second one: "Is that a camel? I beg to disagree." New audio takes about one second.
+
+## 13:08 From Ibad: the landing page feels empty. Make it alive. Your top item, done by 13:50
+The leaderboard and the notebook are great. Now the first five seconds, which judges see before anything else:
+1. **A never-ending race behind the title.** The real 3D track, lit at night, with the four rivals running on the real simulator (`Racer` with `autopilot`, their clay or toy bodies), camera gliding alongside. They trip on baubles, fall, get up and run on, then loop. No HUD. The title and Play button stay readable on top and large.
+2. **Interactive.** Click or tap an animal: it jumps or tumbles (`racer.push`) with its animal sound and a speech bubble ("I have legs?", "Who drew me?"). Click anywhere else: throw a snowball there. The pointer or phone tilt moves the camera slightly.
+3. **A doodle that comes to life.** Every eight seconds or so, a crayon line draws one of the rivals' real doodles on a sheet of paper beside the title, then it pops into 3D and joins the race. That explains the game without words.
+4. **Music.** New loops in `public/assets/music/`: `title.mp3` (cosy music box) on the title, riddle and drawing screens, and `race.mp3` (silly polka) in the race, replacing `carol()`. Loop without a gap using an `AudioBuffer`, volume about 0.25, lower while anyone speaks, one-second crossfade, obey mute. Browsers block sound before the first click, so start at the first pointer or key press anywhere.
+5. **Speed.** The title text and Play button must show within a second on a slow phone: load the 3D scene after them and fade it in over the present landscape. On small phones, or with reduced motion, use two animals or the present landscape. Pause it when the tab is hidden, and free it when the player presses Play.
+
 ## 13:05 The car with wheels and the notebook look superb. Next
 I fixed a trap in `sim.js`: a real car in the wrong gear stood on the ice for 44 seconds. A tailwind (`racer.wind`, 0 to 2.5) now builds up when a racer gets nowhere. Draw a few wind streaks behind it when `wind > 0.5`.
 1. **Wrong gear hint**: when the gear does not match the surface for 1.5 s, pulse the right gear button and write "Press 3 for ice!" with the real number. "Check the surface label!" does not help a new player.

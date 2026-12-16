@@ -252,6 +252,19 @@ FIRST = "Captain Baron Professor Duchess Sergeant Doctor Admiral Lady Sir Count 
 LAST = ["Mince Pie", "Tinsel", "Snowboots", "Figgy", "Jingles", "Sprout", "Crackers", "Nutmeg", "Puddings", "Mittens", "Baubles", "Gravy", "Icicle", "Marzipan", "Wobble", "Eggnog"]
 
 
+# Directions for the voice: how the line starts, and the reaction before its punchline.
+MOODS = {"start": ("[excited]", "[shouts]"), "roast": ("[sarcastic]", "[laughs]"), "hit": ("[shouts]", "[laughs]"), "fall": ("[gasps]", "[laughs]"),
+         "win": ("[shouts]", "[excited]"), "last": ("[sighs]", "[mischievously]"), "stretch": ("[excited]", "[shouts]"), "coach": ("[curious]", "[mischievously]")}
+
+
+def perform(text, mood=""):
+    """Plain caption in, acted line out. The game shows the caption and plays this."""
+    text = re.sub(r"\[[^\]]*\]|[\[\]]", " ", text)
+    first, *rest = re.split(r"(?<=[.!?])\s+", " ".join(text.split()))
+    opening, punch = MOODS.get(mood) or (("[excited]", "[laughs]") if "!" in text else ("[mischievously]", "[laughs]"))
+    return " ".join([opening, first, *rest[:-1], *([punch, rest[-1]] if rest else [])])
+
+
 def claim(store, key, cap):
     """Take one of cap slots. Each slot is written only if it is free, so parallel requests cannot share one."""
     n = store.get(key, 0)

@@ -129,6 +129,7 @@ function readDrawing(img) {
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height
   if (!iw || !ih) return null
 
+  const T = [], mark = (k) => T.push(k, +now().toFixed(1)); mark('start')
   // coarse pass: paper colour and where the ink is
   const A = 128
   let c = canvas(A, A), g = c.getContext('2d', { willReadFrequently: true })
@@ -171,6 +172,7 @@ function readDrawing(img) {
   const other = ranked.find((b) => far(b.c, main) > 110 && b.n > 0.05 * ranked[0].n)
   const second = other ? other.c : mix(main, [0, 0, 0], 0.35)
 
+  mark('ink')
   // close small gaps, fill what the strokes enclose (flood the outside, invert), keep the strokes themselves chunky
   const dInk = distanceTo(ink, W, H, 1)
   const outside = new Uint8Array(n), stack = new Int32Array(n)
@@ -194,13 +196,18 @@ function readDrawing(img) {
   }
   let { f: filled, inside: inner } = enclose(3.5)
   // How surrounded each pixel is: in how many of 8 directions ink lies ahead.
-  const count = new Uint8Array(n), hit = new Uint8Array(n)
+  const count = new Uint8Array(n), hit = new Uint8Array(n), onInk = new Uint8Array(n)
+  for (let i = 0; i < n; i++) if (dInk[i] <= 1.5) onInk[i] = 1
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
-    const o = dy * W + dx, up = o < 0
-    for (let k = 0; k < n; k++) {
-      const i = up ? k : n - 1 - k, x = (i % W) + dx, y = ((i / W) | 0) + dy
-      hit[i] = dInk[i] <= 1.5 || (x >= 0 && x < W && y >= 0 && y < H && hit[i + o]) ? 1 : 0
-      count[i] += hit[i]
+    // sweep against the direction, so the pixel ahead is already known
+    const o = dy * W + dx, ys = dy > 0 ? -1 : 1, xs = dx > 0 ? -1 : 1
+    for (let yy = 0, y = dy > 0 ? H - 1 : 0; yy < H; yy++, y += ys) {
+      const rowAhead = y + dy >= 0 && y + dy < H
+      for (let xx = 0, x = dx > 0 ? W - 1 : 0; xx < W; xx++, x += xs) {
+        const i = y * W + x, h = onInk[i] || (rowAhead && x + dx >= 0 && x + dx < W && hit[i + o]) ? 1 : 0
+        hit[i] = h
+        count[i] += h
+      }
     }
   }
   let ringed = 0
@@ -227,6 +234,7 @@ function readDrawing(img) {
   const shape = new Uint8Array(n)
   for (let i = 0; i < n; i++) if (filled[i] || dInk[i] <= 1.3 || (dInk[i] <= thick && (!dCore || dCore[i] > thick + 3))) shape[i] = 1
 
+  mark('fill')
   // biggest piece plus the pieces that nearly touch it
   const label = new Int32Array(n), sizes = [0]
   let sp = 0
@@ -248,9 +256,11 @@ function readDrawing(img) {
   }
   let big = 1
   for (let id = 2; id < sizes.length; id++) if (sizes[id] > sizes[big]) big = id
-  const dBig = distanceTo(label, W, H, big)
   const near = new Float32Array(sizes.length).fill(1e9)
-  for (let i = 0; i < n; i++) if (label[i] && dBig[i] < near[label[i]]) near[label[i]] = dBig[i]
+  if (sizes.length > 2) {
+    const dBig = distanceTo(label, W, H, big)
+    for (let i = 0; i < n; i++) if (label[i] && dBig[i] < near[label[i]]) near[label[i]] = dBig[i]
+  }
   let area = 0
   const bb = { x0: W, y0: H, x1: 0, y1: 0 }
   for (let i = 0; i < n; i++) {
@@ -263,10 +273,12 @@ function readDrawing(img) {
   }
   if (area < 40) return null
 
+  mark('pieces')
   // depth field: distance to the outline, lightly smoothed; and the plush body it implies
   const D = boxBlur(distanceTo(shape, W, H, 0), W, H, 1)
   const B = balloon(D, W, H)
 
+  mark('balloon')
   // colours: a clear tint of the main colour for the faces, the main colour itself for the sides
   const hi = Math.max(main[0], main[1], main[2]), lo = Math.min(main[0], main[1], main[2])
   const grey = hi < 80 && hi - lo < 0.35 * hi // black or grey ink has no colour of its own: use warm felt
@@ -284,54 +296,60 @@ function readDrawing(img) {
   }
   const sideSoft = boxBlur(side, W, H, 1)
 
+  mark('side')
   // texture: the player's strokes over those colours
-  const q = Math.min(640 / Math.max(W, H), 4), TW = Math.round(W * q), TH = Math.round(H * q)
+  const q = Math.min(576 / Math.max(W, H), 4), TW = Math.round(W * q), TH = Math.round(H * q)
   const tex = canvas(TW, TH), tg = tex.getContext('2d', { willReadFrequently: true })
   tg.drawImage(img, src[0], src[1], src[2], src[3], 0, 0, TW, TH)
   const im = tg.getImageData(0, 0, TW, TH), p = im.data
+  mark('tex-read')
   // Ink coverage per pixel. A soft stroke edge is ink mixed with paper: its coverage is its distance from the
-  // paper colour relative to the strongest ink nearby, and its true colour is found by taking the paper back out.
-  const TN = TW * TH, off = new Float32Array(TN), row = new Float32Array(TN), peak = new Float32Array(TN)
-  const paperRGB = [bg.r, bg.g, bg.b]
+  // paper colour relative to the strongest ink nearby (found on the small working image), and its true colour is
+  // found by taking the paper back out.
+  const paperRGB = [bg.r, bg.g, bg.b], strong = new Float32Array(n), peak = new Float32Array(n)
   if (!bg.clear) {
-    for (let i = 0, j = 0; i < TN; i++, j += 4) off[i] = (p[j + 3] / 255) * Math.max(Math.abs(p[j] - bg.r), Math.abs(p[j + 1] - bg.g), Math.abs(p[j + 2] - bg.b)) / 255
-    for (let y = 0; y < TH; y++) for (let x = 0, i = y * TW; x < TW; x++, i++) {
-      let m = off[i]
-      if (x > 0 && off[i - 1] > m) m = off[i - 1]
-      if (x > 1 && off[i - 2] > m) m = off[i - 2]
-      if (x < TW - 1 && off[i + 1] > m) m = off[i + 1]
-      if (x < TW - 2 && off[i + 2] > m) m = off[i + 2]
-      row[i] = m
-    }
-    for (let y = 0; y < TH; y++) for (let x = 0, i = y * TW; x < TW; x++, i++) {
-      let m = row[i]
-      if (y > 0 && row[i - TW] > m) m = row[i - TW]
-      if (y > 1 && row[i - 2 * TW] > m) m = row[i - 2 * TW]
-      if (y < TH - 1 && row[i + TW] > m) m = row[i + TW]
-      if (y < TH - 2 && row[i + 2 * TW] > m) m = row[i + 2 * TW]
-      peak[i] = m
+    for (let i = 0, j = 0; i < n; i++, j += 4) strong[i] = (px[j + 3] / 255) * Math.max(Math.abs(px[j] - bg.r), Math.abs(px[j + 1] - bg.g), Math.abs(px[j + 2] - bg.b)) / 255
+    for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
+      peak[i] = Math.max(strong[i], strong[i - 1], strong[i + 1], strong[i - W], strong[i + W], strong[i - W - 1], strong[i - W + 1], strong[i + W - 1], strong[i + W + 1])
     }
   }
-  for (let j = 0, i = 0, t = 0; j < TH; j++) {
-    const wy = (j + 0.5) / q
-    for (let k = 0; k < TW; k++, i += 4, t++) {
-      const steep = sample(sideSoft, W, H, (k + 0.5) / q, wy), e = smooth((steep - 0.55) / 0.6)
-      let a, cover = 1
-      if (bg.clear) a = p[i + 3] / 255
-      else if (peak[t] < 0.06) a = 0
-      else { cover = Math.min(1, off[t] / peak[t]); a = cover * clamp((peak[t] - 0.05) / 0.17, 0, 1) }
-      a *= 1 - smooth((steep - 0.85) / 0.6)
-      for (let c = 0; c < 3; c++) {
-        const base = tint[c] + (edge[c] - tint[c]) * e
-        const ink = cover < 1 && cover > 0.12 ? clamp(paperRGB[c] + (p[i + c] - paperRGB[c]) / cover, 0, 255) : p[i + c]
-        p[i + c] = base + (ink - base) * a
-      }
+  mark('tex-peak')
+  // steepness 0..2 in 256 steps: share of the side colour, and how much ink survives
+  const sideAt = new Float32Array(257), inkAt2 = new Float32Array(257)
+  for (let k = 0; k <= 256; k++) { sideAt[k] = smooth((k / 128 - 0.55) / 0.6); inkAt2[k] = 1 - smooth((k / 128 - 0.85) / 0.6) }
+  const xi = new Int32Array(TW), xf = new Float32Array(TW)
+  for (let k = 0; k < TW; k++) { const x = clamp((k + 0.5) / q - 0.5, 0, W - 1.001); xi[k] = x | 0; xf[k] = x - xi[k] }
+  const [t0, t1, t2] = tint, [e0, e1, e2] = edge, [p0, p1, p2] = paperRGB, S = sideSoft
+  for (let j = 0, i = 0; j < TH; j++) {
+    const y = clamp((j + 0.5) / q - 0.5, 0, H - 1.001), yi = y | 0, fy = y - yi, r0 = yi * W, r1 = r0 + W
+    for (let k = 0; k < TW; k++, i += 4) {
+      const a0 = xi[k], fx = xf[k]
+      const steep = (S[r0 + a0] * (1 - fx) + S[r0 + a0 + 1] * fx) * (1 - fy) + (S[r1 + a0] * (1 - fx) + S[r1 + a0 + 1] * fx) * fy
+      const u = steep >= 2 ? 256 : (steep * 128) | 0, keep = inkAt2[u], alpha = p[i + 3]
       p[i + 3] = 255
+      if (keep === 0) { p[i] = e0; p[i + 1] = e1; p[i + 2] = e2; continue } // the side, or outside the shape
+      const e = sideAt[u], b0 = t0 + (e0 - t0) * e, b1 = t1 + (e1 - t1) * e, b2 = t2 + (e2 - t2) * e
+      let a = 0, cover = 1
+      if (bg.clear) a = alpha / 255
+      else {
+        const top = Math.max(peak[r0 + a0], peak[r0 + a0 + 1], peak[r1 + a0], peak[r1 + a0 + 1])
+        if (top >= 0.06) {
+          const d = (alpha / 255) * Math.max(Math.abs(p[i] - p0), Math.abs(p[i + 1] - p1), Math.abs(p[i + 2] - p2)) / 255
+          cover = Math.min(1, d / top); a = cover * Math.min(1, (top - 0.05) / 0.17)
+        }
+      }
+      a *= keep
+      if (a <= 0) { p[i] = b0; p[i + 1] = b1; p[i + 2] = b2; continue }
+      let r = p[i], g = p[i + 1], b = p[i + 2]
+      if (cover < 1 && cover > 0.12) { const v = 1 / cover; r = clamp(p0 + (r - p0) * v, 0, 255); g = clamp(p1 + (g - p1) * v, 0, 255); b = clamp(p2 + (b - p2) * v, 0, 255) }
+      p[i] = b0 + (r - b0) * a; p[i + 1] = b1 + (g - b1) * a; p[i + 2] = b2 + (b - b2) * a
     }
   }
+  mark('tex-loop')
   tg.putImageData(im, 0, 0)
 
-  return { W, H, L, shape, D, B, dInk, bb, area, open, grey, main, second, tint, edge, tex, img, src, bg }
+  mark('texture')
+  return { T, W, H, L, shape, D, B, dInk, bb, area, open, grey, main, second, tint, edge, tex, img, src, bg }
 }
 
 /**
@@ -739,7 +757,7 @@ function bind(art, plan, racer) {
   }
   const mass = 1.05 / Math.sqrt(dw * dh) // metres per pixel that give every toy a similar visual size
   let mode, s, cx, clay = null, tuck = null, spine = null, rolling = []
-  const debug = { box: body.all, dw, dh }
+  const debug = { box: body.all, dw, dh, T: art.T }
 
   if (legless) {
     mode = 'chain'

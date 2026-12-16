@@ -163,9 +163,12 @@ def web():
     riddles = {r["id"]: r for r in json.loads(pathlib.Path("/data/riddles.json").read_text())}
     rivals = {i: json.loads(pathlib.Path(f"/data/rivals-{i}.json").read_text()) for i in riddles}
 
+    def visitor(request):
+        """This hour's name for a caller, without keeping the address."""
+        return hashlib.sha256(f"{time.strftime('%Y%m%d%H')} {request.client.host if request.client else ''}".encode()).hexdigest()[:16]
+
     def pay(kind, request):
-        who = hashlib.sha256(f"{time.strftime('%Y%m%d%H')} {request.client.host if request.client else ''}".encode()).hexdigest()[:16]
-        if not coach.claim(store, f"who:{who}:{kind}", HOURLY[kind]):
+        if not coach.claim(store, f"who:{visitor(request)}:{kind}", HOURLY[kind]):
             raise HTTPException(429, "You have been busy. Give the workshop an hour to tidy up.")
         if not spend(kind):
             raise HTTPException(429, "The workshop is full for today. Race with the saved creatures instead.")
@@ -180,7 +183,13 @@ def web():
         return {"ok": True}
 
     @api.get("/riddle")
-    def riddle():
+    def riddle(request: Request):
+        # A cold sculptor takes about 85 s, so wake it while the player draws. An empty doodle loads the models and returns.
+        try:
+            if coach.claim(store, f"count:wake:{time.strftime('%Y%m%d%H')}", 12) and coach.claim(store, f"who:{visitor(request)}:wake", 3):
+                modal.Function.from_name("doodle-derby-skin", "make_skin").spawn("", {})
+        except Exception as e:
+            print("sculptor not woken", repr(e))
         return dice.choice(list(riddles.values()))
 
     @api.post("/creatures")
@@ -295,17 +304,18 @@ def web():
         return row
 
     @api.post("/speak")
-    def speak(request: Request, text: str = Body(embed=True)):
+    def speak(request: Request, text: str = Body(), mood: str = Body(default="")):
         text = coach.line(text, 200)
         if not text:
             raise HTTPException(400, "nothing to say")
-        key = "voice:" + hashlib.sha256(text.encode()).hexdigest()
+        acted = coach.perform(text, mood)
+        key = "voice4:" + hashlib.sha256(acted.encode()).hexdigest()
         audio = store.get(key)
         if audio is None:
             pay("speak", request)
-            r = httpx.post("https://api.elevenlabs.io/v1/text-to-speech/N2lVS1w4EtoT3dr4eOWO", timeout=20, params={"output_format": "mp3_44100_64"},
+            r = httpx.post("https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb", timeout=20, params={"output_format": "mp3_44100_64"},
                            headers={"xi-api-key": os.environ.get("ELEVENLABS_API_KEY", "")},
-                           json={"text": text, "model_id": "eleven_flash_v2_5", "voice_settings": {"stability": 0.35, "similarity_boost": 0.7, "style": 0.4}})
+                           json={"text": acted, "model_id": "eleven_v4_turbo", "voice_settings": {"stability": 0.3}})
             if r.status_code != 200:
                 print("voice failed", r.status_code)
                 raise HTTPException(502, "voice is resting")

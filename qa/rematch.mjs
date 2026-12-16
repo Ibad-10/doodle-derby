@@ -21,7 +21,7 @@ for (let i = 0; i < Number(n); i++) {
     }
     await sleep(4000)
     const ok = await drive(p, { timeout: 120000 })
-    console.log(`race ${i + 1} finished ${ok}`, await where())
+    console.log(`race ${i + 1} finished ${ok}`, await where(), await p.locator('.results h1').innerText().catch(() => ''))
     await sleep(2500)
   } catch (e) {
     console.log('step fail', e.message.split('\n')[0], await where())

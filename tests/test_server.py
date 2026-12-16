@@ -137,3 +137,10 @@ def test_fastest_possible_time_follows_the_creature():
     assert 8 < coach.fastest(c) < 15
     c["gears"] = [{"world": "sand", "distance": -1.0}]
     assert coach.fastest(c) > 0
+
+
+def test_lines_are_performed_with_feeling():
+    p = coach.perform("Is that a camel? I beg to disagree.", "roast")
+    assert p.startswith("[") and "[laughs] I beg to disagree." in p
+    assert coach.perform("Down it goes! Blame the artist.", "fall") != coach.perform("Down it goes! Blame the artist.", "win")
+    assert coach.perform("Nice [whispers] try", "nonsense").count("[") == 1  # callers cannot add their own directions

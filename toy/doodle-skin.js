@@ -256,9 +256,11 @@ function readDrawing(img) {
   }
   let big = 1
   for (let id = 2; id < sizes.length; id++) if (sizes[id] > sizes[big]) big = id
-  const dBig = distanceTo(label, W, H, big)
   const near = new Float32Array(sizes.length).fill(1e9)
-  for (let i = 0; i < n; i++) if (label[i] && dBig[i] < near[label[i]]) near[label[i]] = dBig[i]
+  if (sizes.length > 2) {
+    const dBig = distanceTo(label, W, H, big)
+    for (let i = 0; i < n; i++) if (label[i] && dBig[i] < near[label[i]]) near[label[i]] = dBig[i]
+  }
   let area = 0
   const bb = { x0: W, y0: H, x1: 0, y1: 0 }
   for (let i = 0; i < n; i++) {
@@ -296,42 +298,31 @@ function readDrawing(img) {
 
   mark('side')
   // texture: the player's strokes over those colours
-  const q = Math.min(640 / Math.max(W, H), 4), TW = Math.round(W * q), TH = Math.round(H * q)
+  const q = Math.min(576 / Math.max(W, H), 4), TW = Math.round(W * q), TH = Math.round(H * q)
   const tex = canvas(TW, TH), tg = tex.getContext('2d', { willReadFrequently: true })
   tg.drawImage(img, src[0], src[1], src[2], src[3], 0, 0, TW, TH)
   const im = tg.getImageData(0, 0, TW, TH), p = im.data
+  mark('tex-read')
   // Ink coverage per pixel. A soft stroke edge is ink mixed with paper: its coverage is its distance from the
-  // paper colour relative to the strongest ink nearby, and its true colour is found by taking the paper back out.
-  const TN = TW * TH, off = new Float32Array(TN), row = new Float32Array(TN), peak = new Float32Array(TN)
-  const paperRGB = [bg.r, bg.g, bg.b]
+  // paper colour relative to the strongest ink nearby (found on the small working image), and its true colour is
+  // found by taking the paper back out.
+  const paperRGB = [bg.r, bg.g, bg.b], strong = new Float32Array(n), peak = new Float32Array(n)
   if (!bg.clear) {
-    for (let i = 0, j = 0; i < TN; i++, j += 4) off[i] = (p[j + 3] / 255) * Math.max(Math.abs(p[j] - bg.r), Math.abs(p[j + 1] - bg.g), Math.abs(p[j + 2] - bg.b)) / 255
-    for (let y = 0; y < TH; y++) for (let x = 0, i = y * TW; x < TW; x++, i++) {
-      let m = off[i]
-      if (x > 0 && off[i - 1] > m) m = off[i - 1]
-      if (x > 1 && off[i - 2] > m) m = off[i - 2]
-      if (x < TW - 1 && off[i + 1] > m) m = off[i + 1]
-      if (x < TW - 2 && off[i + 2] > m) m = off[i + 2]
-      row[i] = m
-    }
-    for (let y = 0; y < TH; y++) for (let x = 0, i = y * TW; x < TW; x++, i++) {
-      let m = row[i]
-      if (y > 0 && row[i - TW] > m) m = row[i - TW]
-      if (y > 1 && row[i - 2 * TW] > m) m = row[i - 2 * TW]
-      if (y < TH - 1 && row[i + TW] > m) m = row[i + TW]
-      if (y < TH - 2 && row[i + 2 * TW] > m) m = row[i + 2 * TW]
-      peak[i] = m
+    for (let i = 0, j = 0; i < n; i++, j += 4) strong[i] = (px[j + 3] / 255) * Math.max(Math.abs(px[j] - bg.r), Math.abs(px[j + 1] - bg.g), Math.abs(px[j + 2] - bg.b)) / 255
+    for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
+      peak[i] = Math.max(strong[i], strong[i - 1], strong[i + 1], strong[i - W], strong[i + W], strong[i - W - 1], strong[i - W + 1], strong[i + W - 1], strong[i + W + 1])
     }
   }
+  mark('tex-peak')
   // steepness 0..2 in 256 steps: share of the side colour, and how much ink survives
   const sideAt = new Float32Array(257), inkAt2 = new Float32Array(257)
   for (let k = 0; k <= 256; k++) { sideAt[k] = smooth((k / 128 - 0.55) / 0.6); inkAt2[k] = 1 - smooth((k / 128 - 0.85) / 0.6) }
   const xi = new Int32Array(TW), xf = new Float32Array(TW)
   for (let k = 0; k < TW; k++) { const x = clamp((k + 0.5) / q - 0.5, 0, W - 1.001); xi[k] = x | 0; xf[k] = x - xi[k] }
   const [t0, t1, t2] = tint, [e0, e1, e2] = edge, [p0, p1, p2] = paperRGB, S = sideSoft
-  for (let j = 0, i = 0, t = 0; j < TH; j++) {
+  for (let j = 0, i = 0; j < TH; j++) {
     const y = clamp((j + 0.5) / q - 0.5, 0, H - 1.001), yi = y | 0, fy = y - yi, r0 = yi * W, r1 = r0 + W
-    for (let k = 0; k < TW; k++, i += 4, t++) {
+    for (let k = 0; k < TW; k++, i += 4) {
       const a0 = xi[k], fx = xf[k]
       const steep = (S[r0 + a0] * (1 - fx) + S[r0 + a0 + 1] * fx) * (1 - fy) + (S[r1 + a0] * (1 - fx) + S[r1 + a0 + 1] * fx) * fy
       const u = steep >= 2 ? 256 : (steep * 128) | 0, keep = inkAt2[u], alpha = p[i + 3]
@@ -340,7 +331,13 @@ function readDrawing(img) {
       const e = sideAt[u], b0 = t0 + (e0 - t0) * e, b1 = t1 + (e1 - t1) * e, b2 = t2 + (e2 - t2) * e
       let a = 0, cover = 1
       if (bg.clear) a = alpha / 255
-      else if (peak[t] >= 0.06) { cover = Math.min(1, off[t] / peak[t]); a = cover * Math.min(1, (peak[t] - 0.05) / 0.17) }
+      else {
+        const top = Math.max(peak[r0 + a0], peak[r0 + a0 + 1], peak[r1 + a0], peak[r1 + a0 + 1])
+        if (top >= 0.06) {
+          const d = (alpha / 255) * Math.max(Math.abs(p[i] - p0), Math.abs(p[i + 1] - p1), Math.abs(p[i + 2] - p2)) / 255
+          cover = Math.min(1, d / top); a = cover * Math.min(1, (top - 0.05) / 0.17)
+        }
+      }
       a *= keep
       if (a <= 0) { p[i] = b0; p[i + 1] = b1; p[i + 2] = b2; continue }
       let r = p[i], g = p[i + 1], b = p[i + 2]
@@ -348,6 +345,7 @@ function readDrawing(img) {
       p[i] = b0 + (r - b0) * a; p[i + 1] = b1 + (g - b1) * a; p[i + 2] = b2 + (b - b2) * a
     }
   }
+  mark('tex-loop')
   tg.putImageData(im, 0, 0)
 
   mark('texture')
