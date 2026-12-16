@@ -23,3 +23,4 @@ qa/build-dbg/
 skin/demo/shots/
 skin/out*/
 skin/test-*.json
+video/
