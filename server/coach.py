@@ -132,6 +132,13 @@ def plan_round(plan, worlds, past):
             ref = keys.get(t.get("refine"))
             tries.append({"world": t["world"], "recipe": clean_recipe(t, plan),
                           "refine": ref["key"] if ref and ref["style"] == t["style"] else None})
+    seen = {json.dumps([p["world"], p["style"], p["recipe"]], sort_keys=True) for p in past if not any(t["refine"] for t in tries)}
+    for t in tries:  # never pay for the same experiment twice: nudge repeats
+        r = t["recipe"]
+        while (tag := json.dumps([t["world"], r["style"], {k: v for k, v in r.items() if k != "style"}], sort_keys=True)) in seen:
+            r["crouch"] = round((r["crouch"] + 0.17) % 0.6, 2)
+            r["max_freq"] = round(3.5 - (3.5 - r["max_freq"] + 0.3) % 1.2, 2)
+        seen.add(tag)
     missing = [] if past else [w for w in worlds if w not in {t["world"] for t in tries}]
     for w in missing:  # every surface needs at least one gait
         tries = tries[:n - 1] + [{"world": w, "recipe": clean_recipe({"style": ok[0]}, plan), "refine": None}]
@@ -224,5 +231,26 @@ def debrief(creature, place, seconds, falls, splits, notebook):
     why = out.get("why") if isinstance(out.get("why"), list) else []
     return {"why": [line(w, 130) for w in why[:3]], "tip": line(out.get("tip"), 170), "roast": line(out.get("roast"), 170)}
 
+
+
+FIRST = "Captain Baron Professor Duchess Sergeant Doctor Admiral Lady Sir Count Madame Major".split()
+LAST = ["Mince Pie", "Tinsel", "Snowboots", "Figgy", "Jingles", "Sprout", "Crackers", "Nutmeg", "Puddings", "Mittens", "Baubles", "Gravy", "Icicle", "Marzipan", "Wobble", "Eggnog"]
+
+
+def ranked(board):
+    return [{"rank": i + 1, **{k: r[k] for k in ("nickname", "creature", "guess", "time", "doodle")}} for i, r in enumerate(board)]
+
+
+def add_score(board, creature, seconds, falls):
+    """Best time per creature, 50 rows. Nicknames are ours, so nobody can post a rude one."""
+    n = int(creature["id"], 16)
+    row = {"id": creature["id"], "nickname": f"{FIRST[n % len(FIRST)]} {LAST[n // 97 % len(LAST)]}", "creature": creature["name"],
+           "guess": creature["guess"], "time": seconds, "falls": falls, "doodle": creature["doodle"]}
+    old = next((r for r in board if r["id"] == row["id"]), None)
+    best = old is None or seconds < old["time"]
+    keep = row if best else old
+    board = sorted([r for r in board if r["id"] != row["id"]] + [keep], key=lambda r: r["time"])
+    rank = board.index(keep) + 1
+    return board[:50], {"rank": rank, "nickname": row["nickname"], "best": best}
 
 assert set(WORLDS) >= {"sand", "ice", "snow"}

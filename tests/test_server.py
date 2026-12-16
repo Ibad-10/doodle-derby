@@ -78,3 +78,21 @@ def test_physics_glitches_cannot_win():
         for stance in (0, 0.2):
             r = sim.train(p, "sand", sim.clean_recipe({"style": style, "crouch": 0.6, "max_freq": 3.5, "stance": stance}, p))
             assert r["distance"] < 9 * 4 and all(abs(b[0] - a[0]) < 0.3 for a, b in zip(r["frames"], r["frames"][1:])), r["distance"]
+
+
+def test_coach_never_runs_the_same_experiment_twice(monkeypatch):
+    t = {"world": "sand", "style": "trot", "crouch": 0.4, "max_freq": 3.5}
+    monkeypatch.setattr(coach, "ask", lambda *a, **k: {"say": "go", "tries": [dict(t) for _ in range(8)]})
+    tries = coach.plan_round(sim.clean_plan({"legs": 4}), ["sand"], [])["tries"]
+    assert len(tries) == 8 and len({json.dumps(x["recipe"], sort_keys=True) for x in tries}) == 8
+    assert all(0 <= x["recipe"]["crouch"] <= 0.6 and 1 <= x["recipe"]["max_freq"] <= 3.5 for x in tries)
+
+
+def test_leaderboard_keeps_the_best_time_per_creature():
+    c = lambda i: {"id": f"{i:032x}", "name": "Dog", "guess": "dog", "doodle": "x"}
+    board, a = coach.add_score([], c(1), 20.0, 0)
+    board, b = coach.add_score(board, c(2), 15.0, 1)
+    board, worse = coach.add_score(board, c(1), 30.0, 0)
+    assert (a["rank"], b["rank"], worse["rank"], worse["best"]) == (1, 1, 2, False)
+    board, better = coach.add_score(board, c(1), 10.0, 0)
+    assert better["best"] and [r["time"] for r in coach.ranked(board)] == [10.0, 15.0] and "id" not in coach.ranked(board)[0]

@@ -28,22 +28,29 @@ web_image = base.pip_install("fastapi[standard]", "httpx", "pillow").add_local_p
 if modal.is_local():
     for f in ("riddles.json", "rivals-lake.json", "rivals-ridge.json"):
         web_image = web_image.add_local_file(FIXTURES / f, f"/data/{f}")
+# Imported in global scope so memory snapshots capture them. That keeps the first visit fast after a quiet hour.
+with train_image.imports():
+    import sim
+with web_image.imports():
+    import coach
+    import httpx
+    from fastapi import Body, FastAPI, HTTPException, Response
+    from fastapi.middleware.cors import CORSMiddleware
+
 secrets = [modal.Secret.from_dict(local_secrets())]
 store = modal.Dict.from_name("doodle-derby", create_if_missing=True)  # entries expire after 7 idle days
 
-DAILY = {"creature": 250, "speak": 800, "debrief": 400}  # hard stop on credit use
+DAILY = {"creature": 250, "speak": 800, "debrief": 400, "sound": 250}  # hard stop on credit use
 
 
-@app.function(image=train_image, cpu=4.0, memory=1024, timeout=90, max_containers=40, scaledown_window=120, retries=0)
+@app.function(image=train_image, cpu=4.0, memory=1024, timeout=90, max_containers=40, scaledown_window=120, retries=0, enable_memory_snapshot=True)
 def gait_try(plan, world, recipe, start=None):
-    from sim import train
-    return train(plan, world, recipe, start=start, cores=4)
+    return sim.train(plan, world, recipe, start=start, cores=4)
 
 
-@app.function(image=web_image, cpu=0.25, timeout=150, max_containers=15, scaledown_window=60, secrets=secrets)
+@app.function(image=web_image, cpu=0.25, timeout=150, max_containers=15, scaledown_window=60, secrets=secrets, enable_memory_snapshot=True)
 def coach_run(cid, png, colors, riddle, legs=None):
-    import coach
-    from sim import build, clean_plan
+    build, clean_plan = sim.build, sim.clean_plan
     t0, count = time.time(), 0
 
     def emit(kind, text, **k):
@@ -91,18 +98,13 @@ def coach_run(cid, png, colors, riddle, legs=None):
     store[f"{cid}:done"] = True
 
 
-@app.function(image=web_image, cpu=0.25, max_containers=3, scaledown_window=120, secrets=secrets)
+@app.function(image=web_image, cpu=0.25, max_containers=3, scaledown_window=300, secrets=secrets, enable_memory_snapshot=True)
 @modal.concurrent(max_inputs=60)
 @modal.asgi_app()
 def web():
-    import httpx
-    from fastapi import Body, FastAPI, HTTPException, Response
-    from fastapi.middleware.cors import CORSMiddleware
-
-    import coach
-
     api = FastAPI(title="Doodle Derby", docs_url=None, redoc_url=None)
     api.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["content-type"])
+    dice = random.SystemRandom()  # a plain seed would be frozen into the snapshot
     riddles = {r["id"]: r for r in json.loads(pathlib.Path("/data/riddles.json").read_text())}
     rivals = {i: json.loads(pathlib.Path(f"/data/rivals-{i}.json").read_text()) for i in riddles}
 
@@ -125,7 +127,7 @@ def web():
 
     @api.get("/riddle")
     def riddle():
-        return random.choice(list(riddles.values()))
+        return dice.choice(list(riddles.values()))
 
     @api.post("/creatures")
     def create(riddle_id: str = Body(), doodle: str = Body(), legs: int | None = Body(default=None, ge=0, le=8)):
@@ -156,7 +158,7 @@ def web():
     def get_rivals(riddle_id: str):
         if riddle_id not in rivals:
             raise HTTPException(400, "unknown riddle")
-        return random.sample(rivals[riddle_id], 3)
+        return dice.sample(rivals[riddle_id], 3)
 
     @api.post("/debrief")
     def debrief(id: str = Body(), place: int = Body(), time_: float = Body(alias="time"), falls: int = Body(), splits: list = Body(default=[])):
@@ -173,6 +175,60 @@ def web():
         except Exception as e:
             print("debrief failed", repr(e))
             raise HTTPException(503, "The coach has gone for a mince pie.")
+
+    def sound_of(name):
+        """A short comic noise for an animal or object. Kept, so each name is paid for once."""
+        name = "".join(c for c in name.lower() if c.isalpha() or c == " ")[:24].strip() or "mystery beast"
+        key = f"sound:{name}"
+        audio = store.get(key)
+        if audio is None:
+            spend("sound")
+            r = httpx.post("https://api.elevenlabs.io/v1/sound-generation", timeout=25, params={"output_format": "mp3_44100_64"},
+                           headers={"xi-api-key": os.environ.get("ELEVENLABS_API_KEY", "")},
+                           json={"text": f"one short funny cartoon noise made by a {name}, clean, close up, no music, no speech",
+                                 "duration_seconds": 1.4, "prompt_influence": 0.5})
+            if r.status_code != 200:
+                print("sound failed", r.status_code)
+                raise HTTPException(502, "no sound today")
+            audio = r.content
+            store[key] = audio
+        return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+    @api.post("/sound")
+    def creature_sound(id: str = Body(embed=True)):
+        creature = store.get(f"{known(id)}:creature")
+        guess = creature["guess"] if creature else next((e["data"]["guesses"][0]["name"] for i in range(store[f"{id}:n"])
+                                                         if (e := store[f"{id}:{i}"])["type"] == "guess"), None)
+        if not guess:
+            raise HTTPException(409, "not guessed yet")
+        return sound_of(guess)
+
+    @api.get("/sound/{name}")
+    def rival_sound(name: str):
+        if name not in ("camel", "penguin", "spider", "snake"):
+            raise HTTPException(404, "unknown rival")
+        return sound_of(name)
+
+    @api.get("/leaderboard")
+    def leaderboard(riddle_id: str):
+        if riddle_id not in riddles:
+            raise HTTPException(400, "unknown riddle")
+        return coach.ranked(store.get(f"board:{riddle_id}", []))[:10]
+
+    @api.post("/scores")
+    def score(id: str = Body(), time_: float = Body(alias="time"), falls: int = Body(default=0, ge=0, le=999)):
+        creature = store.get(f"{known(id)}:creature")
+        if not creature:
+            raise HTTPException(409, "still training")
+        track = creature["race"]["meta"]["track"]
+        rid = next(r["id"] for r in riddles.values() if [w for w, _ in r["track"]] == [w for w, _ in track])
+        # The race runs in the browser, so times are claims. This only stops impossible ones.
+        if not sum(n for _, n in track) / 5 < time_ < 600:
+            raise HTTPException(400, "that time is not possible")
+        # ponytail: read-then-write can lose a score if two arrive together; fine for a friendly board
+        board, row = coach.add_score(store.get(f"board:{rid}", []), creature, round(time_, 2), falls)
+        store[f"board:{rid}"] = board
+        return row
 
     @api.post("/speak")
     def speak(text: str = Body(embed=True)):

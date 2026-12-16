@@ -1,12 +1,13 @@
-"""Train a few creatures from real Quick, Draw! doodles on this machine: UI fixtures and CPU rivals.
+"""Train a few creatures from real Quick, Draw! doodles on Modal: UI fixtures and CPU rivals. Deploy server/app.py first.
 
 Doodles: Quick, Draw! dataset, Google Creative Lab / Google Inc., CC BY 4.0.
 """
-import base64, io, json, multiprocessing as mp, pathlib, random, sys, urllib.request
+import base64, io, json, pathlib, random, urllib.request
 
+import modal
 from PIL import Image, ImageDraw
 
-from sim import build, clean_plan, clean_recipe, styles_for, train
+from sim import build, clean_plan, clean_recipe, styles_for
 
 OUT = pathlib.Path(__file__).parent.parent / "web/public/fixtures"
 TRACKS = {"lake": [["sand", 14], ["ice", 12]], "ridge": [["snow", 12], ["sand", 10], ["ice", 10]]}
@@ -32,16 +33,12 @@ def doodle(word, seed=3):
     return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode(), d["key_id"]
 
 
-def job(a):
-    name, plan, world, style = a
-    return name, world, style, train(plan, world, clean_recipe({"style": style}, plan))
-
-
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     plans = {n: clean_plan({**p, "name": n}) for n, (p, _) in CAST.items()}
-    with mp.Pool(6) as pool:
-        done = pool.map(job, [(n, p, w, s) for n, p in plans.items() for w in ("sand", "ice", "snow") for s in styles_for(p)], chunksize=1)
+    gait_try = modal.Function.from_name("doodle-derby", "gait_try")
+    calls = [(n, w, s, gait_try.spawn(p, w, clean_recipe({"style": s}, p), None)) for n, p in plans.items() for w in ("sand", "ice", "snow") for s in styles_for(p)]
+    done = [(n, w, s, c.get()) for n, w, s, c in calls]
     creatures, parity = {}, []
     for n, plan in plans.items():
         best = {w: max((r for a, b, _, r in done if a == n and b == w), key=lambda r: r["distance"]) for w in ("sand", "ice", "snow")}
