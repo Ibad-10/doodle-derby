@@ -29,17 +29,8 @@ const NAME = 'doodle-derby-gallery',
 let opening: Promise<IDBDatabase | undefined> | undefined
 let shelf = NAME
 
-// Every player has their own shelf, so two people can share one laptop.
-async function open() {
-  await restorePlayer()
-  const player = currentPlayer()
-  const name = player ? `${NAME}-${player.id}` : NAME
-  if (name !== shelf) {
-    void opening?.then((db) => db?.close())
-    opening = undefined
-    shelf = name
-  }
-  opening ??= new Promise<IDBDatabase | undefined>((resolve) => {
+function database(name: string) {
+  return new Promise<IDBDatabase | undefined>((resolve) => {
     try {
       const req = indexedDB.open(name, 1)
       req.onupgradeneeded = () => {
@@ -58,7 +49,20 @@ async function open() {
     } catch {
       resolve(undefined)
     }
-  }).then((db) => {
+  })
+}
+
+// Every player has their own shelf, so two people can share one laptop.
+async function open() {
+  await restorePlayer()
+  const player = currentPlayer()
+  const name = player ? `${NAME}-${player.id}` : NAME
+  if (name !== shelf) {
+    void opening?.then((db) => db?.close())
+    opening = undefined
+    shelf = name
+  }
+  opening ??= database(name).then((db) => {
     if (!db) opening = undefined
     return db
   })
@@ -316,4 +320,19 @@ export async function leave() {
   await open() // moves back to the guest shelf and closes the player's
   if (name !== NAME) indexedDB.deleteDatabase(name)
   return true
+}
+
+/** After a Google login: copies this browser's guest shelf to the player's shelf. */
+export async function bringGuests() {
+  const db = await database(NAME)
+  if (!db) return
+  const items = await new Promise<Saved[]>((resolve) => {
+    const ask = db.transaction(STORE).objectStore(STORE).getAll() as IDBRequest<Saved[]>
+    ask.onsuccess = () => resolve(ask.result)
+    ask.onerror = () => resolve([])
+  })
+  db.close()
+  const known = new Set((await syncCreatures()).map((item) => item.id))
+  await moveIn(items.filter((item) => item?.creature?.race && !known.has(item.id)))
+  await send()
 }

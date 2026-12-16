@@ -22,6 +22,7 @@ Freeze: 15:15. Record the video: about 15:20. Submit: 16:00 to 16:30.
 - [x] Home button after a race
 - [x] Optional accounts: creatures, 3D models and race history on every device. Guests play as before (`tests/account.mjs`)
 - [ ] Sign-up for everyone needs "Confirm email" switched off in the Supabase dashboard
+- [ ] Google login: the button is built and stays hidden until Google is switched on in Supabase
 
 ## Built, still to check by ear or with a real microphone
 - [ ] One-tap recording with 3, 5 or 10 seconds, instead of holding the button

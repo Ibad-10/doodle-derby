@@ -12,3 +12,5 @@
 .account .switch{margin:12px 4px 0;padding:8px 14px;min-height:44px;font-size:16px;color:#234941;background:#ffdb74;box-shadow:0 4px #9f6032}
 .account .account-shut{position:absolute;top:14px;right:14px;z-index:1;width:44px;height:44px;padding:0;font-size:26px;line-height:1}
 .account button:disabled{opacity:.6;cursor:wait}
+.account .google{width:100%;min-height:48px;color:#234941;background:#fffdf4;border:2px solid #be7336;box-shadow:0 4px #d8b786}
+.account .or{margin:12px 0 4px;font-size:16px}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { currentPlayer, logIn, signUp } from './player'
+import { currentPlayer, googleLogIn, googleReady, logIn, signUp } from './player'
 import { leave, listCreatures, moveIn, syncCreatures } from './gallery-store'
 import './account.css'
 
@@ -12,9 +12,12 @@ export default function Account({ close }: { close: () => void }) {
   const [notice, say] = useState('')
   const [guests, count] = useState(0)
   const [bring, carry] = useState(true)
+  const [google, offer] = useState(false)
   useEffect(() => {
     dialog.current.showModal()
-    if (!player) void listCreatures().then((all) => count(all.length))
+    if (player) return
+    void listCreatures().then((all) => count(all.length))
+    void googleReady().then(offer)
   }, [player])
 
   async function send(e: FormEvent<HTMLFormElement>) {
@@ -75,6 +78,24 @@ export default function Account({ close }: { close: () => void }) {
         <>
           <h1 id="account-title">{fresh ? 'Keep your creatures' : 'Welcome back'}</h1>
           <p>{fresh ? 'Find them on any device. You can also play without an account.' : 'Your shelf is waiting.'}</p>
+          {google && (
+            <>
+              <button
+                className="google"
+                disabled={busy}
+                onClick={() => {
+                  work(true)
+                  googleLogIn(fresh && bring && guests > 0).catch((error: Error) => {
+                    say(error.message)
+                    work(false)
+                  })
+                }}
+              >
+                Continue with Google
+              </button>
+              <p className="or">or use your email</p>
+            </>
+          )}
           <form onSubmit={send} key={String(fresh)}>
             {fresh && (
               <label>

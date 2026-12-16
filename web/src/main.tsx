@@ -6,7 +6,7 @@ import type { Book } from './Workshop'
 import { Recovery } from './Recovery'
 import { Draw, Riddle, type Art } from './Draw'
 import { Valley, Logo } from './Valley'
-import { accounts, currentPlayer, restorePlayer, watchPlayer } from './player'
+import { accounts, bringsGuests, currentPlayer, restorePlayer, watchPlayer } from './player'
 import './style.css'
 import './physical.css'
 import './responsive.css'
@@ -21,7 +21,9 @@ const Race = lazy(async () => ({ default: (await loadDerby()).Race }))
 const Results = lazy(async () => ({ default: (await loadDerby()).Results }))
 const Parade = lazy(() => import('./Parade'))
 const Account = lazy(() => import('./Account'))
-void restorePlayer()
+void restorePlayer().then(async () => {
+  if (bringsGuests()) await (await import('./gallery-store')).bringGuests()
+})
 const Gallery=lazy(async()=>({default:(await import('./Gallery')).Gallery}))
 function preloadTrack(retry = false) {
   void loadDerby()

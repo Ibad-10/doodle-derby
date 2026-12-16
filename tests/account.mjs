@@ -1,8 +1,8 @@
-// Guest and account check in real browsers: node tests/account.mjs URL EMAIL1 EMAIL2 PASSWORD [screenshot folder]
+// Guest and account check in real browsers: KEY=publishable node tests/account.mjs URL EMAIL1 EMAIL2 PASSWORD [screenshots] [EMAIL3]
 import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
 const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright')
-const [url, one, two, password, shots] = process.argv.slice(2)
+const [url, one, two, password, shots, three] = process.argv.slice(2)
 const browser = await chromium.launch()
 const open = async (size = { width: 1440, height: 810 }) => {
   const page = await (await browser.newContext({ viewport: size })).newPage()
@@ -147,4 +147,40 @@ await press(phone, 'Play')
 await phone.waitForTimeout(4500)
 await snap(phone, 'phone-riddle')
 console.log('logout ok')
+
+// 6. Google: hidden until switched on, then leaves for Google and returns with the guest's creatures.
+if (three) {
+  const api = new URL(a.asked[0]).origin
+  const setting = (page, google) =>
+    page.route('**/auth/v1/settings', (r) => r.fulfill({ json: { external: { google } }, headers: { 'access-control-allow-origin': '*' } }))
+  const off = await open()
+  await setting(off, false)
+  await off.locator('.account-button').evaluate((e) => e.click())
+  await off.waitForTimeout(1500)
+  assert.equal(await off.getByText('Continue with Google').count(), 0)
+  const g = await open()
+  await setting(g, true)
+  let asked = ''
+  await g.route('**/auth/v1/authorize**', (r) => ((asked = r.request().url()), r.fulfill({ body: 'Google' })))
+  await seed(g, 'doodle-derby-gallery', 'guest-racer')
+  await g.locator('.account-button').evaluate((e) => e.click())
+  await g.getByText('Bring the creature').waitFor()
+  await g.getByText('Continue with Google').waitFor()
+  await snap(g, 'google')
+  await press(g, 'Continue with Google')
+  await g.waitForURL('**/authorize**')
+  const sent = new URL(asked).searchParams
+  assert.equal(sent.get('provider'), 'google')
+  assert.equal(new URL(sent.get('redirect_to')).origin, new URL(url).origin)
+  // Google's answer, with a real session of a test player.
+  const t = await (await fetch(api + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: process.env.KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: three, password }) })).json()
+  await g.goto(`${url}#access_token=${t.access_token}&refresh_token=${t.refresh_token}&expires_in=3600&token_type=bearer`)
+  await g.locator('.account-button', { hasText: 'Noel' }).waitFor({ timeout: 15000 })
+  assert.ok(!g.url().includes('access_token'))
+  await g.waitForTimeout(4000)
+  const elsewhere = await open()
+  await login(elsewhere, three)
+  await shelf(elsewhere, '1 on the shelf, saved to your account')
+  console.log('google ok')
+}
 await browser.close()

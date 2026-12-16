@@ -18,13 +18,17 @@ export function watchPlayer(tell: () => void) {
   return () => void watchers.delete(tell)
 }
 function become(user?: User | null) {
-  player = user ? { id: user.id, name: String(user.user_metadata?.nickname || 'Player').slice(0, 20) } : undefined
+  const about = user?.user_metadata ?? {}
+  // Google sends a full name. The first name is enough here.
+  const name = String(about.nickname || String(about.full_name || about.name || '').trim().split(/\s+/)[0] || 'Player')
+  player = user ? { id: user.id, name: name.slice(0, 20) } : undefined
   watchers.forEach((tell) => tell())
   return player
 }
 
 function remembered() {
   try {
+    if (/[#&]access_token=/.test(location.hash)) return true // just back from Google
     return Object.keys(localStorage).some((k) => k.startsWith('sb-') && k.endsWith('-auth-token'))
   } catch {
     return false
@@ -80,6 +84,35 @@ export async function logIn(email: string, password: string) {
   const { data, error } = await (await connect()).auth.signInWithPassword({ email, password })
   if (error) throw Error(explain(error))
   return become(data.user)
+}
+/** Google login shows only when it is switched on in Supabase. */
+export async function googleReady() {
+  try {
+    const reply = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key! }, signal: AbortSignal.timeout(5000) })
+    return !!(await reply.json()).external?.google
+  } catch {
+    return false
+  }
+}
+const BRING = 'doodle-derby-bring'
+/** Leaves for Google. The page opens again at the title with the player logged in. */
+export async function googleLogIn(bring: boolean) {
+  sessionStorage.setItem(BRING, bring ? '1' : '')
+  const { error } = await (await connect()).auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: location.origin },
+  })
+  if (error) throw Error(explain(error))
+}
+/** True once after a Google login that should carry the guest's creatures over. */
+export function bringsGuests() {
+  try {
+    const yes = sessionStorage.getItem(BRING) === '1'
+    sessionStorage.removeItem(BRING)
+    return yes && !!player
+  } catch {
+    return false
+  }
 }
 export async function logOut() {
   await (await connect()).auth.signOut({ scope: 'local' })
