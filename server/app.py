@@ -34,10 +34,10 @@ store = modal.Dict.from_name("doodle-derby", create_if_missing=True)  # entries 
 DAILY = {"creature": 250, "speak": 800, "debrief": 400}  # hard stop on credit use
 
 
-@app.function(image=train_image, cpu=1.0, memory=512, timeout=90, max_containers=40, scaledown_window=120, retries=0)
+@app.function(image=train_image, cpu=4.0, memory=1024, timeout=90, max_containers=40, scaledown_window=120, retries=0)
 def gait_try(plan, world, recipe, start=None):
     from sim import train
-    return train(plan, world, recipe, start=start)
+    return train(plan, world, recipe, start=start, cores=4)
 
 
 @app.function(image=web_image, cpu=0.25, timeout=150, max_containers=15, scaledown_window=60, secrets=secrets)
@@ -81,7 +81,7 @@ def coach_run(cid, png, colors, riddle, legs=None):
         gears = coach.run(plan, worlds, Job, emit)
         if not gears:
             raise RuntimeError("no gait finished")
-        xml, meta = build(plan, riddle["track"])
+        xml, meta = build(plan, riddle["track"], obstacles=True)
         creature = {"id": cid, "name": plan["name"].title(), "guess": top, "cpu": False, "doodle": png, "colors": colors or ["#b9803f"],
                     "plan": plan, "race": {"xml": xml, "meta": meta}, "gears": gears, "skin_url": None}
         store[f"{cid}:creature"] = creature

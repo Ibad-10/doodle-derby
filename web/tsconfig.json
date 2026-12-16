@@ -1,8 +1,13 @@
 {
   "compilerOptions": {
-    "target":"ES2022", "module":"ESNext", "moduleResolution":"bundler",
-    "strict":true, "allowJs":true, "skipLibCheck":true, "jsx":"react-jsx",
-    "types":["vite/client"]
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "allowJs": true,
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "types": ["vite/client"]
   },
-  "include":["src"]
+  "include": ["src"]
 }

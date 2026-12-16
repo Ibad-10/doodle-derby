@@ -10,10 +10,10 @@ from PIL import Image
 
 from sim import WORLDS, clean_plan, clean_recipe, styles_for
 
-MAX_PER_ROUND, ROUNDS = 6, 2
+MAX_PER_ROUND, ROUNDS = 8, 2
 KIND = ("Tease the CREATURE as if it were a real, hopeless athlete. Never mention the artist, the drawing quality or anyone's skill. "
         "Nothing about weight, age, gender, race, religion, disability, drink or drugs. "
-        "No swearing. British, dry, warm. ")
+        "No swearing. British, dry, warm. Never use pet names such as love or dear. ")
 
 
 def ask(messages, max_tokens=900, temperature=0.3, timeout=25):
@@ -76,9 +76,9 @@ def read_doodle(png):
         '"guesses":[{"name":str,"confidence":0-1}] (top 3), "legs":int, "notes":str (max 12 words about the drawn body), "roast":str,\n'
         '"body":{"leg_length":0.25-1.1,"leg_thickness":0.03-0.09,"foot_size":0.04-0.13,"body_length":0.4-1.4,"body_height":0.2-0.6,"neck":0-0.8,"head":0.07-0.24,"tail":0-0.8}}\n'
         "legs: from your look list, count every part that sticks out downwards from the body or bends down to the ground. Thin or tiny ones count. Wings, fins, arms, horns and tails are not legs. "
-        "Snakes, fish and bodies drawn without legs have 0. Tentacles and crab legs that reach the ground count. In a side view of a four-legged animal that shows only its 2 near legs, answer 4. "
+        "Snakes, fish and bodies drawn without legs have 0. Players may draw objects too: name them plainly (car, sofa, snowman), never by brand. Every wheel or furniture leg counts as a leg: a car seen from the side shows 2 wheels, so answer 4; a bicycle has 2. An object with no legs or wheels has 0. Tentacles and crab legs that reach the ground count. In a side view of a four-legged animal that shows only its 2 near legs, answer 4. "
         "Body numbers are relative: an ordinary dog is leg_length 0.5, body_length 0.9, body_height 0.36, neck 0.2, tail 0.3. "
-        "Exaggerate whatever the drawing exaggerates. roast: one spoken line, max 22 words. " + KIND},
+        "Exaggerate whatever the drawing exaggerates. roast: one spoken line, max 22 words. For an object, enjoy that it now has to walk. " + KIND},
         {"role": "user", "content": [{"type": "text", "text": "What did they draw?"}, {"type": "image_url", "image_url": png}]}], temperature=0.2)
     guesses = []
     for g in (out.get("guesses") or [])[:3]:
@@ -101,6 +101,13 @@ Styles: trot = diagonal legs alternate. hop = all legs push together. bound = fr
 inchworm = body waves up and down. slither = body waves side to side, pushing against belly scales.
 Recipe knobs: stance 0-0.5 (legs spread sideways), crouch 0-0.6 (knees bent, lower body), max_freq 1-3.5 (fastest leg rhythm, Hz),
 w_steady 0-3 (how much wobble is punished), w_effort 0-1 (how much wasted force is punished).
+Field notes from 504 earlier training jobs on 14 other bodies (averages, so a single body can differ):
+- max_freq matters most: 3.0 to 3.5 beat slow rhythms by about a third, on every surface. Go slower only if it keeps falling.
+- crouch 0.4 to 0.6 helps two-legged bodies a lot, and most bodies on ice and snow. It matters little on sand.
+- stance above 0.35 usually costs speed, most of all on two legs. 0 to 0.25 is a good start.
+- Four or more legs: trot and ripple usually beat bound, and hop is usually worst. Two or three legs: trot and hop are close.
+- No legs: inchworm wins on sand and snow, the two are level on ice.
+Spread the first round: repeat a promising style with clearly different knobs instead of testing styles you expect to lose.
 Think like a real coach: say what you expect and why for THIS body, test rivals to your idea, and change your mind when the numbers disagree."""
 
 
@@ -108,7 +115,7 @@ def plan_round(plan, worlds, past):
     """past: earlier tries with telemetry. Returns {"say", "tries"}; no tries means the coach is satisfied."""
     ok = styles_for(plan)
     body = {k: round(v, 2) if isinstance(v, float) else v for k, v in plan.items()}
-    n = MAX_PER_ROUND if not past else 4
+    n = MAX_PER_ROUND if not past else 6
     prompt = (f"Body: {json.dumps(body)}\nSurfaces on this track: {worlds}\nStyles this body can do: {ok}\n"
               f"Results so far: {json.dumps(past) if past else 'none, this is the first round'}\n"
               + ("Pick tries that compare styles on every surface. " if not past else
@@ -116,7 +123,7 @@ def plan_round(plan, worlds, past):
                  "its recipe for a stated reason, using fall_rate, wobble and feet_slipping), or try an untested style you can justify. "
                  "Never spend a try on a style that is far behind the best on that surface. "
                  "If every surface is already strong, return no tries. ")
-              + f'At most {n} tries. Reply with JSON: {{"say": str (max 45 words, plain English, first person, mention the body and real numbers if you have them), '
+              + f'Use all {n} tries, split over the surfaces. Reply with JSON: {{"say": str (max 45 words, plain English, first person, mention the body and real numbers if you have them), '
                 '"tries":[{"world":str,"style":str,"stance":num,"crouch":num,"max_freq":num,"w_steady":num,"w_effort":num,"refine":str or null}]}')
     out = ask([{"role": "system", "content": RULES}, {"role": "user", "content": prompt}])
     keys, tries = {p["key"]: p for p in past}, []
@@ -136,8 +143,8 @@ def plan_by_rules(plan, worlds, past):
     if past:
         return {"say": "Keeping the longest clean run on each surface.", "tries": []}
     ok = styles_for(plan)
-    first = ["ripple", "trot"] if plan["legs"] >= 6 else ok[:3]
-    tries = [{"world": w, "recipe": clean_recipe({"style": s, "crouch": 0.3 if w == "ice" else 0.1}, plan), "refine": None}
+    first = ["ripple", "trot"] if plan["legs"] >= 4 else ok[:3]
+    tries = [{"world": w, "recipe": clean_recipe({"style": s, "crouch": 0.45, "max_freq": 3.3}, plan), "refine": None}
              for s in first for w in worlds][:MAX_PER_ROUND]
     what = "No legs" if plan["legs"] == 0 else f"{plan['legs']} legs"
     return {"say": f"{what}, crossing {' then '.join(worlds)}. Comparing {', '.join(first)}.", "tries": tries}

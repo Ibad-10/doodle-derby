@@ -1,0 +1,459 @@
+.pile {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  pointer-events: none;
+  z-index: 2;
+}
+.race {
+  background:
+    radial-gradient(circle at 77% 10%, #fffbd4 0 2.2vw, #ffdc9640 2.28vw, transparent 6vw),
+    radial-gradient(ellipse 40% 19% at 25% 27%, #36e0a777, transparent),
+    radial-gradient(ellipse 52% 14% at 52% 18%, #4a99cd66, transparent),
+    linear-gradient(#071a37, #125573 32%, #84dede);
+}
+.race:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, #fffbd9 1px, transparent 1.6px),
+    radial-gradient(circle, #ffffff99 0.8px, transparent 1.6px);
+  background-size:
+    147px 93px,
+    75px 61px;
+  background-position:
+    23px 31px,
+    5px 7px;
+}
+.me {
+  font-size: 13px;
+}
+.race .count {
+  top: 16%;
+  margin: 0;
+  pointer-events: none;
+}
+.race .gears small {
+  font: 18px Patrick;
+}
+.race .caption,
+.race .count,
+.race .gears,
+.race .touch,
+.race .course,
+.race .standings,
+.race .restart {
+  z-index: 3;
+}
+@media (max-width: 800px) {
+  .race .gears small {
+    display: block;
+    font-size: 14px;
+  }
+  .race .gears button {
+    padding: 6px 8px;
+  }
+  .race .course {
+    top: 6%;
+  }
+  .race .count {
+    top: 22%;
+  }
+}
+.correction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  font-size: 20px;
+  margin-top: 6px;
+}
+.correction button {
+  min-width: 34px;
+  font-size: 18px;
+  padding: 4px 10px;
+  border-radius: 9px;
+}
+.correction button:disabled {
+  opacity: 0.57;
+  cursor: default;
+}
+.correction small {
+  font-size: 16px;
+}
+.logo {
+  user-select: none;
+  pointer-events: none;
+}
+.logo i {
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+}
+.logo i:active {
+  cursor: grabbing;
+  z-index: 4;
+}
+.logo span + span {
+  pointer-events: none;
+}
+.pinned {
+  transform-origin: 50% 6px;
+}
+.pinned:after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 11px);
+  top: -6px;
+  width: 22px;
+  height: 22px;
+  background: radial-gradient(circle at 33% 27%, #fffbbf, #efab36 34%, #ac5321 78%);
+  box-shadow:
+    0 4px #713c28,
+    0 8px 6px #62372b6e;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.palette button {
+  height: 56px;
+  width: 33px;
+  position: relative;
+  border-radius: 4px 4px 7px 7px;
+  box-shadow:
+    inset 4px 0 #fff3,
+    inset -5px 0 #0002,
+    0 3px #392c2544;
+  transform-origin: 50% 85%;
+}
+.palette button:before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  width: 86%;
+  height: 18px;
+  background: currentColor;
+  clip-path: polygon(37% 0, 63% 0, 100% 100%, 0 100%);
+}
+.palette button:after {
+  content: '';
+  position: absolute;
+  inset: 13% 0;
+  background: linear-gradient(90deg, #0001, #fff5, #fff1, #0001);
+  border-block: 4px double #fff7;
+}
+.palette {
+  margin-top: 36px;
+}
+.palette button[aria-pressed='true'] {
+  transform: translateY(-6px) rotate(-9deg);
+  outline-width: 2px;
+}
+.palette i {
+  position: absolute;
+  bottom: 0;
+  left: 45%;
+  width: 7px;
+  height: 5px;
+  background: currentColor;
+  box-shadow:
+    -11px -2px,
+    14px -8px,
+    6px 5px;
+  border-radius: 70% 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.timer i:after {
+  position: absolute;
+  content: '';
+  width: 28%;
+  height: 19px;
+  right: 5%;
+  background: #fff1c3;
+  border-radius: 8px;
+}
+.hatch {
+  width: 240px;
+  height: 420px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.hatch img {
+  position: absolute;
+  top: 5%;
+  width: 88%;
+  box-shadow: 0 10px 20px #19373544;
+  z-index: 1;
+  animation: fold 0.87s both;
+}
+.egg {
+  position: absolute;
+  bottom: 0;
+  width: 155px;
+  height: 195px;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 12px 6px #19333b66);
+  animation: wobble 0.75s 0.71s both;
+}
+.egg i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50% 50% 47% 47% / 67% 67% 37% 37%;
+  background: radial-gradient(circle at 28% 28%, #fffef1, #ffe5ac 52%, #b96030);
+  clip-path: polygon(0 0, 100% 0, 100% 50%, 75% 62%, 55% 42%, 31% 62%, 0 50%);
+  animation: crack 0.54s 1.33s both;
+}
+.egg i + i {
+  clip-path: polygon(0 100%, 100% 100%, 100% 49%, 75% 61%, 55% 41%, 31% 61%, 0 49%);
+  animation-name: break;
+}
+.egg b {
+  position: absolute;
+  left: 25%;
+  bottom: 4%;
+  color: var(--red);
+  font-size: 118px;
+  text-shadow: 0 4px white;
+  animation: hatch 0.54s 1.33s both;
+}
+.jobs {
+  padding: 5px 3px 16px;
+  border-bottom: 10px dashed #907251;
+  box-shadow: 0 4px #66452c;
+  overflow: clip;
+  overflow-clip-margin: 9px;
+}
+.trial {
+  border: 3px solid #bd8854;
+  box-shadow:
+    inset 0 0 0 3px #eac797,
+    0 7px #90623e;
+  background-color: #ffefcb;
+}
+.job {
+  margin: 0 -8px 3px;
+}
+.kept {
+  border-color: #23946f;
+}
+.bin {
+  margin: 14px auto;
+  width: 90%;
+  height: 86px;
+  font: 18px Patrick;
+  background: repeating-linear-gradient(90deg, #70594a 0 10px, #806c55 10px 15px);
+  border-radius: 6px 6px 14px 14px;
+  border-top: 9px solid #4c4135;
+  box-shadow: 0 4px #4c4135;
+}
+.podium canvas {
+  width: 155%;
+  margin: -10px -27% -12px;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: transform 0.3s cubic-bezier(0.2, 1.85, 0.4, 1);
+  }
+  button:active {
+    transform: scale(0.94) translateY(4px);
+    transition-duration: 0.07s;
+  }
+  .pinned:not(.riddle) {
+    animation: swing 0.72s;
+  }
+  .palette button[aria-pressed='true'] {
+    animation: roll 0.47s;
+  }
+  .palette button[aria-pressed='true'] i {
+    animation: shave 0.63s;
+  }
+  .timer i:after {
+    animation: drip 4s infinite ease-in;
+  }
+  .timer i:before {
+    animation: flame 0.6s ease-in-out infinite alternate;
+  }
+  .trial.running {
+    animation: dispatch 0.6s;
+  }
+  .trial.kept,
+  .trial.scrap {
+    animation: return 0.45s;
+  }
+  .scrap {
+    transform: rotate(-1deg) scale(0.96);
+  }
+  .scrap canvas {
+    animation: tumble 0.6s 5s forwards;
+  }
+  .ribbon {
+    animation: stamp 0.45s 0.24s backwards;
+  }
+  .podium > div {
+    animation: rise 0.8s backwards;
+    transform-origin: center bottom;
+  }
+  .podium > div:nth-child(2) {
+    animation-delay: 0.16s;
+  }
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0.1);
+  }
+  50% {
+    transform: scaleY(1.16);
+  }
+  70% {
+    transform: scaleY(0.94);
+  }
+}
+@keyframes swing {
+  from {
+    transform: rotate(9deg);
+  }
+  38% {
+    transform: rotate(-3deg);
+  }
+  70% {
+    transform: rotate(1.5deg);
+  }
+}
+@keyframes roll {
+  from {
+    transform: rotate(42deg);
+  }
+  55% {
+    transform: rotate(-22deg);
+  }
+}
+@keyframes shave {
+  0% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(53px) rotate(180deg);
+  }
+}
+@keyframes drip {
+  80% {
+    transform: translateY(80%) scaleX(0.8);
+  }
+  100% {
+    transform: translateY(190%) scale(0.05);
+  }
+}
+@keyframes flame {
+  to {
+    transform: rotate(-49deg) scale(0.88, 1.18);
+  }
+}
+@keyframes fold {
+  0% {
+    transform: rotate(-8deg);
+  }
+  40% {
+    transform: rotate(14deg) scaleX(0.5);
+  }
+  68% {
+    transform: rotate(-26deg) scale(0.38, 0.23);
+  }
+  100% {
+    transform: translateY(165px) rotate(150deg) scale(0);
+  }
+}
+@keyframes wobble {
+  0%,
+  50% {
+    transform: rotate(-14deg);
+  }
+  25%,
+  75% {
+    transform: rotate(15deg);
+  }
+}
+@keyframes crack {
+  to {
+    transform: translate(-76%, -70%) rotate(-54deg);
+  }
+}
+@keyframes break {
+  to {
+    transform: translate(60%, 33%) rotate(37deg);
+  }
+}
+@keyframes hatch {
+  from {
+    transform: scale(0.3);
+  }
+  to {
+    transform: translateY(-75%);
+  }
+}
+@keyframes dispatch {
+  from {
+    transform: translateX(-80%) rotate(-9deg);
+  }
+  70% {
+    transform: translateX(6%);
+  }
+}
+@keyframes return {
+  from {
+    transform: translateY(-60%) rotate(5deg);
+  }
+  60% {
+    transform: scaleY(0.9) translateY(5%);
+  }
+}
+@keyframes stamp {
+  from {
+    transform: scale(2.6) rotate(-12deg);
+  }
+  65% {
+    transform: scale(0.8);
+  }
+}
+@keyframes tumble {
+  to {
+    transform: translateY(53%) rotate(360deg) scale(0.01);
+  }
+}
+@media (max-width: 900px) {
+  .palette button {
+    width: 29px;
+    height: 36px;
+  }
+  .palette button:before {
+    height: 12px;
+  }
+  .palette {
+    margin-top: 28px;
+  }
+  .bin {
+    height: 48px;
+    margin: 7px auto;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .friends {
+    bottom: 6%;
+    transform: scale(1.06);
+  }
+  .intro {
+    top: min(51%, 16% + 42cqw);
+  }
+  .logo {
+    font-size: min(23cqw, 18dvh);
+    top: 15%;
+  }
+  .play {
+    margin: 3cqw 0;
+  }
+}

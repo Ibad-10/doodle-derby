@@ -12,3 +12,9 @@ HANDOVER*.md
 devin.log
 skin/reference/
 .devin/
+toy/reference/
+qa/build/
+qa/**/*.png
+*.log
+skin/out/
+MUJOCO_LOG.TXT

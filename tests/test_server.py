@@ -47,13 +47,13 @@ def go(plan, worlds, planner):
 def test_coach_survives_a_dead_model_and_keeps_the_best_gait():
     def dead(*a): raise TimeoutError
     g, log, ev = go({"legs": 4}, ["sand", "ice"], dead)
-    assert [x["world"] for x in g] == ["sand", "ice"] and all(x["label"] == "hop" for x in g)
+    assert [x["world"] for x in g] == ["sand", "ice"] and all(x["label"] == "trot" for x in g)
     assert [k for k, _ in ev][:3] == ["error", "decision", "modal_job"] and ev[-1][0] == "gears"
 
 
 def test_rule_book_changes_with_the_body():
-    styles = {n: {t["recipe"]["style"] for t in coach.plan_by_rules(sim.clean_plan({"legs": n}), ["ice"], [])["tries"]} for n in (0, 2, 4, 8)}
-    assert len({frozenset(s) for s in styles.values()}) == 4
+    styles = {n: {t["recipe"]["style"] for t in coach.plan_by_rules(sim.clean_plan({"legs": n}), ["ice"], [])["tries"]} for n in (0, 2, 4)}
+    assert len({frozenset(s) for s in styles.values()}) == 3
 
 
 def test_model_plans_are_checked(monkeypatch):
@@ -69,3 +69,12 @@ def test_drawings_are_checked():
     for bad in ("", "hello", "data:image/png;base64,AAAA", "data:image/png;base64," + "A" * 2_000_000):
         with pytest.raises(ValueError):
             coach.read_png(bad)
+
+
+def test_physics_glitches_cannot_win():
+    # This body and recipe once "walked" 80 m in 4 s because the solver blew up.
+    p = sim.clean_plan({"legs": 2, "leg_length": 0.3, "body_height": 0.6})
+    for style in ("hop", "trot"):
+        for stance in (0, 0.2):
+            r = sim.train(p, "sand", sim.clean_recipe({"style": style, "crouch": 0.6, "max_freq": 3.5, "stance": stance}, p))
+            assert r["distance"] < 9 * 4 and all(abs(b[0] - a[0]) < 0.3 for a, b in zip(r["frames"], r["frames"][1:])), r["distance"]

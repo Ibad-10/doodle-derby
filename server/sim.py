@@ -3,6 +3,7 @@
 A trained gait is four plain arrays, so the browser can play it back exactly:
     target[i] = offset[i] + amp[i] * sin(2*pi*freq*t + phase[i])
 """
+import multiprocessing
 import math
 
 import cma
@@ -67,8 +68,16 @@ def _v(*a):
     return " ".join(f"{x:.4f}" for x in a)
 
 
-def build(plan, track):
-    """Return (xml, meta). track is a list of (world, length in metres)."""
+def course(track):
+    """Race obstacles, about one every 5 m. sim.js moves them. Low bodies pass under baubles and canes."""
+    finish, kinds = sum(t[1] for t in track), ("snowball", "bauble", "cane")
+    size = {"snowball": [0.34], "bauble": [0.4], "cane": [0.07, 0.65]}
+    return [{"id": i, "kind": kinds[i % 3], "x": 5.0 + 5.0 * i, "size": size[kinds[i % 3]], "side": 1 if i % 2 else -1}
+            for i in range(int((finish - 7.0) // 5) + 1)]
+
+
+def build(plan, track, obstacles=False):
+    """Return (xml, meta). track is a list of (world, length in metres). Obstacles are for races, never training."""
     L, r = plan["body_length"], plan["body_height"] / 2
     floor, x = [], -6.0
     for k, (w, length) in enumerate(track):
@@ -127,6 +136,12 @@ def build(plan, track):
                 '<default><geom contype="2" conaffinity="1" density="600"/><joint damping="0.5" armature="0.02"/></default>'
                 f'<worldbody>{"".join(floor)}{body}</worldbody><actuator>{a}</actuator></mujoco>')
 
+    things = course(track) if obstacles else []
+    for o in things:  # after the creature, so its body numbers never change
+        shape = (f'type="capsule" size="{o["size"][0]} {o["size"][1]}" quat="0.70711 0.70711 0 0"' if o["kind"] == "cane"
+                 else f'type="sphere" size="{o["size"][0]}"')
+        body += (f'<body name="ob{o["id"]}" mocap="true" pos="{o["x"]} 0 -5"><geom {shape} contype="1" conaffinity="2" '
+                 'friction="0.4 0.01 0.001"/></body>')
     m = mujoco.MjModel.from_xml_string(assemble(10))
     mass = float(m.body_subtreemass[1])
     kp = 180.0 if plan["legs"] == 0 else 16 * mass * 9.81 * reach / plan["legs"]
@@ -137,6 +152,7 @@ def build(plan, track):
         "upright": help_ * mass * 9.81 * reach, "yaw": 0.5 * mass * 9.81 * reach,
         "track": [list(t) for t in track], "drag": {k: v["drag"] for k, v in WORLDS.items()},
         "scales": 25.0 if plan["legs"] == 0 else 0.0, "dt": DT, "ctrl_every": CTRL_EVERY,
+        "bodies": m.nbody - len(things), "obstacles": things,
     }
 
 
@@ -189,6 +205,9 @@ def gait(params, recipe, meta):
             off.append((0.6 * math.tanh(p[2]) - recipe["crouch"]) if hip else (2 * recipe["crouch"] + 0.5 * math.tanh(p[4])))
     r = lambda v: [round(float(x), 5) for x in v]
     return {"style": st, "freq": round(freq, 5), "amp": r(amp), "phase": r(phase), "offset": r(off)}
+
+
+TOP_SPEED, BAD = 9.0, int(mujoco.mjtWarning.mjWARN_BADQACC)
 
 
 class Sim:
@@ -251,7 +270,8 @@ class Sim:
             if self.meta["legs"] and d.xmat[1][8] < 0.45:
                 fell = t
                 break
-            if not math.isfinite(d.qpos[0]) or abs(d.qpos[2]) > 6:
+            # A solver blow-up flings the body away. Count it as a fall, or the optimiser learns to cheat.
+            if not math.isfinite(d.qpos[0]) or abs(d.qpos[2]) > 2.5 or abs(d.qvel[0]) > TOP_SPEED or d.warning[BAD].number:
                 fell = t
                 break
         s = max(1, k // 20 + 1)
@@ -266,19 +286,42 @@ def M_(sim):
 
 def score(r, rec):
     if r["fell_at"] is not None:
+        if not math.isfinite(r["distance"]):
+            return -9.0
         return -4 + r["fell_at"] + 0.2 * max(-5, min(5, r["distance"]))
     return r["distance"] - 0.2 * r["drift"] - rec["w_steady"] * r["wobble"] * 4 - rec["w_effort"] * r["effort"]
 
 
-def train(plan, world, recipe, gens=14, pop=12, seed=1, start=None, seconds=4.0):
-    """Learn one gait. Returns the gait plus the telemetry the coach reads."""
+_worker = None
+
+
+def _open_worker(plan, world):
+    global _worker
+    _worker = Sim(plan, [(world, 40.0)])
+
+
+def _attempt(job):
+    x, recipe, seconds = job
+    return _worker.rollout(gait(x, recipe, _worker.meta), seconds)
+
+
+def train(plan, world, recipe, gens=14, pop=12, seed=1, start=None, seconds=4.0, cores=1):
+    """Learn one gait. Returns the gait plus the telemetry the coach reads. Same answer for any number of cores."""
+    if cores > 1:
+        with multiprocessing.get_context("fork").Pool(cores, _open_worker, (plan, world)) as pool:
+            return _train(plan, world, recipe, gens, pop, seed, start, seconds, lambda jobs: pool.map(_attempt, jobs, chunksize=1))
+    _open_worker(plan, world)
+    return _train(plan, world, recipe, gens, pop, seed, start, seconds, lambda jobs: list(map(_attempt, jobs)))
+
+
+def _train(plan, world, recipe, gens, pop, seed, start, seconds, attempt_all):
     sim = Sim(plan, [(world, 40.0)])
     x0 = list(start) if start and len(start) == N_PARAMS else [0.3, -0.6, 0.0, -0.6, 0.0, 0.5]
     es = cma.CMAEvolutionStrategy(x0, 0.35 if start else 0.8, {"popsize": pop, "seed": seed, "verbose": -9})
     best, falls, dirs, curve, first = (-1e9, None, None), 0, {}, [], None
     for _ in range(gens):
         X = es.ask()
-        R = [sim.rollout(gait(x, recipe, sim.meta), seconds) for x in X]
+        R = attempt_all([(x, recipe, seconds) for x in X])
         F = [score(r, recipe) for r in R]
         es.tell(X, [-f for f in F])
         for x, r, f in zip(X, R, F):
