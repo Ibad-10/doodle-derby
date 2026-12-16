@@ -163,6 +163,14 @@ def web():
     riddles = {r["id"]: r for r in json.loads(pathlib.Path("/data/riddles.json").read_text())}
     rivals = {i: json.loads(pathlib.Path(f"/data/rivals-{i}.json").read_text()) for i in riddles}
 
+    def eleven(url, **k):
+        """Post to ElevenLabs. It allows only a few requests at once, so wait a moment and try again when it is busy."""
+        for wait in (0.6, 1.2, 2.0, 0):
+            r = httpx.post(url, **k)
+            if r.status_code != 429 or not wait:
+                return r
+            time.sleep(wait + random.random() * 0.4)
+
     def visitor(request):
         """This hour's name for a caller, without keeping the address."""
         return hashlib.sha256(f"{time.strftime('%Y%m%d%H')} {request.client.host if request.client else ''}".encode()).hexdigest()[:16]
@@ -257,7 +265,7 @@ def web():
         audio = store.get(key)
         if audio is None:
             pay("sound", request)
-            r = httpx.post("https://api.elevenlabs.io/v1/sound-generation", timeout=25, params={"output_format": "mp3_44100_64"},
+            r = eleven("https://api.elevenlabs.io/v1/sound-generation", timeout=25, params={"output_format": "mp3_44100_64"},
                            headers={"xi-api-key": os.environ.get("ELEVENLABS_API_KEY", "")},
                            json={"text": f"one short funny cartoon noise made by a {name}, clean, close up, no music, no speech",
                                  "duration_seconds": 1.4, "prompt_influence": 0.5})
@@ -314,7 +322,7 @@ def web():
         audio = store.get(key)
         if audio is None:
             pay("speak", request)
-            r = httpx.post("https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb", timeout=20, params={"output_format": "mp3_44100_64"},
+            r = eleven("https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb", timeout=20, params={"output_format": "mp3_44100_64"},
                            headers={"xi-api-key": os.environ.get("ELEVENLABS_API_KEY", "")},
                            json={"text": acted, "model_id": "eleven_v4_turbo", "voice_settings": {"stability": 0.3}})
             if r.status_code != 200:

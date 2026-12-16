@@ -67,7 +67,7 @@ if __name__ == "__main__":
             xml, meta = build(plan, track, obstacles=True)
             worlds = {w for w, _ in track}
             creatures.setdefault(t, []).append({"id": f"cpu-{n}-{t}", "name": n.title(), "guess": n, "cpu": True, "doodle": png, "quickdraw_key": key,
-                "colors": CAST[n][1], "plan": plan, "race": {"xml": xml, "meta": meta}, "gears": [g for g in gears if g["world"] in worlds], "skin_url": None})
+                "colors": CAST[n][1], "plan": plan, "race": {"xml": xml, "meta": meta}, "gears": [g for g in gears if g["world"] in worlds], "skin_url": f"/fixtures/skins/{n}.glb"})
         for g in gears[:2]:
             xml, meta = build(plan, [(g["world"], 40.0)])
             parity.append({"name": f"{n}-{g['world']}-{g['label']}", "expect": g["distance"], "race": {"xml": xml, "meta": meta}, "gears": [g]})
