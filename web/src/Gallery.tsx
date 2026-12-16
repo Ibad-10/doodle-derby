@@ -8,6 +8,7 @@ import { physics } from './engine'
 import { api, title, ordinal, request, type Creature } from './game'
 import {
   listCreatures,
+  syncCreatures,
   removeCreature,
   keepStill,
   addGlb,
@@ -15,6 +16,7 @@ import {
   racing,
   type Saved,
 } from './gallery-store'
+import { currentPlayer } from './player'
 import './gallery.css'
 
 type Item = Saved & { guest?: boolean }
@@ -965,7 +967,11 @@ export function Gallery({
   }, [])
   useEffect(() => {
     let active = true
-    void listCreatures().then((found) => active && setItems(found))
+    void listCreatures().then((found) => {
+      if (!active) return
+      if (found.length || !currentPlayer()) setItems(found)
+      if (currentPlayer()) void syncCreatures().then((all) => active && setItems(all))
+    })
     return () => {
       active = false
     }
@@ -1033,7 +1039,10 @@ export function Gallery({
   async function remove(item: Item) {
     setOpen(undefined)
     last.current = undefined
-    await removeCreature(item.id)
+    if (!(await removeCreature(item.id))) {
+      setNotice(`Could not remove ${item.creature.name}. Check your connection.`)
+      return
+    }
     setItems((all) => all?.filter((i) => i.id !== item.id))
     setNotice(`${item.creature.name} left the shelf.`)
     root.current.querySelector<HTMLElement>('.g-shut')?.focus()
@@ -1055,7 +1064,7 @@ export function Gallery({
             {empty
               ? 'Guests on the shelf'
               : items
-                ? `${items.length} on the shelf, kept in this browser`
+                ? `${items.length} on the shelf, ${currentPlayer() ? 'saved to your account' : 'kept in this browser'}`
                 : 'Dusting the shelf...'}
           </p>
           <button className="g-shut" onClick={close} aria-label="Close the gallery">

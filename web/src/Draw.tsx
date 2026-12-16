@@ -412,11 +412,20 @@ function TerrainHint({ course }: { course: Course }) {
   )
 }
 
-export function Riddle({ course, go }: { course: Course; go: () => void }) {
+export function Riddle({
+  course,
+  go,
+  shuffle,
+}: {
+  course: Course
+  go: () => void
+  shuffle: (what: 'riddle' | 'terrain') => void
+}) {
   const reduced = useReducedMotion()
   const [count, set] = useState(0)
   useEffect(() => {
     sound('close')
+    set(0)
     if (reduced) return
     const start = performance.now() + 380
     const id = setInterval(() => {
@@ -440,6 +449,10 @@ export function Riddle({ course, go }: { course: Course; go: () => void }) {
         <span style={{ visibility: 'hidden' }}>{!reduced && course.text.slice(count)}</span>
       </p>
       <TerrainHint course={course} />
+      <div className="shuffles">
+        <button onClick={() => shuffle('riddle')}>Shuffle riddle</button>
+        <button onClick={() => shuffle('terrain')}>Shuffle terrain</button>
+      </div>
       <small>Draw a creature in 90 seconds. Give it legs or let it slither. Stuck? Tap Ideas.</small>
       <button onClick={go}>Start drawing</button>
     </motion.section>

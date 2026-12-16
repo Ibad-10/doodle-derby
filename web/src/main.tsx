@@ -6,6 +6,7 @@ import type { Book } from './Workshop'
 import { Recovery } from './Recovery'
 import { Draw, Riddle, type Art } from './Draw'
 import { Valley, Logo } from './Valley'
+import { accounts, currentPlayer, restorePlayer, watchPlayer } from './player'
 import './style.css'
 import './physical.css'
 import './responsive.css'
@@ -19,6 +20,8 @@ const Notebook = lazy(async () => ({ default: (await loadDerby()).Notebook }))
 const Race = lazy(async () => ({ default: (await loadDerby()).Race }))
 const Results = lazy(async () => ({ default: (await loadDerby()).Results }))
 const Parade = lazy(() => import('./Parade'))
+const Account = lazy(() => import('./Account'))
+void restorePlayer()
 const Gallery=lazy(async()=>({default:(await import('./Gallery')).Gallery}))
 function preloadTrack(retry = false) {
   void loadDerby()
@@ -40,6 +43,20 @@ function App() {
   const [result, setResult] = useState<Finish>()
   const [shelf,openShelf]=useState(false)
   const [shelfError,report]=useState('')
+  const [joining, join] = useState(false)
+  const player = useSyncExternalStore(watchPlayer, currentPlayer)
+  function goHome() {
+    silence()
+    show('title')
+  }
+  async function shuffle(what: 'riddle' | 'terrain') {
+    const all = await routes
+    const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]
+    const where =
+      what === 'terrain' ? pick(all.filter((r) => r.id !== course?.id)) : (all.find((r) => r.id === course?.id) ?? all[0])
+    const lines = (where.texts ?? [where.text]).filter((line) => line !== course?.text)
+    setCourse({ ...where, text: pick(lines) ?? where.text })
+  }
   function closeShelf(){openShelf(false);report('')}
   async function raceAgain(c:Creature){
     try{
@@ -140,8 +157,7 @@ function App() {
       <Valley />
       {page!=='title'&&!shelf&&<button className="home-button" aria-label="Doodle Derby home" onClick={()=>{
         if(['draw','workshop','race'].includes(page)&&!confirm('Go home and leave this game?'))return
-        silence()
-        show('title')
+        goHome()
       }}><img src="/favicon.svg" alt="" /></button>}
       {demo && !shelf && (
         <div className="demo">
@@ -163,6 +179,18 @@ function App() {
         </svg>
       </button>
       {page === 'title' && !shelf && <button className="shelf-button" onClick={()=>openShelf(true)}>My creatures</button>}
+      {accounts && page === 'title' && !shelf && (
+        <button className="account-button" onClick={() => join(true)}>
+          {player ? player.name : 'Sign up / Log in'}
+        </button>
+      )}
+      {joining && (
+        <Recovery fallback={null}>
+          <Suspense fallback={null}>
+            <Account close={() => join(false)} />
+          </Suspense>
+        </Recovery>
+      )}
       {page === 'title' && showcase && !shelf && (
         <Recovery fallback={null}>
           <Suspense fallback={null}>
@@ -206,7 +234,7 @@ function App() {
       )}
       {page === 'loading' && <b className="paper">Opening the mail...</b>}
       {page==='results'&&!shelf&&<FinishCaption/>}
-      {page === 'riddle' && <Riddle course={course!} go={() => show('draw')} />}
+      {page === 'riddle' && <Riddle course={course!} go={() => show('draw')} shuffle={shuffle} />}
       {page === 'draw' && <Draw course={course!} done={submit}/>}
       <Recovery
         fallback={
@@ -273,6 +301,7 @@ function App() {
               f={result!}
               again={() => show('draw')}
               next={play}
+              home={goHome}
             />
           )}
         </Suspense>

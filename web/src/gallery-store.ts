@@ -1,6 +1,8 @@
 import type { Creature } from './game'
+import { connect, currentPlayer, logOut, restorePlayer } from './player'
 
-// Everything stays in this browser. Every call resolves quietly when storage is blocked or full.
+// A guest's shelf stays in this browser. A player's shelf is also copied to their account.
+// Every call resolves quietly when storage is blocked or full.
 export type Result = { track: string; time: number; place: number; at?: number }
 export type Extra = {
   riddle?: string
@@ -17,17 +19,29 @@ export type Saved = {
   results: Result[]
   glb?: Blob
   still?: { key: string; url: string }
+  // Changes that the account does not have yet.
+  unsent?: boolean
 }
 
 const NAME = 'doodle-derby-gallery',
   STORE = 'creatures',
   KEEP = 24
 let opening: Promise<IDBDatabase | undefined> | undefined
+let shelf = NAME
 
-function open() {
+// Every player has their own shelf, so two people can share one laptop.
+async function open() {
+  await restorePlayer()
+  const player = currentPlayer()
+  const name = player ? `${NAME}-${player.id}` : NAME
+  if (name !== shelf) {
+    void opening?.then((db) => db?.close())
+    opening = undefined
+    shelf = name
+  }
   opening ??= new Promise<IDBDatabase | undefined>((resolve) => {
     try {
-      const req = indexedDB.open(NAME, 1)
+      const req = indexedDB.open(name, 1)
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains(STORE))
           req.result.createObjectStore(STORE, { keyPath: 'id' })
@@ -82,7 +96,7 @@ async function update(id: string, change: (item: Saved) => void) {
   if (!item) return false
   change(item)
   await put(item)
-  return true
+  return item
 }
 
 // Writes run one after another, so a sculpture or a result never overtakes the save it belongs to.
@@ -132,9 +146,10 @@ export function saveCreature(creature: Creature, extra: Extra = {}) {
       delete item.still
       early.delete(creature.id)
     }
+    item.unsent = true
     await put(item)
-    const all = (await listCreatures()).slice(KEEP)
-    if (all.length) await run('readwrite', (s) => void all.forEach((old) => s.delete(old.id)))
+    for (const extra of (await listCreatures()).slice(KEEP)) if (await forget(extra)) await drop(extra.id)
+    void send()
   })
 }
 
@@ -143,8 +158,10 @@ export function addGlb(id: string, blob: Blob) {
     const done = await update(id, (item) => {
       item.glb = blob
       delete item.still
+      item.unsent = true
     })
     if (!done && blob?.size) early.set(id, blob)
+    void send()
   })
 }
 
@@ -153,7 +170,9 @@ export function addResult(id: string, { track, time, place }: Result) {
     if (!Number.isFinite(time) || !Number.isFinite(place)) return
     await update(id, (item) => {
       item.results = [...item.results, { track: String(track), time, place, at: Date.now() }].slice(-60)
+      item.unsent = true
     })
+    void send()
   })
 }
 
@@ -171,11 +190,130 @@ export async function listCreatures(): Promise<Saved[]> {
 }
 
 export function removeCreature(id: string) {
-  return serial(() => run('readwrite', (s) => void s.delete(id)))
+  return serial(async () => {
+    const item = await get(id)
+    if (item && !(await forget(item))) return false
+    await drop(id)
+    return true
+  })
 }
 
 export function bestTimes(results: Result[]) {
   const best = new Map<string, Result>()
   for (const r of results) if (!best.has(r.track) || r.time < best.get(r.track)!.time) best.set(r.track, r)
   return [...best.values()]
+}
+
+// The account copy. Local writes come first, so a lost connection never loses a creature.
+const drop = (id: string) => run('readwrite', (s) => void s.delete(id))
+const clay = (owner: string, id: string) => `${owner}/${encodeURIComponent(id).replace(/[~%]/g, '_')}.glb`
+
+async function upload(owner: string, item: Saved) {
+  const { glb, still: _still, unsent: _unsent, ...data } = item
+  const db = await connect()
+  if (glb) {
+    const file = new Blob([glb], { type: 'model/gltf-binary' })
+    const { error } = await db.storage.from('clay').upload(clay(owner, item.id), file, { upsert: true })
+    if (error) throw error
+  }
+  const { error } = await db.from('creatures').upsert({
+    user_id: owner,
+    id: item.id,
+    data,
+    has_glb: !!glb,
+    saved: new Date(item.saved).toISOString(),
+    updated: new Date().toISOString(),
+  })
+  if (error) throw error
+}
+
+/** Sends everything the account does not have yet. Returns false when something is still waiting. */
+async function sendAll() {
+  const owner = currentPlayer()?.id
+  if (!owner) return true
+  let sent = true
+  for (const item of await listCreatures()) {
+    if (!item.unsent || currentPlayer()?.id !== owner) continue
+    try {
+      await upload(owner, item)
+      await serial(async () => {
+        const now = await get(item.id)
+        // A race that finished during the upload stays marked and goes out next time.
+        if (!now || now.results.length !== item.results.length || now.glb?.size !== item.glb?.size) return
+        delete now.unsent
+        await put(now)
+      })
+    } catch {
+      sent = false
+    }
+  }
+  return sent
+}
+let sending: Promise<boolean> = Promise.resolve(true)
+const send = () => (sending = sending.then(sendAll, sendAll))
+
+async function forget(item: Saved) {
+  const owner = currentPlayer()?.id
+  if (!owner) return true
+  try {
+    const db = await connect()
+    const { error } = await db.from('creatures').delete().eq('user_id', owner).eq('id', item.id)
+    if (error) return false
+    await db.storage.from('clay').remove([clay(owner, item.id)])
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Brings this browser and the account together, then returns the shelf. */
+export async function syncCreatures(): Promise<Saved[]> {
+  await restorePlayer()
+  const owner = currentPlayer()?.id
+  if (!owner) return listCreatures()
+  await send()
+  try {
+    const db = await connect()
+    const { data: rows, error } = await db
+      .from('creatures')
+      .select('id,data,has_glb')
+      .order('saved', { ascending: false })
+      .limit(60)
+    if (error) throw error
+    for (const row of rows) {
+      const known = await get(row.id)
+      let glb = known?.glb
+      if (!glb && row.has_glb)
+        glb = (await db.storage.from('clay').download(clay(owner, row.id))).data ?? undefined
+      await serial(async () => {
+        const mine = await get(row.id)
+        if (mine?.unsent || currentPlayer()?.id !== owner) return
+        await put({ ...(row.data as Saved), id: row.id, glb, still: mine?.still })
+      })
+    }
+    const kept = new Set(rows.map((row) => row.id))
+    for (const item of await listCreatures())
+      if (!item.unsent && !kept.has(item.id) && currentPlayer()?.id === owner) await drop(item.id)
+  } catch {
+    /* Offline: the copy in this browser is still complete. */
+  }
+  return listCreatures()
+}
+
+/** Puts a guest's creatures on the shelf of the player who just signed up. */
+export function moveIn(items: Saved[]) {
+  return serial(async () => {
+    for (const item of items) await put({ ...item, unsent: true })
+  })
+}
+
+/** Logs out and takes the player's copy off this device. Returns false when work is still unsaved. */
+export async function leave() {
+  await chain
+  if (!(await send())) return false
+  const name = shelf
+  await logOut()
+  await open() // moves back to the guest shelf and closes the player's
+  if (name !== NAME) indexedDB.deleteDatabase(name)
+  return true
 }

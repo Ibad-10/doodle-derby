@@ -1,0 +1,14 @@
+.account{position:fixed;inset:0;margin:auto;width:min(430px,94vw);height:max-content;max-height:96dvh;overflow:auto;border:0;padding:26px 32px;color:#234941;font-size:18px}
+.account::backdrop{background:#0b1c2bb8}
+.account h1{margin:0 30px;font-size:clamp(26px,5dvh,36px)}
+.account p{margin:6px 0 12px}
+.account [role=alert]{color:#a51f2c;margin:4px 0;min-height:1.3em}
+.account form{display:grid;gap:10px;text-align:left}
+.account label{display:grid;gap:3px}
+.account input:not([type=checkbox]){font:inherit;min-height:44px;padding:6px 12px;border:2px solid #be7336;border-radius:10px;background:#fffdf4;color:#234941}
+.account input:focus-visible{outline:3px solid #159e7b;outline-offset:1px}
+.account .bring{display:flex;align-items:center;gap:8px;min-height:32px}
+.account .bring input{width:20px;height:20px;accent-color:#bc2935}
+.account .switch{margin:12px 4px 0;padding:8px 14px;min-height:44px;font-size:16px;color:#234941;background:#ffdb74;box-shadow:0 4px #9f6032}
+.account .account-shut{position:absolute;top:14px;right:14px;z-index:1;width:44px;height:44px;padding:0;font-size:26px;line-height:1}
+.account button:disabled{opacity:.6;cursor:wait}

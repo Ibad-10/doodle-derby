@@ -101,6 +101,7 @@ export function Results({
   f,
   again,
   next,
+  home,
   riddleId,
   gallery,browsing,
 }: {
@@ -109,6 +110,7 @@ export function Results({
   f: Finish
   again: () => void
   next: () => void
+  home: () => void
   riddleId: string
   gallery?:()=>void
   browsing?:boolean
@@ -245,6 +247,7 @@ export function Results({
         <footer>
           <button onClick={again}>Redraw and rematch</button>
           <button onClick={next}>New riddle</button>
+          <button onClick={home}>Home</button>
           {!!book.events.length&&<button onClick={() => read(true)}>Coach's notebook</button>}
           {gallery&&<button onClick={gallery}>My creatures</button>}
         </footer>

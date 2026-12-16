@@ -11,12 +11,17 @@ Freeze: 15:15. Record the video: about 15:20. Submit: 16:00 to 16:30.
 - [x] Deploy the newest sculptor (`skin/app.py`: part colours, pale animals, smoother mesh)
 - [x] README with real pictures, pushed to GitHub
 - [x] Rerun `proof.py` with the final coach; update the numbers in README and VIDEO.md
-- [ ] Full test suite, one full live playthrough, then clear test scores from the leaderboard
+- [x] Full test suite and one full live playthrough (leaderboard scores stay, Ibad's decision)
 - [ ] Video script up to date
 
 - [ ] Camel and others still tumble when an obstacle hits them; decide whether that is fun or too much
-- [ ] Coach cards show raw setting names (`w_steady`, `w_effort`): use plain words
-- [ ] Last job card is cut off in the notebook on 14-job sessions
+- [x] Coach cards show raw setting names (`w_steady`, `w_effort`): use plain words
+- [x] Last job card is cut off in the notebook on 14-job sessions
+
+- [x] Shuffle riddle (new words, same terrain) and shuffle terrain (one of the six tracks)
+- [x] Home button after a race
+- [x] Optional accounts: creatures, 3D models and race history on every device. Guests play as before (`tests/account.mjs`)
+- [ ] Sign-up for everyone needs "Confirm email" switched off in the Supabase dashboard
 
 ## Built, still to check by ear or with a real microphone
 - [ ] One-tap recording with 3, 5 or 10 seconds, instead of holding the button
@@ -41,3 +46,6 @@ Freeze: 15:15. Record the video: about 15:20. Submit: 16:00 to 16:30.
 ## Needs Ibad
 - [ ] Record the 2-minute video and submit the form
 - [ ] Set a spending limit in the Modal workspace before 17 December
+
+## After the hack
+- [ ] Rooms: friends join with a code, bots fill the empty lanes (today: 1 player and 3 bots)

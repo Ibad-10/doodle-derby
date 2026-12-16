@@ -38,7 +38,7 @@ The first picture is a real drawing from the day, snowflakes included. The game 
 | **Draw** | 90 seconds, 18 colours, fill, five brush sizes, shapes, mirror and undo. |
 | **Watch the coach** | It guesses what you drew, roasts it, picks experiments and shows every result as it comes back from Modal. |
 | **Race** | Steer, jump, sprint and throw snowballs. Each surface needs its own gear, and each gear is a walk the coach found. |
-| **Keep it** | "My creatures" shows your drawings next to their 3D models. They stay in your browser, so there is no sign-up. |
+| **Keep it** | "My creatures" shows your drawings next to their 3D models. Guests keep them in their browser and need no sign-up. With an optional account, your drawings, 3D models and race times follow you to any device. |
 
 <p align="center">
   <img src="docs/images/draw.jpg" width="49%" alt="The drawing board with tools, colours and a countdown" />
@@ -167,7 +167,7 @@ uvx --with fastapi --with httpx modal deploy server/app.py
 cd web && npm install && npm run dev
 ```
 
-Set `VITE_API_URL` to your own API address when you build the frontend. The sculptor in `skin/app.py` is a separate, optional app. It needs a Modal secret named `huggingface`, with a token that has access to Stable Fast 3D.
+Set `VITE_API_URL` to your own API address when you build the frontend. For accounts, apply `supabase/migrations` to a Supabase project and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (the publishable key). Without them the game runs for guests only. The sculptor in `skin/app.py` is a separate, optional app. It needs a Modal secret named `huggingface`, with a token that has access to Stable Fast 3D.
 
 Tests:
 
