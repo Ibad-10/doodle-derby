@@ -4,24 +4,28 @@ Every request, with its state. "Checked" means seen working on the live site or 
 Freeze: 15:15. Record the video: about 15:20. Submit: 16:00 to 16:30.
 
 ## To do
-- [ ] No wheels on animals; all drawn legs joined to the body in the browser toy (reindeer)
-- [ ] Toy uses the cut-out drawing (`creature.cutout`), the player's exact colours and smoother edges
+- [x] No wheels on animals; all drawn legs joined to the body in the browser toy (reindeer)
+- [x] Toy uses the cut-out drawing (`creature.cutout`), the player's exact colours and smoother edges
 - [x] Landing page looks like an actual race: more obstacles, start line, finish arch, changing places
-- [ ] Roasts do not cut each other off after a crash: check in a real race
+- [x] Roasts do not cut each other off after a crash: check in a real race
 - [x] Deploy the newest sculptor (`skin/app.py`: part colours, pale animals, smoother mesh)
 - [x] README with real pictures, pushed to GitHub
 - [x] Rerun `proof.py` with the final coach; update the numbers in README and VIDEO.md
 - [ ] Full test suite, one full live playthrough, then clear test scores from the leaderboard
 - [ ] Video script up to date
 
-## Built, still to check live
+- [ ] Camel and others still tumble when an obstacle hits them; decide whether that is fun or too much
+- [ ] Coach cards show raw setting names (`w_steady`, `w_effort`): use plain words
+- [ ] Last job card is cut off in the notebook on 14-job sessions
+
+## Built, still to check by ear or with a real microphone
 - [ ] One-tap recording with 3, 5 or 10 seconds, instead of holding the button
 - [ ] Quiet race: commentator over soft music, no animal sounds
 - [ ] Podium plays 3rd, 2nd, then 1st, one at a time, with the player's recording
 - [ ] Spoken 3, 2, 1, GO (ElevenLabs)
 - [ ] Drawing clock: 30 and 10 second warnings, ticking, time's up
-- [ ] Surface effects on all six tracks
-- [ ] Logo in the corner, favicon and share picture
+- [x] Surface effects on all six tracks
+- [x] Logo in the corner, favicon and share picture
 
 ## Done and checked
 - [x] "Try a demo drawing" button removed; "How to play" centred under Play
