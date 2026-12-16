@@ -104,3 +104,6 @@ The player should feel they are touching real objects on a workbench. You may ad
 Interaction objects must never block play: keep them asleep when settled, cap the count, and provide a still version for `prefers-reduced-motion`. The race must hold 60 fps before any of this is added to it.
 
 **The backend is live**: `VITE_API_URL=https://ibad-10--doodle-derby-web.us-east.modal.run` (put it in `web/.env.production` and `web/.env.development`; it is public, not a secret). Develop mostly on fixtures: each real drawing costs credit and there is a daily cap.
+
+## Messages
+New instructions arrive in `INBOX.md` in this folder. Read it now, and again after every finished step.

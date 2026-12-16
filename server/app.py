@@ -41,7 +41,7 @@ def gait_try(plan, world, recipe, start=None):
 
 
 @app.function(image=web_image, cpu=0.25, timeout=150, max_containers=15, scaledown_window=60, secrets=secrets)
-def coach_run(cid, png, colors, riddle):
+def coach_run(cid, png, colors, riddle, legs=None):
     import coach
     from sim import build, clean_plan
     t0, count = time.time(), 0
@@ -70,6 +70,9 @@ def coach_run(cid, png, colors, riddle):
         except Exception as e:
             emit("error", f"The drawing reader did not answer ({type(e).__name__}). Guessing a four-legged body.")
             seen = {"guesses": [{"name": "mystery beast", "confidence": 0.0}], "notes": "", "roast": "", "plan": clean_plan({})}
+        if legs is not None:  # the player corrected the leg count
+            seen["plan"] = clean_plan({**seen["plan"], "legs": legs})
+            seen["notes"] = f"{legs} legs, says the artist"
         plan, top = seen["plan"], seen["guesses"][0]["name"]
         emit("guess", f"Is it... {top}?", data={"guesses": seen["guesses"], "legs": plan["legs"], "notes": seen["notes"]})
         if seen["roast"]:
@@ -125,7 +128,7 @@ def web():
         return random.choice(list(riddles.values()))
 
     @api.post("/creatures")
-    def create(riddle_id: str = Body(), doodle: str = Body()):
+    def create(riddle_id: str = Body(), doodle: str = Body(), legs: int | None = Body(default=None, ge=0, le=8)):
         if riddle_id not in riddles:
             raise HTTPException(400, "unknown riddle")
         try:
@@ -138,7 +141,7 @@ def web():
         spend("creature")
         cid = uuid.uuid4().hex
         store[f"{cid}:n"] = 0
-        coach_run.spawn(cid, png, colors, riddles[riddle_id])
+        coach_run.spawn(cid, png, colors, riddles[riddle_id], legs)
         return {"id": cid}
 
     @api.get("/creatures/{cid}")
