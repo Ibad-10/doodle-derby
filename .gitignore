@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+__pycache__/
+*.zip
+notes/
+handover_assets/
+HANDOVER*.md
+.venv/
+devin.log
+skin/reference/
+.devin/

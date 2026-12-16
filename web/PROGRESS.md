@@ -1,0 +1,5 @@
+- Step 0: checked public references, licenses, fixture tracks and asset sizes. Shot list in RESEARCH.md.
+- Build plan: test both physics courses, wire an isolated race, then add drawing, polling/replays and results. Check fallback, rematch, cleanup and phone layouts in Chromium.
+- Race: both tracks finished in MuJoCo. Vite build and Chromium lake run passed with four racers, countdown, input, shifting and finish.
+- Title, riddle and drawing: captured all three screens at 1280x720. Tested the empty-drawing guard and drew a green loop with pointer input.
+- Workshop: wired create/poll/rivals and recorded fallback. Captured guess, parallel jobs, MuJoCo treadmill replays and final gear selection.

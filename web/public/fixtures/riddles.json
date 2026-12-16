@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lake",
+  "text": "The well is two hot hills away, and beyond it the floor turns to glass. Your cousin on the far side has the last mince pie.",
+  "track": [
+   [
+    "sand",
+    14
+   ],
+   [
+    "ice",
+    12
+   ]
+  ]
+ },
+ {
+  "id": "ridge",
+  "text": "The sleigh is stuck past the white hill, over the crumbly slope, beyond the mirror that cracks. Something has to fetch it.",
+  "track": [
+   [
+    "snow",
+    12
+   ],
+   [
+    "sand",
+    10
+   ],
+   [
+    "ice",
+    10
+   ]
+  ]
+ }
+]

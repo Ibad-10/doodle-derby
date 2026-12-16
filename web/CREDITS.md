@@ -1,0 +1,9 @@
+# Workshop credits
+
+- Kenney, [Holiday Kit 2.0](https://opengameart.org/content/holiday-kit), CC0: `tree-snow-a.glb`, `tree-decorated-snow.glb`, `snowman-hat.glb`, `present-a-cube.glb`, `lantern.glb`, `cabin-fence.glb`, `snow-pile.glb`, `Textures/colormap.png`.
+- Kenney, [Interface Sounds 1.0](https://opengameart.org/content/interface-sounds), CC0: `click_001.ogg`, `confirmation_001.ogg`, `bong_001.ogg`, `close_001.ogg`.
+- Sergej Majboroda, [Christmas Photo Studio 01](https://polyhaven.com/a/christmas_photo_studio_01), CC0: `studio.hdr`.
+- Juan Montoreano, [Lilita One](https://github.com/google/fonts/tree/main/ofl/lilitaone), SIL OFL 1.1: `lilita.ttf`, `lilitaone-OFL.txt`.
+- Patrick Wagesreiter, [Patrick Hand](https://github.com/google/fonts/tree/main/ofl/patrickhand), SIL OFL 1.1: `patrick.ttf`, `patrickhand-OFL.txt`.
+
+The landscape, racers on the title screen, patterns and synthesized sounds are original. The demo recordings and physics come from the supplied fixtures and simulator.
