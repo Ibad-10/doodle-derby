@@ -640,8 +640,11 @@ function clayLegs(body, rest, colA, colB, bodies, tuck) {
   return geo
 }
 
-/** True when the drawing looks towards image-left: the head end reaches higher and carries more of the top half. */
-function facesLeft(art, legless) {
+/**
+ * True when the drawing looks towards image-left. An animal's head end reaches higher and carries more of the
+ * top half; a legless one is thicker at the head; a car has its cabin towards the back.
+ */
+function facesLeft(art, legless, wheeled) {
   const { W, shape, bb } = art
   const w = bb.x1 - bb.x0 + 1, h = bb.y1 - bb.y0 + 1, midY = (bb.y0 + bb.y1) / 2
   let topL = bb.y1, topR = bb.y1, upL = 0, upR = 0, allL = 0, allR = 0
@@ -653,7 +656,8 @@ function facesLeft(art, legless) {
   }
   const high = (topL - topR) / h // > 0: the right end is higher
   const top = (upR - upL) / Math.max(1, upR + upL), mass = (allR - allL) / Math.max(1, allR + allL)
-  const score = legless ? 0.6 * high + mass : high + 0.5 * top
+  // an animal carries its head high at the front; a car carries its cabin towards the back
+  const score = wheeled ? -0.5 * top : legless ? 0.6 * high + mass : high + 0.5 * top
   return score < -0.1
 }
 
@@ -732,15 +736,18 @@ function fitWheels(art, found) {
       if (t < 0.15 * p.height || p.hi[k] < p.lo[k]) continue
       off += Math.abs((p.hi[k] - p.lo[k] + 1) / 2 - Math.sqrt(Math.max(0, 2 * r * t - t * t))); rows++
     }
-    if (!rows || off / rows > 0.13 * r) continue
+    if (!rows) continue
     let on = 0
     for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2
       if (sample(art.dInk, art.W, art.H, cx + (r - 2) * Math.cos(a), cy + (r - 2) * Math.sin(a)) < 3.2) on++
     }
-    if (on >= 17) out.push({ cx, cy, r })
+    const miss = off / rows / r
+    if (miss <= 0.25 && on >= 12) out.push({ cx, cy, r, sure: miss <= 0.13 && on >= 17 })
   }
-  return out
+  // a clear wheel vouches for a rougher one of about the same size: cars have matching wheels
+  const sure = out.filter((d) => d.sure)
+  return out.filter((d) => d.sure || sure.some((q) => Math.abs(d.r - q.r) < 0.35 * q.r))
 }
 
 /**
@@ -819,7 +826,8 @@ function bind(art, plan, racer) {
   if (!mesh) return null
   const { vx, vy, vh } = mesh, nv = vx.length
   const legless = !body.legs.length
-  const mirror = facesLeft(art, legless), sgn = mirror ? -1 : 1
+  const found = findLegs(art), discs = legless ? [] : fitWheels(art, found)
+  const mirror = facesLeft(art, legless, discs.length > 0), sgn = mirror ? -1 : 1
   const bb = art.bb, dw = bb.x1 - bb.x0 + 1, dh = bb.y1 - bb.y0 + 1
   const pcx = (bb.x0 + bb.x1 + 1) / 2, pBottom = bb.y1 + 1
   const ground = body.all.z0
@@ -860,7 +868,7 @@ function bind(art, plan, racer) {
     }
   } else {
     const hipZ = body.legs.reduce((a, l) => a + l.hip[2], 0) / body.legs.length, legLen = Math.max(0.05, hipZ - ground)
-    const found = findLegs(art), yHip = found.yHip
+    const yHip = found.yHip
     const brief = (l) => [l.cx | 0, l.height, +l.width.toFixed(1)]
     Object.assign(debug, { yHip, legH: found.legH, legs: found.legs.map(brief), wheels: found.wheels.map(brief), hipZ, legLen })
     // physics legs by station, front first; within a station left (+y) first
@@ -940,7 +948,7 @@ function bind(art, plan, racer) {
     if (!legGroups) {
       // the drawing rides the torso; clay legs run underneath. Wheels sit over the legs.
       mode = 'rigid'
-      const discs = fitWheels(art, found), wheels = group(discs)
+      const wheels = group(discs)
       const stub = wheels ? clamp(0.3 * legLen, 0.07, 0.2) : clamp(0.45 * legLen, 0.1, 0.32)
       const a = (body.all.x1 - body.all.x0) / dw, b = (body.all.z1 - ground - stub) / dh
       s = Math.max(Math.min(Math.max(a, b), 1.6 * Math.min(a, b)), Math.min(mass, 2.2 * Math.min(a, b)))

@@ -10,6 +10,13 @@
   opacity: 1;
   pointer-events: auto;
 }
+.parade .cheerer{position:absolute;z-index:2;bottom:-2vh;width:min(18vw,31vh);background:transparent;box-shadow:none;border:0;padding:0;filter:drop-shadow(0 4px 2px #0e2b3c45)}
+.cheerer svg{display:block;width:100%;overflow:visible}
+.cheerer.duck{right:0}
+.cheerer.dino{left:-2vw}
+.waver{transform-origin:0 180px;animation:flag-wave 1.36s ease-in-out alternate infinite}
+@keyframes flag-wave{from{transform:rotate(-21deg)}to{transform:rotate(-4deg)}}
+.flipbook strong{display:block;color:#81362d;font:clamp(14px,1.45vw,25px)/1.05 Patrick;text-align:center;padding-bottom:4px}
 .parade:after {
   content: '';
   position: absolute;
@@ -81,11 +88,10 @@
   box-shadow: 0 0 22px white;
 }
 .flipbook {
-  left: 52%;
-  top: 10%;
+  left: 44%;
+  top: 6%;
   opacity: 0;
-  width: min(13vw, 22vh);
-  aspect-ratio: 1;
+  width: min(16vw, 24vh);
   background: #fffdf4;
   border-radius: 3%;
   box-shadow: 2px 5px 15px #0d162688;

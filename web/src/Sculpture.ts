@@ -76,7 +76,7 @@ function release(group: Group) {
   })
 }
 
-export function useClay(c: Creature, r: Racer) {
+export function useClay(c: Creature, r: Racer, exhibition=false) {
   const [skin, set] = useState<ClaySkin>()
   useEffect(() => {
     let active = true,
@@ -93,7 +93,7 @@ export function useClay(c: Creature, r: Racer) {
         new GLTFLoader(manager)
           .parseAsync(bytes, '')
           .then((gltf) => {
-            if (!active || r.time > 0) {
+            if (!active || (!exhibition&&r.time > 0)) {
               release(gltf.scene)
               return
             }
@@ -105,7 +105,7 @@ export function useClay(c: Creature, r: Racer) {
             /* Keep the puffed drawing if the GLB cannot bind. */
           })
       },
-      r,
+      exhibition?undefined:r,
     )
     return () => {
       active = false

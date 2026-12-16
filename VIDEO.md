@@ -11,7 +11,7 @@ Record the live site at 1080p with the game sound on. Do one practice run first,
 | 0:52 | The clay sculpture appears | "Meanwhile a Modal GPU turns my doodle into a clay model." |
 | 1:00 | Race: go, dodge, change gear on the ice | "Now I drive it. The gears are the movements it just learned. Wrong gear on ice, and..." Let a fall and the commentary play. |
 | 1:25 | The podium and the coach's explanation | "Afterwards the coach tells me why I lost, from its own training notes." |
-| 1:35 | The README's proof section | "Does the agent help? Against random choices, with the same number of jobs, it won 17 of 20, going 34 percent further in the median run." |
+| 1:35 | The README's proof section | "Does the agent help? Against random choices, with the same number of jobs, it won 17 of 20, going 33 percent further in the median run." |
 | 1:47 | The Modal dashboard with many containers | "Everything scales to zero when nobody plays, and back up when you press Done." |
 | 1:55 | The title screen with the link | "Doodle Derby. Go and draw something terrible." |
 

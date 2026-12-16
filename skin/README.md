@@ -111,10 +111,21 @@ Known weak spots: facing relies on SF3D's axis convention plus a head-height gue
 than its head can face backwards in legs mode (vehicles skip the head guess). Wheels do not spin. The fit thresholds
 were calibrated on about ten sculptures only.
 
+## Clay rivals (static files)
+
+`../web/public/fixtures/skins/{camel,penguin,spider,snake}.glb` are the Part 1 sculptures of the four CPU rivals
+(colours from rivals-lake.json: camel tan/brown, penguin navy/orange, spider purple/red, snake green/yellow), shrunk
+by `tools/shrink.py` on a remote Modal CPU. That means texture-aware quadric decimation to 6,000 triangles, base colour only as a 512 px
+JPEG inside the GLB, and no Draco or meshopt, so the stock GLTFLoader reads them. Sizes are 232-308 KB and no extra GPU runs were needed.
+On all four tracks (lake, ridge, peak, village, with the game's sim.js and its obstacles) they bind the same way:
+camel `legs` (p99 1.9-2.0), penguin `ride/waddle`, spider `ride/ripple`, snake `chain` (p99 2.1-2.5). Fits take 8-77 ms and no
+matrix went NaN in 5 s of racing. I looked at each from the game camera (behind, 33 degrees to the side):
+`demo/shots/set=rivals_track=*_view=game_*`.
+
 ## Demo (`demo/`)
 
 `npm install`, `npx vite --port 5199`, then open `http://localhost:5199/?set=modal` (the four rivals with Part 1 output),
-`?set=objects` (horse, snowman, car, fish), `?set=objects2` (bicycle). Other options: `focus=<id part>`, `ghost=1` (physics
+`?set=objects` (horse, snowman, car, fish), `?set=objects2` (bicycle), `?set=rivals&track=lake|ridge|peak|village&view=game` (the shipped rival skins on the game sim). Other options: `focus=<id part>`, `ghost=1` (physics
 capsules over the skin), `mode=legs|chain|ride`, `view=side|front|top`. `node shots.mjs "<query>"` takes screenshots
 (one GPU browser at 960x540, closed at the end). Headless checks: `node --import ./tools/three-hook.mjs tools/fit-node.mjs camel=<glb>`
 and `tools/web-sim-check.mjs` (runs against the game's `web/src/sim.js`). Test doodles come from the Quick, Draw!

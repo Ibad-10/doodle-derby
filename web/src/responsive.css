@@ -392,12 +392,18 @@ body:has(.race) {
   z-index: 1;
 }
 .hatchling {
+  cursor:grab;
+  touch-action:none;
   width: 135px;
   height: 110px;
   position: relative;
   overflow: hidden;
   flex: none;
 }
+.hatchling:active{cursor:grabbing}
+.unveil .hatchling{width:100%;height:100%;background:#fff7de}
+.unveil .hatchling>img{position:absolute;inset:0;pointer-events:none;background:white}
+.unveil figure i,.hatchling .egg{pointer-events:none}
 .reveal:only-child .hatchling {
   width: min(44vw, 255px);
   height: min(26vh, 205px);

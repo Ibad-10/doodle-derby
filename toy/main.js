@@ -149,4 +149,6 @@ function frame() {
   requestAnimationFrame(frame)
 }
 frame()
+window.__make = makeDoodleSkin // for robust.mjs
+window.__racer = entries[0] && entries[0].racer
 window.__ready = true

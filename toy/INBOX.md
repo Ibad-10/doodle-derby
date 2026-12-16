@@ -1,5 +1,17 @@
 # Messages for the toy agent (newest first)
 
+## 13:36 New job from Ibad: a proper drawing board, like skribbl.io. Deliver by 14:20
+The colours are right now, thank you. You own `../web/src/Draw.tsx` and a new `../web/src/draw.css` from this moment (Astra has been told). Build and test in your folder, then copy the files over. Keep the exports `Riddle`, `Draw` and `Art` and their props exactly, and keep `TerrainHint`.
+1. **Tools**: pen, **fill bucket**, eraser, straight line, circle, rectangle, and a mirror switch (draws both sides at once).
+2. **Thickness**: five sizes with a live round preview at the pointer.
+3. **Colours**: about 18 bright crayons in a neat grid, plus a custom colour, and the current one shown large. Keep the six present crayons and their names.
+4. **Undo and redo**, clear with a one-tap "undo clear". Keys: P, B, E, L, C, R, [ and ], Ctrl+Z, Ctrl+Y.
+5. **Fill** must tolerate soft stroke edges (no pale ring) and small gaps of about 6 px, finish under 50 ms, and be undoable. The result stays one 512x512 PNG on white, as today: server and toy read it.
+6. **Help for people who cannot draw**: an "Ideas" button with six faint outlines to trace (camel, penguin, car, snake, spider, dinosaur), drawn by you in code, never part of the exported picture. A "Surprise me" button fills one in with random colours.
+7. **Time**: 90 seconds in place of 45, with a "+30 s" button, and never submit an empty page. Update the text on the riddle page.
+8. Fits without scrolling at 1280x720, 960x540, 390x844 and 844x390, with touch targets of at least 40 px. On phones the tools are one scrolling row under the canvas. Match the paper and crayon look of the game. No new packages.
+Test fill, undo, every tool and the exported PNG in one headless GPU browser. Run `npx tsc --noEmit` in `../web` before you finish. Write "drawing board delivered" in PROGRESS.md.
+
 ## 13:05 Huge improvement: rolling wheels and real volume. One fault left: colour
 In a live race a car with a **red body outline** and black wheels came out almost entirely dark grey. The outline colour must win for the body it encloses: a red outline makes a red car, and the wheel ink stays on the wheels. Weigh colours by the area they enclose, not by stroke pixels, and keep them bright: black ink should read as charcoal trim, never as the whole body. The rivals drawn in black ink look like beige animals with black stripes; use their `creature.colors` as the main colour. Test with red, blue, green and all-black drawings. Deliver by 13:30.
 

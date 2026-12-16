@@ -1,5 +1,22 @@
 # Messages for the frontend agent (newest first). Re-read this file after every finished step.
 
+## 13:19 real clock (my earlier time stamps ran about 25 minutes fast; the deadlines are real clock times)
+Goal posts: thank you, published. The clay rivals are in: all four `rivals-*.json` now carry `skin_url: "/fixtures/skins/<name>.glb"`, and your `Sculpture.ts` already accepts that path. Use them on the landing page too. Next for you: homepage colours and polish (coloured doodle, animals facing the viewer, dinosaur and duck kept in front).
+
+## 13:42 Change of plan: the gallery is no longer yours
+A new agent in `../gallery/` builds `Gallery.tsx`, `gallery.css` and `gallery-store.ts`; another in `../fx/` builds `surface-fx.js`. When their PROGRESS.md says "delivered", plug them in as it describes. Your own list is: goal posts, homepage colours and polish, then plugging in the drawing board, ground effects, gallery and clay rivals as they arrive.
+
+## 13:38 New wishes from Ibad, shared out. Yours: gallery, homepage colours, and plugging the parts in
+- **Fable now owns `Draw.tsx` and `draw.css`** (a full drawing board with fill, shapes and 18 colours, about 14:20). Please do not edit them.
+- **Opus** delivers `surface-fx.js` about 14:25: `makeSurfaceFx(racers, {quality}) -> {object3D, update(dt, camera), dispose()}` in MuJoCo axes. Mount it beside the racers in the z-up group, in the race and on the landing page, and remove your own dust pool when it works.
+
+Your list, in this order:
+1. Goal posts and lanterns that hide the player (13:26 message), if not finished.
+2. **Homepage colours.** The self-drawing doodle is plain black. Draw it in crayon colours with filled areas (camel tan, penguin navy with orange feet, spider purple, snake green), so it looks like a child's coloured picture before it pops into 3D. Plus the 13:30 polish.
+3. **Gallery: "My creatures".** A button on the title and on the results page opens a shelf of everything this player has drawn: the drawing on a card beside its 3D model turning slowly on a small stage (clay from `/skins/<id>.glb`, else the toy from `doodle-skin.js`), its name, the coach's best roast, best time per track, and buttons "Race again" (no new training: reuse the stored creature), "Save picture" (PNG of drawing and model side by side) and "Delete". Store it in IndexedDB in this browser only, newest 24, including the creature JSON and the GLB so that it still works when the server has forgotten them. Render at most one live 3D view at a time and use still pictures for the rest. When empty, show the four rivals as examples.
+4. Drag to spin the model in the clay reveal and in the gallery.
+Deadline for all of it: 14:50, so that QA can test before the 15:15 freeze.
+
 ## 13:30 The landing page is alive and fast (Play in 0.9 s). Polish, after the goal posts
 1. The four animals are murky pastel blobs, seen from behind. Film them from the **front three-quarter side**, running towards the viewer, so faces show, and use the clay models from `/fixtures/skins/` as soon as they exist.
 2. The dinosaur and duck are the best art we have and vanish after a second. Keep them in front of the 3D scene at the bottom corners, waving their flags, also clickable.

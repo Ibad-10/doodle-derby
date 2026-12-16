@@ -6,6 +6,7 @@ import { Clay, Track } from './Track'
 import { Snowplay, snowplay, lane } from './Snowplay'
 import { useModels, type Model } from './Toy'
 import './parade.css'
+import {colourPicture} from './Crayon'
 
 const bubbles = ['I have legs?', 'Who drew me?', 'Eight feet. No socks.', 'Look, no hands!']
 type Props = {
@@ -64,13 +65,13 @@ function Runners({ team, models, bubble, sheet, targets, ready }: Props) {
     const focus = racers.reduce((a, r) => a + r.x, 0) / racers.length
     s.x += (focus - s.x) * (1 - Math.exp(-3.5 * dt))
     s.y += (pointer.x - s.y) * (1 - Math.exp(-3 * dt))
-    const angle = 0.61 + 0.13 * Math.sin(s.time * 0.43) + s.y * 0.08
+    const angle = 0.66 + 0.08 * Math.sin(s.time * 0.43) + s.y * 0.07
     camera.position.set(
-      s.x - 6.2 * Math.cos(angle),
-      2.45 + 0.24 * Math.cos(s.time * 0.62) + pointer.y * 0.2,
-      6.2 * Math.sin(angle),
+      s.x + 6.4 * Math.cos(angle),
+      2.1 + 0.24 * Math.cos(s.time * 0.62) + pointer.y * 0.2,
+      6.4 * Math.sin(angle),
     )
-    camera.lookAt(s.x - 0.52, 1.95, 0.93)
+    camera.lookAt(s.x - .94, 1.85, 1.36)
     camera.updateMatrixWorld()
     function project(index: number, offset = 0.46) {
       const r = racers[index]
@@ -127,7 +128,7 @@ function Runners({ team, models, bubble, sheet, targets, ready }: Props) {
             poke(i)
           }}
         >
-          <Clay r={r} skin={skin} index={i} c={team[i]} still={false} hits={game.hits} />
+          <Clay exhibition r={r} skin={skin} index={i} c={team[i]} still={false} hits={game.hits} />
         </group>
       ))}
     </group>
@@ -192,7 +193,21 @@ function Live({ team }: { team: Creature[] }) {
       <div className="flipbook" ref={sheet}>
         <img alt="" />
         <i />
+        <strong>Your drawing becomes the racer</strong>
       </div>
+      {[false,true].map(right=><button className={'cheerer '+(right?'duck':'dino')} key={String(right)}
+        aria-label={right?'Cheer with duck':'Cheer with dinosaur'} onClick={e=>{
+          impact('up')
+          targets.current[right?1:0]?.poke()
+          e.currentTarget.animate([{translate:'0 0'},{translate:'0 -32px'},{translate:'0 0'}],440)
+        }}>
+        <svg viewBox={right?'825 213 455 457':'0 213 455 457'}>
+          <g transform={right?'translate(870 282) scale(-1 1)':'translate(410 282)'}>
+            <use className="waver" href="#flag"/>
+          </g>
+          <use href={right?'#flag-duck':'#flag-dino'}/>
+        </svg>
+      </button>)}
       <span ref={bubble} className="quip" hidden />
       <div className="snow-pitch" ref={snow} />
     </div>
@@ -203,8 +218,9 @@ export default function Parade() {
   useEffect(() => {
     let active = true
     void fixtures('lake')
-      .then((rivals) => {
-        if (active) set(rivals.slice(0, 4).map((c) => ({ ...c, call: voiceFor(c.name, true) })))
+      .then(async(rivals) => {
+        const racers=await Promise.all(rivals.slice(0,4).map(async c=>({...c,doodle:await colourPicture(c).catch(()=>c.doodle),skin_url:c.skin_url??`/fixtures/skins/${c.name.toLowerCase()}.glb`})))
+        if (active) set(racers.map((c) => ({ ...c, call: voiceFor(c.name, true) })))
       })
       .catch(() => {})
     return () => {

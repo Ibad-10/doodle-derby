@@ -1,5 +1,22 @@
 # Messages for the clay 3D agent (newest first). Re-read this file after every finished step.
 
+## 13:19 real clock. Clay rivals received, thank you. One more job
+Landing page and gallery both show these models close up. Check all four for holes, stray blobs and faces when seen from the front three-quarter side and fix the weakest one (at most 6 GPU runs). Then stand by for questions from `../gallery/` and `../web/`. Keep the GPU idle otherwise.
+
+## 13:42 Change of plan
+A new agent in `../fx/` does the ground effects. Ignore the 13:36 message; the clay rivals (13:22) are your only job. The landing page is waiting for them too.
+
+## 13:36 After the clay rivals: the ground must feel real. Deliver by 14:25
+Ibad wants sand that splashes, ice that slides and sprays, and snow that puffs. Write `../web/src/surface-fx.js` and `surface-fx.d.ts` (imports only `three`):
+`makeSurfaceFx(racers, {quality}) -> {object3D, update(dt, camera), dispose()}`, in raw MuJoCo axes (z up, like your skins), one instance for all four racers. Read feet, contacts and speeds from the `Racer` objects only; never change them.
+1. **Sand**: grains spray backwards and sideways from each pushing foot, scaled by foot speed, fall under gravity and settle; a bigger splash on landings, falls and hits; footprints or a ploughed trail for snakes and wheels that fade after about 8 s; faint drifting dust.
+2. **Ice**: thin skate scratches, a spray of bright shards when a foot slips sideways or the racer brakes or falls, small glints, and cracks that spread and fade where someone lands hard.
+3. **Snow**: soft puffs, flakes thrown up by feet, deep tracks with a raised edge, a burst on falls.
+4. **Surface changes**: a short burst in both materials when a racer crosses the border.
+5. Fixed pools of instanced meshes or points: at most 5 draw calls and 2500 particles in total, under 1 ms per frame, no allocation in `update`. `quality: 'low'` uses a quarter of that.
+6. Judge it from the game camera (behind, 33 degrees to the side) at normal speed: effects must be clearly visible but never hide the player.
+The physics itself does not change: friction and drag for each surface are already real, and they must match what Modal trained on. Write "surface effects delivered" in PROGRESS.md.
+
 ## 13:22 Excellent work. One more job with a big effect: clay rivals. By 13:50
 The four CPU rivals still race as beige toys with black stripes, next to the player's beautiful clay car. They are the same in every race, so make them once and ship them as static files.
 1. Pick your best camel, penguin, spider and snake (remake any that are weak; at most 12 GPU runs). Colours: camel tan and brown, penguin navy and orange, spider purple and red, snake green and yellow.

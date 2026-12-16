@@ -64,7 +64,10 @@ async function train(
       if (e.type === 'result') sound(e.data?.kept ? 'confirmation' : 'bong')
     }
     if (team[0] && !team[0].call) team[0].call = book.call ??= {}
-    if (!book.demo) for (const rival of team.slice(1)) rival.call ??= voiceFor(rival.name, true)
+    for(const rival of team.slice(1)){
+      if(!book.demo)rival.call??=voiceFor(rival.name,true)
+      if(/^(camel|penguin|snake|spider)$/i.test(rival.name))rival.skin_url??=`/fixtures/skins/${rival.name.toLowerCase()}.glb`
+    }
     book = { ...book, events: [...book.events, ...events], team }
     if (team[0]) team[0].heard = book.events.filter((e) => e.type === 'roast').map((e) => e.text)
     update(book)
@@ -89,7 +92,7 @@ async function train(
         )
         const events = batch.events.filter((e) => e.i > after).sort((a, b) => a.i - b.i)
         after = events.at(-1)?.i ?? after
-        publish(events, batch.creature ? [{ ...batch.creature, ...art }] : undefined)
+        publish(events, batch.creature ? [{ ...batch.creature,doodle:art.doodle,colors:batch.creature.colors?.length?batch.creature.colors:art.colors }] : undefined)
         if (batch.done) {
           if (!book.team.length) throw Error('missing creature')
           const rivals = await retry(signal, () =>
@@ -153,7 +156,7 @@ async function train(
     live ? [{ i: -1, t: 0, type: 'error', text: 'Coach offline. Switching to the recorded workshop.' }] : [],
   )
   const [sample, team] = await Promise.all([request<Batch>('/fixtures/workshop.json'), fixtures(course.id)])
-  const player = { ...(course.id === 'lake' ? sample.creature! : team[0]), ...art, cpu: false }
+  const player = { ...(course.id === 'lake' ? sample.creature! : team[0]), ...art, skin_url:undefined,cpu: false }
   team[0] = player
   const start = performance.now()
   for (const e of sample.events) {
@@ -467,13 +470,16 @@ export function Notebook({ book, art, archive = false }: { book: Book; art: Art;
             <img alt="Your doodle" src={art.doodle} />
             <strong>Your doodle, in clay</strong>
             <figure>
-              <img alt="Clay sculpture" src={image} />
+              {team[0]?.skin_url&&!archive?
+                <Recovery fallback={<img alt="Clay sculpture" src={image}/>}>
+                  <HatchingToy key={book.id} c={team[0]} image={image}/>
+                </Recovery>:<img alt="Clay sculpture" src={image}/>}
               <i />
             </figure>
           </section>
         )}
         <div className="reveal">
-          {team[0] && !archive ? (
+          {team[0] && !archive && !(team[0].skin_url&&image) ? (
             <Recovery fallback={<img src={art.doodle} alt="Your drawing" />}>
               <HatchingToy key={book.id} c={team[0]} />
             </Recovery>

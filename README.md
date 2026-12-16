@@ -28,7 +28,7 @@ If the model does not answer, a simple rule book plans the experiments and the n
 
 ## Does the coach beat luck?
 
-We gave the coach and a random planner the same bodies, the same number of Modal jobs and the same optimiser. The coach's gaits went further in 17 of 20 runs, with a median gain of 34%. The results are in `proof.json`, and `server/proof.py` repeats the test.
+We gave the coach and a random planner the same bodies, the same number of Modal jobs and the same optimiser. The coach's gaits went further in 17 of 20 runs, with a median gain of 33%. The results are in `proof.json`, and `server/proof.py` repeats the test.
 
 The coach's instructions include notes taken from 504 earlier training jobs on other bodies. Before we added those notes it won only 12 of 20, with a 10% gain.
 

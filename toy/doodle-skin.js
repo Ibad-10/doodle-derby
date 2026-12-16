@@ -736,15 +736,18 @@ function fitWheels(art, found) {
       if (t < 0.15 * p.height || p.hi[k] < p.lo[k]) continue
       off += Math.abs((p.hi[k] - p.lo[k] + 1) / 2 - Math.sqrt(Math.max(0, 2 * r * t - t * t))); rows++
     }
-    if (!rows || off / rows > 0.13 * r) continue
+    if (!rows) continue
     let on = 0
     for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2
       if (sample(art.dInk, art.W, art.H, cx + (r - 2) * Math.cos(a), cy + (r - 2) * Math.sin(a)) < 3.2) on++
     }
-    if (on >= 17) out.push({ cx, cy, r })
+    const miss = off / rows / r
+    if (miss <= 0.25 && on >= 12) out.push({ cx, cy, r, sure: miss <= 0.13 && on >= 17 })
   }
-  return out
+  // a clear wheel vouches for a rougher one of about the same size: cars have matching wheels
+  const sure = out.filter((d) => d.sure)
+  return out.filter((d) => d.sure || sure.some((q) => Math.abs(d.r - q.r) < 0.35 * q.r))
 }
 
 /**

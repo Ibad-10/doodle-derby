@@ -248,7 +248,7 @@ function Mascots() {
       <ellipse fill="#43789c" opacity=".28" cx="1020" cy="611" rx="133" ry="17" />
       <use href="#puff" transform="translate(114 588)" />
       <use href="#puff" transform="translate(1152 592) scale(-1 1)" />
-      <g className="runner" stroke="#143440" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round">
+      <g id="flag-dino" className="runner" stroke="#143440" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round">
         <g transform="translate(92 332) rotate(-9 170 150)">
           <path fill="#ffb643" d="M32 176Q3 130 58 159Q34 104 91 132Q74 76 130 112Q113 41 177 81L120 191Z" />
           <path fill="#169777" d="M128 186L66 203Q40 178 28 201Q21 216 53 246Q61 255 78 244L150 218Z" />
@@ -279,6 +279,7 @@ function Mascots() {
       </g>
       <g
         className="runner bird"
+        id="flag-duck"
         stroke="#402731"
         strokeWidth="6"
         strokeLinejoin="round"

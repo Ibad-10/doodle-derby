@@ -126,6 +126,7 @@ function Bib({ url, radius, length }: { url: string; radius: number; length: num
 export function Clay({
   r,
   skin: doodle,
+  exhibition=false,
   c,
   index,
   still,
@@ -133,6 +134,7 @@ export function Clay({
 }: {
   r: Racer
   skin: Model['skin']
+  exhibition?:boolean
   c: Creature
   index: number
   still: boolean
@@ -140,8 +142,9 @@ export function Clay({
 }) {
   const root = useRef<T.Group>(null!),
     body = useRef<T.Group>(null!)
+  const halo=useRef<T.Mesh>(null!)
   const shapes = useMemo(() => r.shapes(), [r])
-  const skin = useClay(c, r) ?? doodle
+  const skin = useClay(c, r,exhibition) ?? doodle
   useEffect(() => {
     if (!index)
       console.info(
@@ -159,7 +162,8 @@ export function Clay({
     const p = r.data.geom_xpos,
       m = r.data.geom_xmat
     const y = lane(r, index)
-    root.current.visible = still || r.ghost <= 0 || r.ghost % 0.4 < 0.31
+    halo.current.visible = r.ghost>0&&(still||r.ghost%.4<.29)
+    halo.current.position.set(r.x,y,.04)
     if (scarf.current && !still) scarf.current.rotation.y = 0.28 + 0.2 * Math.sin(clock.elapsedTime * 9)
     if (!still) {
       if (r.data.qpos[2] > r.meta.z0 + 0.29) landing.air = true
@@ -202,6 +206,10 @@ export function Clay({
   })
   return (
     <>
+      <mesh ref={halo} visible={false}>
+        <ringGeometry args={[.61,.7,32]}/>
+        <meshBasicMaterial color="#a7feff" transparent opacity={.9} depthWrite={false}/>
+      </mesh>
       <group ref={root}>
         {/* Keep all poses in the simulator's z-up basis. */}
         {skin ? (
