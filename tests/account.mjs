@@ -1,3 +1,4 @@
+// Needs email login switched on (and "Confirm email" off) in the Supabase project under test.
 // Guest and account check in real browsers: KEY=publishable node tests/account.mjs URL EMAIL1 EMAIL2 PASSWORD [screenshots] [EMAIL3]
 import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'

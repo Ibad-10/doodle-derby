@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { currentPlayer, googleLogIn, googleReady, logIn, signUp } from './player'
+import { currentPlayer, googleLogIn, logIn, signUp, waysIn } from './player'
 import { leave, listCreatures, moveIn, syncCreatures } from './gallery-store'
 import './account.css'
 
@@ -12,12 +12,12 @@ export default function Account({ close }: { close: () => void }) {
   const [notice, say] = useState('')
   const [guests, count] = useState(0)
   const [bring, carry] = useState(true)
-  const [google, offer] = useState(false)
+  const [ways, offer] = useState<{ google: boolean; email: boolean }>()
   useEffect(() => {
     dialog.current.showModal()
     if (player) return
     void listCreatures().then((all) => count(all.length))
-    void googleReady().then(offer)
+    void waysIn().then(offer)
   }, [player])
 
   async function send(e: FormEvent<HTMLFormElement>) {
@@ -57,6 +57,12 @@ export default function Account({ close }: { close: () => void }) {
     work(false)
   }
 
+  const bringBox = (
+    <label className="bring">
+      <input type="checkbox" checked={bring} onChange={(e) => carry(e.target.checked)} />
+      Bring the {guests === 1 ? 'creature' : `${guests} creatures`} from this browser
+    </label>
+  )
   return (
     <dialog
       ref={dialog}
@@ -78,7 +84,11 @@ export default function Account({ close }: { close: () => void }) {
         <>
           <h1 id="account-title">{fresh ? 'Keep your creatures' : 'Welcome back'}</h1>
           <p>{fresh ? 'Find them on any device. You can also play without an account.' : 'Your shelf is waiting.'}</p>
-          {google && (
+          {!ways && <p role="status">One moment...</p>}
+          {ways && !ways.google && !ways.email && (
+            <p role="status">Accounts are closed right now. You can still play as a guest.</p>
+          )}
+          {ways?.google && (
             <>
               <button
                 className="google"
@@ -93,10 +103,11 @@ export default function Account({ close }: { close: () => void }) {
               >
                 Continue with Google
               </button>
-              <p className="or">or use your email</p>
+              {ways.email ? <p className="or">or use your email</p> : notice && <p role="alert">{notice}</p>}
             </>
           )}
-          <form onSubmit={send} key={String(fresh)}>
+          {ways?.google && !ways.email && guests > 0 && bringBox}
+          {ways?.email && <form onSubmit={send} key={String(fresh)}>
             {fresh && (
               <label>
                 Nickname
@@ -118,16 +129,11 @@ export default function Account({ close }: { close: () => void }) {
                 placeholder={fresh ? '8 characters or more' : undefined}
               />
             </label>
-            {fresh && guests > 0 && (
-              <label className="bring">
-                <input type="checkbox" checked={bring} onChange={(e) => carry(e.target.checked)} />
-                Bring the {guests === 1 ? 'creature' : `${guests} creatures`} from this browser
-              </label>
-            )}
+            {fresh && guests > 0 && bringBox}
             <p role="alert">{notice}</p>
             <button disabled={busy}>{busy ? 'One moment...' : fresh ? 'Sign up' : 'Log in'}</button>
-          </form>
-          <button
+          </form>}
+          {ways?.email && <button
             className="switch"
             onClick={() => {
               say('')
@@ -135,7 +141,7 @@ export default function Account({ close }: { close: () => void }) {
             }}
           >
             {fresh ? 'I have an account' : 'Make a new account'}
-          </button>
+          </button>}
           <button className="switch" onClick={() => dialog.current.close()}>
             Play as a guest
           </button>

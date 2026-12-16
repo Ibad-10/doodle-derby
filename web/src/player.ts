@@ -85,13 +85,14 @@ export async function logIn(email: string, password: string) {
   if (error) throw Error(explain(error))
   return become(data.user)
 }
-/** Google login shows only when it is switched on in Supabase. */
-export async function googleReady() {
+/** The ways to log in that work right now, as set in Supabase. Email needs no confirmation mail, or most players never get one. */
+export async function waysIn() {
   try {
     const reply = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key! }, signal: AbortSignal.timeout(5000) })
-    return !!(await reply.json()).external?.google
+    const set = await reply.json()
+    return { google: !!set.external?.google, email: !!set.external?.email && !!set.mailer_autoconfirm }
   } catch {
-    return false
+    return { google: false, email: false }
   }
 }
 const BRING = 'doodle-derby-bring'

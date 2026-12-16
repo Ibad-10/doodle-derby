@@ -18,6 +18,7 @@ import {
 import { useModels, type Model } from './Toy'
 import { Snowplay, snowplay, lane } from './Snowplay'
 import { Countdown } from './Countdown'
+import { Controls } from './Controls'
 
 type Props = { team: Creature[]; finish: (f: Finish) => void; recover: () => void }
 type Input = { keys: Set<string>; gear: number }
@@ -523,5 +524,7 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
 export default function Race(props: Props) {
   const [n, set] = useState(0)
   const restart = useRef(() => set((x) => x + 1)).current
+  const [ready, begin] = useState(false)
+  if (!ready) return <Controls gears={props.team[0].gears} start={() => begin(true)} />
   return <Heat {...props} restart={restart} key={n} />
 }
