@@ -6,6 +6,7 @@ export const api = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
 export const physics = load({ locateFile: () => wasm })
 export type Course = { id: string; text: string; track: [string, number][] }
 export type Creature = {
+  call?:Voice
   id: string
   name: string
   colors: string[]
@@ -16,6 +17,7 @@ export type Creature = {
   gears: { label: string; world: string; distance: number; gait: unknown }[]
 }
 export type Finish = {
+  dnf?: boolean
   place: number
   time: number
   falls: number
@@ -23,23 +25,55 @@ export type Finish = {
   order: number[]
 }
 export const ordinal = ['1st', '2nd', '3rd', '4th']
+export class RateLimit extends Error {}
 export async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const timeout = AbortSignal.timeout(6000)
+  const timeout = AbortSignal.timeout(path.startsWith('/fixtures') ? 6000 : 30000) // Modal may need to wake up
   const res = await fetch(path, {
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     ...(body
       ? { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }
       : {}),
   })
+  if (res.status===429){
+    const text=await res.text()
+    let message=text
+    try{
+      const data=JSON.parse(text)
+      message=data.detail||data.message||data.error||text
+    }catch{/* Some servers use plain text. */}
+    throw new RateLimit(String(message||'Please wait a little before trying again.').slice(0,400))
+  }
   if (!res.ok) throw Error(String(res.status))
   return res.json()
 }
 export const fixtures = (id: string) =>
   request<Creature[]>(`/fixtures/rivals-${id === 'ridge' ? 'ridge' : 'lake'}.json`)
-let muted = false,
-  voice = 0,
-  lastVoice = -Infinity
+let muted = false, voice = 0
 let audio: AudioContext | undefined
+let music:GainNode|undefined
+function duck(talking:boolean){
+  if(audio&&music)music.gain.setTargetAtTime(talking?.12:1,audio.currentTime,.08)
+}
+export function carol(){
+  if(!audio)return
+  const ctx=audio, bus=ctx.createGain()
+  music=bus
+  bus.connect(ctx.destination)
+  let beat=0
+  const timer=setInterval(()=>{
+    if(muted||document.hidden)return
+    const note=[523,659,784,0,880,784,659,0,587,698,880,0,784,659,587,0][beat++%16]
+    if(!note)return
+    const tone=ctx.createOscillator(), envelope=ctx.createGain()
+    tone.frequency.value=note
+    const t=ctx.currentTime
+    envelope.gain.setValueAtTime(.013,t)
+    envelope.gain.exponentialRampToValueAtTime(.0001,t+.4)
+    tone.connect(envelope).connect(bus)
+    tone.start();tone.stop(t+.4)
+  },325)
+  return ()=>{clearInterval(timer);bus.disconnect();if(bus===music)music=undefined}
+}
 export function effect(kind: 'bells' | 'scratch' | 'crowd') {
   if (muted || !window.AudioContext) return
   const ctx = (audio ??= new AudioContext())
@@ -83,51 +117,99 @@ export function mute(value: boolean) {
   if (value) {
     silence()
     void audio?.suspend()
-  }
+  }else void audio?.resume()
 }
 export function silence() {
   voice++
   narrator = undefined
+  duck(false)
   playing.forEach((a) => a.pause())
   playing.clear()
 }
-async function play(url: string, spoken = false) {
+async function play(source:string|Blob, spoken = false,rate=1,volume=1) {
   if (muted) return
+  const url=typeof source==='string'?source:URL.createObjectURL(source)
   const a = new Audio(url)
+  a.volume=volume
+  a.preservesPitch=rate===1
+  a.playbackRate=rate
   if (spoken) {
     narrator?.pause()
     narrator = a
+    duck(true)
   }
   playing.add(a)
   const complete = () => {
     playing.delete(a)
-    if (narrator === a) narrator = undefined
-    if (spoken) URL.revokeObjectURL(url)
+    if (narrator === a) {narrator = undefined;duck(false)}
+    a.onended=a.onpause=a.onerror=null
+    if (typeof source!=='string') URL.revokeObjectURL(url)
   }
   a.onended = a.onpause = a.onerror = complete
   await a.play().catch(complete)
 }
 export const sound = (name: string) => play(`/assets/${name}_001.ogg`)
-export async function speak(text: string) {
-  if (!api || muted || performance.now() - lastVoice < 5000) return
-  lastVoice = performance.now()
-  const token = ++voice
+export type Voice={generated?:Blob;recorded?:Blob;last?:number}
+export function callOut(call?:Voice,rival=false,force=false){
+  const clip=call?.recorded??call?.generated
+  if(!call||!clip||muted||document.hidden)return
+  const now=performance.now()
+  if(!force&&now-(call.last??-Infinity)<(rival?2400:650))return
+  call.last=now
+  void play(clip,false,.92+Math.random()*.16,rival?.17:.63)
+}
+const rivals=new Map<string,Voice>()
+export function voiceFor(id:string,cpu=false){
+  const call:Voice={}
+  if(!api||!id||id==='demo')return call
+  if(cpu){
+    id=id.toLowerCase()
+    if(!['camel','penguin','spider','snake'].includes(id))return call
+    if(rivals.has(id))return rivals.get(id)!
+    rivals.set(id,call)
+  }
+  const endpoint=api+'/sound'+(cpu?'/'+id:'')
+  const options=cpu?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}
+  void fetch(endpoint,{...options,signal:AbortSignal.timeout(30000)}).then(async r=>{
+    if(r.status===200)call.generated=await r.blob()
+    else if(cpu)rivals.delete(id)
+  }).catch(()=>{if(cpu)rivals.delete(id)})
+  return call
+}
+const clips=new Map<string,Promise<Blob|undefined>>()
+let backoff=0
+async function renderSpeech(text:string){
   try {
     const res = await fetch(`${api}/speak`, {
       method: 'POST',
       body: JSON.stringify({ text }),
       headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(12000),
     })
-    if (!res.ok) return
-    const url = URL.createObjectURL(await res.blob())
-    if (token === voice && !muted) await play(url, true)
-    else URL.revokeObjectURL(url)
+    if(res.status===429)backoff=Date.now()+60000
+    if(res.ok)return await res.blob()
   } catch {
     /* Captions are always available. */
   }
 }
+function prepare(text:string){
+  if(!api||muted||Date.now()<backoff)return
+  if(!clips.has(text)){
+    if(clips.size>=30)clips.delete(clips.keys().next().value!)
+    clips.set(text,renderSpeech(text))
+  }
+  return clips.get(text)
+}
+export async function speak(text:string){
+  const token=++voice
+  const clip=await prepare(text)
+  if(clip&&token===voice&&!muted)await play(clip,true)
+}
 const lines = {
+  snow:['Direct hit! Free ice cream!','Snow delivery, signed for!'],
+  last:['Last place. Saving the surprise?','Even the snowman is cheering you on!'],
+  stretch:['Last stretch! The cocoa is getting cold!','Sprint! The ribbon is right there!'],
+  pace:['Those feet are working overtime!','Keep it up, the elves are watching!'],
   hit: [
     'That left a snow print!',
     'A very frosty welcome.',
@@ -193,11 +275,26 @@ const lines = {
     'Pencils down, feet up!',
   ],
 }
-const starts = new Map<string, number>()
-export function comment(event: keyof typeof lines) {
-  const i = ((starts.get(event) ?? Math.floor(Math.random() * 6)) + 1) % 6
-  starts.set(event, i)
-  const text = lines[event][i]
-  speak(text)
-  return text
+export type Cue=keyof typeof lines
+export function commentary(name:string){
+  const script=new Map<Cue,string>()
+  const cues:Cue[]=['start','hit','pass','fall','snow','last','terrain','stretch','finish','lost','wrong','pace']
+  for(const key of cues){
+    const choices=lines[key]
+    script.set(key,`${name}! ${choices[Math.floor(Math.random()*choices.length)]}`)
+  }
+  let next=0,stopped=false
+  async function prime(){
+    while(!stopped&&next<cues.length)await prepare(script.get(cues[next++])!)
+  }
+  void prime()
+  void prime()
+  return {
+    stop(){stopped=true},
+    say(key:Cue){
+      const text=script.get(key)!
+      void speak(text)
+      return text
+    }
+  }
 }

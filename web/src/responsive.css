@@ -4,6 +4,24 @@ body:has(.race) {
   touch-action: none;
   user-select: none;
 }
+.page-results .pile{z-index:0}
+.page-results .results{z-index:2}
+.race>.cpu{position:absolute;top:0;left:0;pointer-events:none;visibility:hidden;z-index:1}
+.hatchling {width:135px;height:110px;position:relative;overflow:hidden;flex:none}
+.reveal:only-child .hatchling{width:min(44vw,255px);height:min(26vh,205px)}
+.hatchling .egg{left:50%;bottom:50%;margin-left:-77px;margin-bottom:-98px;scale:.55;transform-origin:center}
+@media(prefers-reduced-motion:no-preference){
+  .hatchling .egg{animation:wobble .6s, disperse .35s 1.65s forwards}
+  @keyframes disperse{to{translate:0 165%}}
+}
+@media(prefers-reduced-motion:reduce){.hatchling .egg{display:none}}
+.race .caption.instructions {top:auto;bottom:16%;font-size:clamp(14px,2.5dvh,22px);pointer-events:none}
+@media(pointer:coarse),(max-width:800px) {
+  .race .caption.instructions {bottom:calc(160px + env(safe-area-inset-bottom));font-size:14px}
+}
+@media(max-height:540px) {
+  .race .caption.instructions {bottom:28%;font-size:14px}
+}
 .toss {
   position: absolute;
   right: max(16px, env(safe-area-inset-right));

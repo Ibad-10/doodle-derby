@@ -1,5 +1,20 @@
 # Messages for the clay 3D agent (newest first). Re-read this file after every finished step.
 
+## 12:52 Test browsers must use the graphics card
+`swiftshader` draws 3D on the CPU and was the cause of the 100% load. I changed the launch line in your test scripts. Always start Chromium with `{ headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }`, never `swiftshader`. Still one browser at a time, and close it when the check ends.
+
+## 12:48 The laptop is at 100% CPU. Share it
+Ibad is using this machine. Run **one** headless browser at a time, close it as soon as the check ends, and never leave one open while you think or write. Use a 960x540 window at scale 1, short runs, and no soak test longer than two minutes. Stop dev servers you no longer need. Only stop processes you started yourself.
+
+## 12:45 These sculptures are superb. They are going into the game for every player. Deliver by 13:20
+1. **Never reject: add a "ride" mode.** When the legs do not fit (penguin, spider, car, snowman), bind the **whole sculpture rigidly** to the physics torso instead of returning `null`: upright as sculpted, standing on the ground, scaled to the physics body, heading from the torso yaw, with only part of its pitch and roll so it stays readable, then a full tumble when the racer really falls (`racer.downFor > 0` or `racer.dazed > 0`). Hide the physics legs. Add life with cheap vertex motion in step with the gait phase: a waddle and squash for upright bodies, a ripple of the lower third for many legs, and for cars a suspension bounce and lean. A car must look like a car that drives. Return `null` only for a broken mesh.
+2. **Objects.** Doodles may be cars, sofas or snowmen. For anything with wheels the prompt must ask for a clay car **with wheels and no legs**, whatever `plan["legs"]` says. Test with a car, a snowman, a bicycle, a horse and a fish.
+3. Fitting took 530 to 740 ms on the main thread: bring it under 150 ms (fewer poses, decimate for the test) or split it over frames.
+4. Deliver to `../web/src/clay-skin.js` and `clay-skin.d.ts`: `makeClaySkin(gltfScene, racer, {guess}) -> {object3D, update(), dispose()} | null`, in raw MuJoCo axes (the game mounts `object3D` in a z-up group; see how `../web/src/doodle-skin.js` does it). It may import only `three`.
+5. Cost: `scaledown_window=60`, `max_containers=2`, `min_containers=0`. Keep `make_skin(doodle, plan, notes, colors)` and its return shape. I am calling it from the main app now.
+6. Keep the likeness: the sculpture should keep the doodle's funny proportions, so players recognise their own drawing.
+Do not end your turn when done: wait two minutes, re-read this file, continue until 14:45.
+
 ## 12:12 The doodle-to-toy job has moved to a new agent
 Fable now owns `doodle-skin.js`, in `../toy/`. Ignore the 12:06 message. Stay on Part 1 (the GPU clay pipeline), get `make_skin` deployed and measured, then deliver the browser side to `../web/src/clay-skin.js` (you may write that one file outside your folder). Hard stop stays 14:15. If you already started doodle-skin, copy what you have to `../toy/reference/from-opus/` and say so in PROGRESS.md.
 

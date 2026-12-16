@@ -18,7 +18,7 @@ const sizes = [
   [667, 375],
 ]
 await mkdir('node_modules/shots/responsive', { recursive: true })
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch({ headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] })
 let bad = 0
 const workshop = JSON.parse(await readFile('public/fixtures/workshop.json', 'utf8'))
 workshop.events.forEach((e) => (e.t *= 0.04))
@@ -95,9 +95,6 @@ for (const phone of [false, true]) {
     await p.getByText('Your gears').waitFor()
     await check('notebook')
     await press(/^Race$/)
-    await p.getByText('Start race').waitFor()
-    await check('controls')
-    await press(/start race/i)
     await p.locator('.surface').waitFor()
     await check('race')
     await p.keyboard.down('w')

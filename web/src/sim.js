@@ -28,8 +28,8 @@ export class Racer {
       falls: 0, downFor: 0, jumpWait: 0, dazed: 0, hitWait: 0, ghost: 0, slow: 0, markX: 0, hitsBy: {}, waited: 0, finishedAt: null, events: [],
     });
     this.moveObstacles();
-    this.blend = this.gears[0].gait.offset.map((offset) => ({ offset, amp: 0, phase: 0 }));
-    this.gears[0].gait.phase.forEach((p, i) => (this.blend[i].phase = p));
+    const { amp, offset, phase } = this.gears[0].gait; // blending smooths gear changes; the throttle alone ramps up the start
+    this.blend = offset.map((o, i) => ({ offset: o, amp: amp[i], phase: phase[i] }));
   }
 
   get x() { return this.data.qpos[0]; }
@@ -65,7 +65,6 @@ export class Racer {
     const gait = this.gears[this.gear].gait;
     const sprint = c.sprint && this.stamina > 0.02 && c.throttle > 0;
     this.stamina = clamp(this.stamina + (sprint ? -dt / 2.5 : dt / 7), 0, 1);
-    this.throttle += clamp((c.throttle || 0) - this.throttle, -dt * 4, dt * 2.5);
     if (this.k % meta.ctrl_every === 0) {
       const h = dt * meta.ctrl_every;
       const mix = 1 - Math.exp(-h / 0.08);
@@ -77,12 +76,13 @@ export class Racer {
         b.phase += wrap(gait.phase[i] - b.phase) * mix;
         ctrl[i] = b.offset + this.throttle * b.amp * Math.sin(this.phase + b.phase);
       }
-      this.phase = (this.phase + TAU * gait.freq * (sprint ? 1.3 : 1) * (0.5 + 0.5 * this.throttle) * h) % TAU;
+      this.phase = (this.phase + TAU * gait.freq * (sprint ? 1.3 : 1) * h) % TAU;
       // Steering turns the target heading; letting go swings it back down the track.
       this.heading += c.steer ? c.steer * 1.4 * h : -this.heading * 1.2 * h;
       this.heading = clamp(this.heading, -0.9, 0.9);
       this.assist();
     }
+    this.throttle += clamp((c.throttle || 0) - this.throttle, -dt * 4, dt * 2.5);
     this.jumpWait -= dt;
     if (c.jump && this.jumpWait <= 0 && this.downFor === 0 && data.qpos[2] < meta.z0 * 1.35) {
       data.qvel[2] += 3.2;
@@ -228,7 +228,7 @@ export class Racer {
     data.qvel.fill(0);
     data.xfrc_applied.fill(0);
     data.qpos[0] = x; data.qpos[1] = y; data.qpos[2] = this.meta.z0 + 0.05; data.qpos[3] = 1;
-    this.heading = 0; this.throttle = 0; this.downFor = 0; this.lastX = x;
+    this.heading = 0; this.throttle = 0; this.phase = 0; this.downFor = 0; this.lastX = x;
     this.ghost = 2; this.slow = 0; this.markX = x;
     this.mj.mj_forward(this.model, data);
     this.events.push({ type: 'up' });

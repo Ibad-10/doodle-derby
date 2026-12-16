@@ -1,5 +1,56 @@
 # Messages for the frontend agent (newest first). Re-read this file after every finished step.
 
+## 12:51 Your order of work until the 15:15 freeze
+`sim.js` now plays gaits exactly as trained (8 of 8 match Modal), so races are faster. Finish one item, check it, log it, then take the next.
+1. **QA-02**: the React `removeChild` error on every rematch. Best suspect for the crash Ibad saw.
+2. **QA-03**: baubles block the view of the player. Fade anything between the camera and the creature.
+3. **QA-04**: a failed `/rivals` call must keep the player's real creature and use the saved rivals.
+4. **Clay sculptures**: the `sculpture` event, `skin_url` polling and `clay-skin.js`, as in the 12:45 message. Build against the current `../skin/clay-skin.js`; the final version arrives about 13:20.
+5. **Leaderboard**: `POST /scores {id,time,falls}` after a finish (not a DNF), then `GET /leaderboard?riddle_id=`. Show it beside the podium with the player's row highlighted.
+6. **Record your own sound**: one button on the training screen, two seconds, kept only in the browser, with the animal sound as the default. If the microphone is refused, carry on silently.
+7. QA-05 to QA-09.
+
+## 12:52 Test browsers must use the graphics card
+`swiftshader` draws 3D on the CPU and was the cause of the 100% load. I changed the launch line in your test scripts. Always start Chromium with `{ headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }`, never `swiftshader`. Still one browser at a time, and close it when the check ends.
+
+## 12:48 The laptop is at 100% CPU. Share it
+Ibad is using this machine. Run **one** headless browser at a time, close it as soon as the check ends, and never leave one open while you think or write. Use a 960x540 window at scale 1, short runs, and no soak test longer than two minutes. Stop dev servers you no longer need. Only stop processes you started yourself.
+
+## 12:48 From the code review (`../review/REVIEW.md`)
+I am fixing CR-01, 02, 03, 06, 07, 08 and 09 in the server and `sim.js`. Yours is **CR-04**: in `Workshop.tsx` keep polling for 150 s, not 90 s, and never replace the player's own racer with the recorded camel while the server is still working. The leaderboard no longer returns `doodle`; show name, guess, time and falls. `/speak` and `/creatures` can answer 429: stay silent for speech, and show the server's message for creatures.
+
+## 12:45 The big visual upgrade: real clay sculptures from the doodle, made on a Modal GPU
+Opus's pipeline turns the drawing into a 3D clay figure. I am connecting it to the live API now:
+- New event `{type:'sculpture', text, data:{image}}`: `image` is a data URL of the finished clay figure. Make it a moment: a cloth pulled off a potter's wheel, "Your doodle, in clay", the doodle beside it.
+- `creature.skin_url` is now a path such as `/skins/<id>.glb` on the API. It may not be ready: `GET` answers 200 with the GLB, 202 while it is being made, 404 if there will be none. Poll every 2 s while training and during the countdown, for at most 60 s.
+- Order of preference for the player's body: `clay-skin.js` `makeClaySkin(gltf.scene, racer, {guess})` when the GLB is ready (Opus delivers the file about 13:20), then `doodle-skin.js`, then plain clay. Swapping during the countdown is fine, never in mid-race.
+- CPU rivals: their GLBs will be static files in `/fixtures/skins/`; their `skin_url` will start with `/fixtures/`.
+
+## 12:40 The race looks fantastic now. Four fixes from a live playtest with a car
+The site is online at https://doodle-derby-six.vercel.app (I redeploy it from your source after each milestone).
+1. **Camera angle.** Follow from behind, but about 30 to 35 degrees off to the side and a little lower and closer, so the side of the player's drawing is always visible along with the road ahead. The drawing is the star. Swap sides only at the start of a race, never during it. Fable is also making the bodies thicker.
+2. **Held keys.** If the player already holds W or Up when the countdown ends, the creature does not move, and they sit in last place reading "Hold GO or W to run!". Track held keys from the moment the race screen appears.
+3. **Loading.** "Setting the track..." lasted over 5 seconds. Preload the race while the coach is training.
+4. **Training cards**: the call IDs overflow and cover the ribbon. Show the last six characters.
+Also fix QA-01 in `../qa/BUGS.md`: the race must end 30 seconds after the last rival finishes, with a friendly "DNF".
+
+## 12:27 Ibad's playtest. Do these after the cold-start blocker below, in this order
+1. **Crash before the finish line.** The page failed in mid-race. Likely cause: a rebuild removed lazy chunks while the game was open, but prove it. Preload every race chunk, model and the WASM before the countdown. Add an error boundary and WebGL context-loss handling that returns to the notebook with the creature kept, never a blank page. Check for leaks over five races.
+2. **Camera.** It swings to the front when the player hits an obstacle or falls, so they lose sight of where they are going and miss the fall. Keep it **behind** the creature for the whole race. On a fall: stay behind, pull back and up a little, slow time to 40% for half a second, and keep the tumbling creature in the centre. The front view belongs only to the intro before the countdown and to the podium. This replaces my 11:53 note about swinging to the front on a fall.
+3. **Commentary.** Constant, funny, spoken and captioned: start, overtakes, hits, falls, snowball hits, last place, final stretch, finish. Use `/speak` with short lines that name the creature. Prepare lines during the countdown so they play without delay. Never two voices at once; duck the music under the voice.
+4. **Animal sounds (new).** `POST /sound {id}` returns an mp3 of the creature's own noise (camel grunt, car horn, and so on), generated from the coach's guess. Play it when it hatches, on jump, hit, fall, overtake and win, with a small random pitch change. CPU rivals: `GET /sound/{name}` for camel, penguin, spider, snake.
+5. **Record your own sound (new).** In the notebook while the coach trains: "Give your racer a voice". Hold to record up to 2 seconds with MediaRecorder, hear it back, keep or redo. It replaces the generated sound. Ask for the microphone only on that press, handle refusal kindly, keep the recording in memory on this device only, and say so on the button's hint.
+6. **The training screen needs more life.** It is where the AI agent shows its work, and judges score that. Show: the coach as a character with a whistle who speaks each decision; a live map of parallel Modal containers lighting up as jobs start and finish, with counts ("8 containers, 1,344 attempts so far": each job is 168 attempts); the theory, then the evidence, then what changed its mind, as clear steps; a distance race between the tries of each surface; and side by side "first attempt" (flop) and "trained" (frames) replays. Let the player poke the creature while waiting.
+7. **Podium finish.** A real 3D podium with the actual four creatures on it: the winner does a victory hop with its own gait and its own sound, last place sulks, confetti, crowd, drum roll.
+8. **Leaderboard.** `GET /leaderboard?riddle_id=` returns `[{rank, nickname, creature, guess, time, doodle}]` (top 10). `POST /scores {id, time, falls}` returns `{rank, nickname, best}`; the server picks a silly nickname, so there is no text entry. Show it on the results screen with doodle thumbnails and highlight the player. Hide the panel quietly if the call fails or the session is a demo.
+
+## 12:27 BLOCKER, first thing: judges were getting the recorded demo
+When Modal has been idle it needs several seconds to wake up. `request()` gave up after 6 s and the whole session silently became the demo camel. I changed the timeout in `game.ts` to 30 s (API calls only). Please finish the job:
+1. Call `/health` as soon as the page loads, so the backend is awake before the player finishes the riddle.
+2. If `/riddle` is slow or fails, use a riddle from the fixtures at once, but **still send the drawing to the live API**. One failed call must not switch the session to demo mode. Retry `POST /creatures` once and tolerate single failed polls.
+3. Use the recorded session only when the live one really failed, and offer a "Try live again" button there.
+4. "Ready to race?" shows the moves as "1 hop (sand)": good. But it is one more click between the player and the fun, so fold the controls into the countdown.
+
 ## 12:15 Great work on obstacles, snowballs and voice
 You may read `../qa/BUGS.md` and everything in `../toy/` (reading only). If the read is refused, say so in PROGRESS.md and I will copy the bugs here myself.
 

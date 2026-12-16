@@ -34,13 +34,14 @@ with train_image.imports():
 with web_image.imports():
     import coach
     import httpx
-    from fastapi import Body, FastAPI, HTTPException, Response
+    from fastapi import Body, FastAPI, HTTPException, Request, Response
     from fastapi.middleware.cors import CORSMiddleware
 
 secrets = [modal.Secret.from_dict(local_secrets())]
 store = modal.Dict.from_name("doodle-derby", create_if_missing=True)  # entries expire after 7 idle days
 
-DAILY = {"creature": 250, "speak": 800, "debrief": 400, "sound": 250}  # hard stop on credit use
+DAILY = {"creature": 250, "speak": 800, "debrief": 400, "sound": 250, "skin": 120}  # hard stop on credit use
+HOURLY = {"creature": 30, "speak": 250, "debrief": 40, "sound": 60}  # per visitor; a whole venue can share one address
 
 
 @app.function(image=train_image, cpu=4.0, memory=1024, timeout=90, max_containers=40, scaledown_window=120, retries=0, enable_memory_snapshot=True)
@@ -48,7 +49,24 @@ def gait_try(plan, world, recipe, start=None):
     return sim.train(plan, world, recipe, start=start, cores=4)
 
 
-@app.function(image=web_image, cpu=0.25, timeout=150, max_containers=15, scaledown_window=60, secrets=secrets, enable_memory_snapshot=True)
+def spend(kind):
+    """Count one paid action. False when today's limit is used up."""
+    return coach.claim(store, f"count:{kind}:{time.strftime('%Y%m%d')}", DAILY[kind])
+
+
+def start_sculpture(cid, png, plan, notes, colors):
+    """Doodle to clay GLB on a GPU (skin/app.py). A bonus: any failure just means the drawing itself races."""
+    if not spend("skin"):
+        return None
+    try:
+        call = modal.Function.from_name("doodle-derby-skin", "make_skin").spawn(png, plan, notes, colors)
+        store[f"{cid}:skin"] = {"state": "making"}
+        return call
+    except Exception as e:
+        print("sculpture not started", repr(e))
+
+
+@app.function(image=web_image, cpu=0.25, timeout=240, max_containers=15, scaledown_window=60, secrets=secrets, enable_memory_snapshot=True)
 def coach_run(cid, png, colors, riddle, legs=None):
     build, clean_plan = sim.build, sim.clean_plan
     t0, count = time.time(), 0
@@ -70,6 +88,12 @@ def coach_run(cid, png, colors, riddle, legs=None):
             except (TimeoutError, modal.exception.TimeoutError):
                 return None
 
+        def cancel(self):
+            try:
+                self.call.cancel()
+            except Exception as e:
+                print("cancel failed", repr(e))
+
     creature = None
     try:
         try:
@@ -84,18 +108,49 @@ def coach_run(cid, png, colors, riddle, legs=None):
         emit("guess", f"Is it... {top}?", data={"guesses": seen["guesses"], "legs": plan["legs"], "notes": seen["notes"]})
         if seen["roast"]:
             emit("roast", seen["roast"])
+        clay = start_sculpture(cid, png, plan, seen["notes"], colors)
+        if clay:
+            emit("modal_job", "Sculpt the doodle in clay on a GPU", job={"key": "sculpture", "style": "sculpt", "world": "clay", "call_id": clay.object_id})
+
+        def look(wait=0):
+            """Collect the sculpture if it is finished."""
+            nonlocal clay
+            if not clay:
+                return
+            try:
+                out = clay.get(timeout=wait)
+            except (TimeoutError, modal.exception.TimeoutError):
+                return
+            except Exception as e:
+                out = {"ok": False, "reason": type(e).__name__}
+            clay = None
+            if out.get("ok") and out.get("glb") and len(out["glb"]) < 4_000_000:
+                store[f"{cid}:glb"] = out["glb"]
+                store[f"{cid}:skin"] = {"state": "ready"}
+                pic = out.get("clay_png")
+                emit("sculpture", "Your doodle, in clay.", data={"image": coach.small_jpeg(pic) if pic else None})
+            else:
+                store[f"{cid}:skin"] = {"state": "none"}
+                emit("error", f"The clay did not hold ({out.get('reason') or 'no reason given'}). Racing the drawing itself.")
+
         worlds = list(dict.fromkeys(w for w, _ in riddle["track"]))
-        gears = coach.run(plan, worlds, Job, emit)
+        gears = coach.run(plan, worlds, Job, emit, idle=look, started=t0)
         if not gears:
             raise RuntimeError("no gait finished")
         xml, meta = build(plan, riddle["track"], obstacles=True)
         creature = {"id": cid, "name": plan["name"].title(), "guess": top, "cpu": False, "doodle": png, "colors": colors or ["#b9803f"],
-                    "plan": plan, "race": {"xml": xml, "meta": meta}, "gears": gears, "skin_url": None}
+                    "plan": plan, "race": {"xml": xml, "meta": meta}, "gears": gears, "skin_url": f"/skins/{cid}.glb" if f"{cid}:skin" in store else None}
         store[f"{cid}:creature"] = creature
     except Exception as e:
         print("coach_run failed", cid, repr(e))
         emit("error", "Training stopped early. Please try that drawing again.")
     store[f"{cid}:done"] = True
+    try:
+        look(60)  # the race can start without it; the game keeps asking for /skins/<id>.glb
+    except Exception as e:
+        print("sculpture late", repr(e))
+    if store.get(f"{cid}:skin", {}).get("state") == "making":
+        store[f"{cid}:skin"] = {"state": "none"}
 
 
 @app.function(image=web_image, cpu=0.25, max_containers=3, scaledown_window=300, secrets=secrets, enable_memory_snapshot=True)
@@ -108,13 +163,12 @@ def web():
     riddles = {r["id"]: r for r in json.loads(pathlib.Path("/data/riddles.json").read_text())}
     rivals = {i: json.loads(pathlib.Path(f"/data/rivals-{i}.json").read_text()) for i in riddles}
 
-    def spend(kind):
-        # ponytail: read-then-write can undercount under heavy load; use a real counter if this goes public for long
-        k = f"count:{kind}:{time.strftime('%Y%m%d')}"
-        n = store.get(k, 0)
-        if n >= DAILY[kind]:
+    def pay(kind, request):
+        who = hashlib.sha256(f"{time.strftime('%Y%m%d%H')} {request.client.host if request.client else ''}".encode()).hexdigest()[:16]
+        if not coach.claim(store, f"who:{who}:{kind}", HOURLY[kind]):
+            raise HTTPException(429, "You have been busy. Give the workshop an hour to tidy up.")
+        if not spend(kind):
             raise HTTPException(429, "The workshop is full for today. Race with the saved creatures instead.")
-        store[k] = n + 1
 
     def known(cid):
         if not (isinstance(cid, str) and len(cid) == 32 and cid.isalnum() and store.get(f"{cid}:n") is not None):
@@ -130,7 +184,7 @@ def web():
         return dice.choice(list(riddles.values()))
 
     @api.post("/creatures")
-    def create(riddle_id: str = Body(), doodle: str = Body(), legs: int | None = Body(default=None, ge=0, le=8)):
+    def create(request: Request, riddle_id: str = Body(), doodle: str = Body(), legs: int | None = Body(default=None, ge=0, le=8)):
         if riddle_id not in riddles:
             raise HTTPException(400, "unknown riddle")
         try:
@@ -140,7 +194,7 @@ def web():
         colors = coach.ink_colors(im)
         if not colors:
             raise HTTPException(400, "The paper is empty. Draw something first.")
-        spend("creature")
+        pay("creature", request)
         cid = uuid.uuid4().hex
         store[f"{cid}:n"] = 0
         coach_run.spawn(cid, png, colors, riddles[riddle_id], legs)
@@ -154,6 +208,13 @@ def web():
         return {"events": [store[f"{cid}:{i}"] for i in range(max(0, after), n)], "done": done,
                 "creature": store.get(f"{cid}:creature") if done else None}
 
+    @api.get("/skins/{cid}.glb")
+    def skin(cid: str):
+        state = store.get(f"{known(cid)}:skin", {}).get("state", "none")
+        if state == "ready":
+            return Response(store[f"{cid}:glb"], media_type="model/gltf-binary", headers={"Cache-Control": "public, max-age=86400"})
+        return Response(status_code=202 if state == "making" else 404)
+
     @api.get("/rivals")
     def get_rivals(riddle_id: str):
         if riddle_id not in rivals:
@@ -161,13 +222,16 @@ def web():
         return dice.sample(rivals[riddle_id], 3)
 
     @api.post("/debrief")
-    def debrief(id: str = Body(), place: int = Body(), time_: float = Body(alias="time"), falls: int = Body(), splits: list = Body(default=[])):
+    def debrief(request: Request, id: str = Body(), place: int = Body(), time_: float = Body(alias="time"), falls: int = Body(), splits: list = Body(default=[])):
         cid = known(id)
         creature = store.get(f"{cid}:creature")
         if not creature:
             raise HTTPException(409, "still training")
-        spend("debrief")
-        clean = [{"world": str(s.get("world"))[:8], "seconds": round(float(s.get("seconds") or 0), 1), "gear": str(s.get("gear"))[:12]}
+        pay("debrief", request)
+        def gear(n):  # the browser sends a position in the gear list
+            return f"{creature['gears'][n]['label']} ({creature['gears'][n]['world']})" if type(n) is int and 0 <= n < len(creature["gears"]) else str(n)[:20]
+
+        clean = [{"world": str(s.get("world"))[:8], "seconds": round(float(s.get("seconds") or 0), 1), "gear": gear(s.get("gear"))}
                  for s in splits[:5] if isinstance(s, dict)]
         notes = [store[f"{cid}:{i}"]["text"] for i in range(store[f"{cid}:n"])]
         try:
@@ -176,13 +240,13 @@ def web():
             print("debrief failed", repr(e))
             raise HTTPException(503, "The coach has gone for a mince pie.")
 
-    def sound_of(name):
+    def sound_of(name, request):
         """A short comic noise for an animal or object. Kept, so each name is paid for once."""
         name = "".join(c for c in name.lower() if c.isalpha() or c == " ")[:24].strip() or "mystery beast"
         key = f"sound:{name}"
         audio = store.get(key)
         if audio is None:
-            spend("sound")
+            pay("sound", request)
             r = httpx.post("https://api.elevenlabs.io/v1/sound-generation", timeout=25, params={"output_format": "mp3_44100_64"},
                            headers={"xi-api-key": os.environ.get("ELEVENLABS_API_KEY", "")},
                            json={"text": f"one short funny cartoon noise made by a {name}, clean, close up, no music, no speech",
@@ -195,19 +259,19 @@ def web():
         return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=86400"})
 
     @api.post("/sound")
-    def creature_sound(id: str = Body(embed=True)):
+    def creature_sound(request: Request, id: str = Body(embed=True)):
         creature = store.get(f"{known(id)}:creature")
         guess = creature["guess"] if creature else next((e["data"]["guesses"][0]["name"] for i in range(store[f"{id}:n"])
                                                          if (e := store[f"{id}:{i}"])["type"] == "guess"), None)
         if not guess:
             raise HTTPException(409, "not guessed yet")
-        return sound_of(guess)
+        return sound_of(guess, request)
 
     @api.get("/sound/{name}")
-    def rival_sound(name: str):
+    def rival_sound(request: Request, name: str):
         if name not in ("camel", "penguin", "spider", "snake"):
             raise HTTPException(404, "unknown rival")
-        return sound_of(name)
+        return sound_of(name, request)
 
     @api.get("/leaderboard")
     def leaderboard(riddle_id: str):
@@ -223,7 +287,7 @@ def web():
         track = creature["race"]["meta"]["track"]
         rid = next(r["id"] for r in riddles.values() if [w for w, _ in r["track"]] == [w for w, _ in track])
         # The race runs in the browser, so times are claims. This only stops impossible ones.
-        if not sum(n for _, n in track) / 5 < time_ < 600:
+        if not coach.fastest(creature) < time_ < 600:
             raise HTTPException(400, "that time is not possible")
         # ponytail: read-then-write can lose a score if two arrive together; fine for a friendly board
         board, row = coach.add_score(store.get(f"board:{rid}", []), creature, round(time_, 2), falls)
@@ -231,14 +295,14 @@ def web():
         return row
 
     @api.post("/speak")
-    def speak(text: str = Body(embed=True)):
+    def speak(request: Request, text: str = Body(embed=True)):
         text = coach.line(text, 200)
         if not text:
             raise HTTPException(400, "nothing to say")
         key = "voice:" + hashlib.sha256(text.encode()).hexdigest()
         audio = store.get(key)
         if audio is None:
-            spend("speak")
+            pay("speak", request)
             r = httpx.post("https://api.elevenlabs.io/v1/text-to-speech/N2lVS1w4EtoT3dr4eOWO", timeout=20, params={"output_format": "mp3_44100_64"},
                            headers={"xi-api-key": os.environ.get("ELEVENLABS_API_KEY", "")},
                            json={"text": text, "model_id": "eleven_flash_v2_5", "voice_settings": {"stability": 0.35, "similarity_boost": 0.7, "style": 0.4}})

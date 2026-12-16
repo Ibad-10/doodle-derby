@@ -1,0 +1,1 @@
+- Round 1 (12:11-12:50): built and served at 4290; full loop on lake and ridge, 13 edge areas. Opened QA-01..09 (4 major: no race end, removeChild error on rematch, baubles block camera, rivals failure discards real creature). 0 real drawings used.

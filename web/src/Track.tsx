@@ -1,15 +1,24 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Environment, Html, useGLTF } from '@react-three/drei'
+import { Environment, useGLTF, useEnvironment } from '@react-three/drei'
 import * as T from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Racer } from './sim.js'
 import type { Creature } from './game'
 import { Night } from './Night'
-import { useToy } from './Toy'
+import type { Model } from './Toy'
 import { lane } from './Snowplay'
 
 const half = Math.PI / 2
+export function preloadTrack(retry=false) {
+  for(const name of ['cabin-fence','snow-pile','tree-snow-a','tree-decorated-snow','snowman-hat','lantern','present-a-cube']){
+    const path=`/assets/${name}.glb`
+    if(retry)useGLTF.clear(path)
+    useGLTF.preload(path)
+  }
+  const studio={files:'/assets/studio.hdr'}
+  if(retry)useEnvironment.clear(studio)
+  useEnvironment.preload(studio)
+}
 const pose = new T.Matrix4()
 function clayPrint() {
   const size = 128,
@@ -105,70 +114,27 @@ function Bib({ url, radius, length }: { url: string; radius: number; length: num
     </group>
   )
 }
-type ClaySkin = { object3D: T.Object3D; update: () => void; dispose: () => void }
-// Handoff: replace this stub with the skin team's makeClaySkin import.
-function makeClaySkin(_scene: T.Group, _racer: Racer): ClaySkin | null {
-  return null
-}
-function useSkin(url: string | undefined, r: Racer) {
-  const [skin, set] = useState<ClaySkin | null>(null)
-  useEffect(() => {
-    if (!url) return
-    let stopped = false,
-      adapter: ClaySkin | null = null
-    new GLTFLoader().load(
-      url,
-      (gltf) => {
-        if (!stopped) {
-          adapter = makeClaySkin(gltf.scene, r)
-          set(adapter)
-        }
-        if (!adapter)
-          gltf.scene.traverse((obj) => {
-            if (obj instanceof T.Mesh) {
-              obj.geometry.dispose()
-              for (const mat of [obj.material].flat()) {
-                for (const value of Object.values(mat)) if (value instanceof T.Texture) value.dispose()
-                mat.dispose()
-              }
-            }
-          })
-      },
-      undefined,
-      () => set(null),
-    )
-    return () => {
-      stopped = true
-      adapter?.dispose()
-    }
-  }, [url, r])
-  useFrame(() => skin?.update())
-  return skin
-}
 export function Clay({
   r,
+  skin,
   c,
   index,
   still,
   hits,
 }: {
   r: Racer
+  skin: Model['skin']
   c: Creature
   index: number
   still: boolean
   hits: number[]
 }) {
   const root = useRef<T.Group>(null!),
-    body = useRef<T.Group>(null!),
-    tag = useRef<T.Group>(null!)
+    body = useRef<T.Group>(null!)
   const shapes = useMemo(() => r.shapes(), [r])
   const normal = useMemo(clayPrint, [])
   useEffect(() => () => normal.dispose(), [normal])
   const scarf = useRef<T.Mesh>(null!)
-  const label = useRef<HTMLDivElement>(null!)
-  const toy = useToy(c, r)
-  const glb = useSkin(toy ? undefined : c.skin_url, r)
-  const skin = toy ?? glb
   const head = shapes.find((s) => s.body === 1 && s.kind === 'sphere') ?? shapes[0]
   const landing = useRef({ air: false, squash: 0 }).current
   useFrame(({ clock }, dt) => {
@@ -176,8 +142,6 @@ export function Clay({
       m = r.data.geom_xmat
     const y = lane(r, index)
     root.current.visible = still || r.ghost <= 0 || r.ghost % 0.4 < 0.31
-    if (!index && label.current)
-      label.current.style.opacity = String(T.MathUtils.clamp((3 - r.time) * 3, 0, 1))
     if (scarf.current && !still) scarf.current.rotation.y = 0.28 + 0.2 * Math.sin(clock.elapsedTime * 9)
     if (!still) {
       if (r.data.qpos[2] > r.meta.z0 + 0.29) landing.air = true
@@ -189,7 +153,7 @@ export function Clay({
       landing.squash *= Math.exp(-14 * dt)
     }
     root.current.position.y = y - r.y
-    tag.current.position.set(r.x, y, 0)
+    if(skin){skin.update();return}
     shapes.forEach(({ geom }, i) => {
       const g = body.current.children[i],
         j = geom * 9
@@ -219,8 +183,8 @@ export function Clay({
     <>
       <group ref={root}>
         {/* Keep all poses in the simulator's z-up basis. */}
-        {skin && <primitive object={skin.object3D} />}
-        <group ref={body} visible={!skin}>
+        {skin ? <primitive object={skin.object3D} dispose={null}/> :
+        <group ref={body}>
           {shapes.map((s, i) => {
             const radius = Math.max(0.077, s.radius * (s === head ? 1.92 : s.body === 1 ? 1.62 : 1.83))
             return (
@@ -265,19 +229,7 @@ export function Clay({
               </group>
             )
           })}
-        </group>
-      </group>
-      <group ref={tag}>
-        <Html
-          center
-          zIndexRange={[2, 1]}
-          position={[index ? 0 : -0.48, 0, r.meta.z0 + (index ? 0.94 : 1.36)]}
-          style={{ pointerEvents: 'none' }}
-        >
-          <div ref={label} className={index ? 'cpu' : 'cpu me'}>
-            {index ? 'CPU ' + c.name : 'YOU'}
-          </div>
-        </Html>
+        </group>}
       </group>
     </>
   )

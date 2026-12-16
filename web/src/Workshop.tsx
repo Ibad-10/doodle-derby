@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Racer } from './sim.js'
-import { api, fixtures, physics, request, sound, speak, silence, type Creature, type Course } from './game'
+import { api, fixtures, physics, request, sound, speak, silence, RateLimit, type Creature, type Course } from './game'
 import type { Art } from './Draw'
+import { HatchingToy } from './Toy'
+import { Recovery } from './Recovery'
+import { voiceFor,callOut,type Voice } from './game'
 
 type Job = { key: string; style: string; world: string; call_id: string }
 type Entry = {
@@ -24,8 +27,18 @@ type Entry = {
   }
 }
 type Batch = { events: Entry[]; done: boolean; creature: Creature | null }
-export type Book = { events: Entry[]; team: Creature[]; id: string; demo: boolean }
+export type Book = { events: Entry[]; team: Creature[]; id: string; demo: boolean; call?:Voice }
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+async function retry<T>(signal:AbortSignal, call:()=>Promise<T>) {
+  try { return await call() }
+  catch (e) {
+    if(e instanceof RateLimit)throw e
+    signal.throwIfAborted()
+    await delay(750)
+    signal.throwIfAborted()
+    return call()
+  }
+}
 
 async function train(
   course: Course,
@@ -34,51 +47,67 @@ async function train(
   signal: AbortSignal,
   update: (book: Book) => void,
   legs?: number,
+  resume?:Book,
 ) {
-  let book: Book = { events: [], team: [], id: '', demo: !live }
+  let book: Book = resume??{ events: [], team: [], id: '', demo: !live }
   const publish = (events: Entry[], team: Creature[] = book.team) => {
     if (signal.aborted) return
     for (const e of events) {
+      if(e.type==='guess'&&!book.demo)book.call??=voiceFor(book.id)
       if (e.type === 'roast') speak(e.text)
       if (e.type === 'result') sound(e.data?.kept ? 'confirmation' : 'bong')
     }
+    if(team[0]&&!team[0].call)team[0].call=book.call??={}
+    if(!book.demo)for(const rival of team.slice(1))rival.call??=voiceFor(rival.name,true)
     book = { ...book, events: [...book.events, ...events], team }
     update(book)
   }
   if (live)
     try {
-      const { id } = await request<{ id: string }>(
+      const { id } = resume??await retry(signal,()=>request<{ id: string }>(
         api + '/creatures',
         { riddle_id: course.id, doodle: art.doodle, legs },
         signal,
-      )
+      ))
       book.id = id
-      let after = -1
+      let after = book.events.at(-1)?.i??-1
       const start = performance.now()
-      while (!signal.aborted && performance.now() - start < 90000) {
-        const batch = await request<Batch>(
+      while (!signal.aborted) {
+        const batch = await retry(signal,()=>request<Batch>(
           `${api}/creatures/${encodeURIComponent(id)}?after=${after}`,
           undefined,
           signal,
-        )
+        ))
         const events = batch.events.filter((e) => e.i > after).sort((a, b) => a.i - b.i)
         after = events.at(-1)?.i ?? after
         publish(events, batch.creature ? [{ ...batch.creature, ...art }] : undefined)
         if (batch.done) {
           if (!book.team.length) throw Error('missing creature')
-          const rivals = await request<Creature[]>(
+          const rivals = await retry(signal,()=>request<Creature[]>(
             `${api}/rivals?riddle_id=${encodeURIComponent(course.id)}`,
             undefined,
             signal,
-          )
-          if (rivals.length < 3) throw Error('missing rivals')
+          )).catch(()=>[])
+          if(signal.aborted)return
+          if(rivals.length<3){
+            const [, ...backups]=await fixtures(course.id)
+            publish([{i:after+1,t:book.events.at(-1)?.t??0,type:'error',text:'Live rivals unavailable. Racing against practice rivals.'}],[book.team[0],...backups])
+            return
+          }
           publish([], [book.team[0], ...rivals.slice(0, 3)])
           return
         }
-        await delay(700)
+        const waiting=performance.now()-start>=150000
+        if(waiting&&!book.events.some(e=>e.i===-2))
+          publish([{type:'error',i:-2,t:150,text:'Still training. Your racer is safe. I will keep checking.'}])
+        await delay(waiting?3000:700)
       }
-    } catch {
-      /* Switch the entire session so replays and track match the demo rig. */
+    } catch (e) {
+      if(signal.aborted)return
+      if(e instanceof RateLimit || book.team.length || (book.id&&book.events.length)){
+        publish([{type:'error',i:-3,t:book.events.at(-1)?.t??0,text:e instanceof RateLimit?e.message:'The coach lost the connection. Check again to keep this racer.'}])
+        return
+      }
     }
   if (signal.aborted) return
   book = { events: [], team: [], id: 'demo', demo: true }
@@ -203,7 +232,7 @@ function Trial({ entry, result, c, time }: { entry: Entry; result?: Entry; c?: C
       <strong>
         {job.style} / {job.world}
       </strong>
-      <code>{job.call_id}</code>
+      <code title={job.call_id}>{job.call_id?.slice(-6)}</code>
       {result ? (
         <>
           {binned ? (
@@ -267,7 +296,7 @@ export function Notebook({ book, art, archive = false }: { book: Book; art: Art;
   return (
     <div className="book" ref={feed}>
       <div className="reveal">
-        <img src={art.doodle} alt="Your drawing" />
+        {team[0]&&!archive?<Recovery fallback={<img src={art.doodle} alt="Your drawing"/>}><HatchingToy key={book.id} c={team[0]}/></Recovery>:<img src={art.doodle} alt="Your drawing" />}
         <div>
           <small>THE COACH'S GUESS</small>
           <h2 key={guess?.i}>{guess?.text ?? 'Let me see...'}</h2>
@@ -333,34 +362,52 @@ export function Workshop({
   art: Art
   live: boolean
   ready: (b: Book) => void
-  demo: () => void
+  demo: (active:boolean) => void
 }) {
   const [book, set] = useState<Book>({ events: [], team: [], id: '', demo: !live })
   const [legs, correct] = useState<number>()
+  const [attempt,again]=useState(0)
+  const hatched=book.team[0]?.call
+  useEffect(()=>{
+    if(!hatched)return
+    const handle=setTimeout(()=>callOut(hatched),800)
+    return ()=>clearTimeout(handle)
+  },[hatched])
+  const [recorded,record]=useState(false)
+  const resume=useRef<Book|undefined>(undefined)
   const count = book.events.find((e) => e.type === 'guess')?.data?.legs
   useEffect(() => {
     const ctrl = new AbortController()
+    demo(!live||recorded)
     train(
       course,
       art,
-      live,
+      live&&!recorded,
       ctrl.signal,
       (b) => {
         set(b)
-        if (b.demo) demo()
+        demo(b.demo)
       },
       legs,
-    )
+      resume.current,
+    ).catch(()=>{if(!ctrl.signal.aborted)set(b=>({...b,events:[...b.events,{type:'error',i:-3,t:0,text:'Cannot load training. Please try again.'}]}))})
+    resume.current=undefined
     return () => {
       ctrl.abort()
       silence()
     }
-  }, [course, art, live, legs])
+  }, [course, art, live, legs,attempt,recorded])
+  const interrupted=book.events.some(e=>e.i===-3||e.i===-2)&&book.team.length<4
   return (
     <section className="paper notebook pinned">
       <header>
         <h1>Coach's notebook</h1>
-        <b>{book.demo ? 'Recorded session' : 'Live session'}</b>
+        {(book.demo || interrupted) && live ? <button onClick={()=>{
+          resume.current=interrupted&&book.id&&!book.demo?{...book,events:book.events.filter(e=>e.i>=0)}:undefined
+          set(resume.current??{events:[],team:[],id:'',demo:false})
+          record(false)
+          again(n=>n+1)
+        }}>Try live again</button>:<b>{book.demo ? 'Recorded session' : 'Live session'}</b>}
       </header>
       {count != null ? (
         <Correction
@@ -387,7 +434,7 @@ export function Workshop({
         </footer>
       ) : (
         <footer>
-          {book.demo ? 'Demo: recorded camel training on sand and ice' : 'Training your creature'}
+          {interrupted?<button onClick={()=>record(true)}>Use recorded session</button>:book.demo ? 'Demo: recorded camel training on sand and ice' : 'Training your creature'}
         </footer>
       )}
     </section>

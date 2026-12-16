@@ -1,79 +1,57 @@
 import { useEffect, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import type { Object3D } from 'three'
 import { Racer } from './sim.js'
 import { physics, type Creature } from './game'
+import type { DoodleSkin } from './doodle-skin.js'
 
-type Toy = { object3D: Object3D; update: () => void; dispose: () => void }
-type Module = { makeDoodleSkin: (png: string, plan: Creature['plan'], racer: Racer) => Promise<Toy | null> }
-// The skin pipeline is optional; the standard clay body remains playable during handoff.
-const [loadToy] = Object.values(import.meta.glob<Module>('./doodle-skin.js'))
-export function useToy(c: Creature, r: Racer) {
-  const [toy, set] = useState<Toy | null>(null)
-  useEffect(() => {
-    if (!loadToy || !c.doodle) return
-    let stopped = false,
-      attached: Toy | null = null
-    async function attach() {
-      try {
-        const { makeDoodleSkin } = await loadToy()
-        if (stopped) return
-        const model = await makeDoodleSkin(c.doodle, c.plan, r)
-        if (stopped) model?.dispose()
-        else {
-          attached = model
-          set(model)
-        }
-      } catch {
-        /* Keep the clay fallback if the drawing cannot be inflated. */
-      }
-    }
-    void attach()
-    return () => {
-      stopped = true
-      attached?.dispose()
-    }
-  }, [r, c])
-  useFrame(() => toy?.update())
-  return toy
+export type Model = { r:Racer; skin:DoodleSkin|null; dispose:()=>void }
+export async function makeModel(c:Creature):Promise<Model> {
+  const r=new Racer(await physics,c)
+  let skin:DoodleSkin|null=null
+  try {
+    const {makeDoodleSkin}=await import('./doodle-skin.js')
+    skin=await makeDoodleSkin(c.doodle,c.plan,r)
+  } catch {
+    // A drawing that cannot bind still races with the physical clay shapes.
+  }
+  return {r,skin,dispose(){try{skin?.dispose()}finally{r.dispose()}}}
 }
-function Preview({ c, r }: { c: Creature; r: Racer }) {
-  const toy = useToy(c, r)
-  return (
-    <group rotation-x={-Math.PI / 2} position-y={-r.meta.z0 * 0.65}>
-      {toy ? <primitive object={toy.object3D} /> : null}
-    </group>
-  )
+
+// Don't release WASM while the asynchronous skin builder still reads its poses.
+export function useModels(team:Creature[]) {
+  const [models,set]=useState<Model[]>()
+  const [error,fail]=useState<Error>()
+  useEffect(()=>{
+    let active=true
+    const owned:Model[]=[]
+    Promise.all(team.map(async c=>{
+      const model=await makeModel(c)
+      if(active)owned.push(model)
+      else model.dispose()
+      return model
+    })).then(result=>{if(active)set(result)},err=>{if(active)fail(err)})
+    return ()=>{active=false;owned.forEach(m=>m.dispose())}
+  },[team])
+  if(error)throw error
+  return models
 }
-export function HatchingToy({ c }: { c: Creature }) {
-  const [rig, set] = useState<Racer>()
-  useEffect(() => {
-    if (!loadToy) return
-    let stopped = false,
-      r: Racer | undefined
-    physics.then((mj) => {
-      if (!stopped) {
-        r = new Racer(mj, c)
-        set(r)
-      }
-    })
-    return () => {
-      stopped = true
-      r?.dispose()
-    }
-  }, [c])
-  if (!rig) return null
-  return (
-    <div className="toy">
-      <Canvas camera={{ position: [2, 1, 3], fov: 33 }} dpr={[1, 1.5]}>
-        <ambientLight intensity={1.45} />
-        <directionalLight position={[2, 4, 2]} intensity={2} />
-        <Preview c={c} r={rig} />
-      </Canvas>
-      <div className="egg">
-        <i />
-        <i />
-      </div>
-    </div>
-  )
+
+function Preview({model}:{model:Model}){
+  useFrame(()=>model.skin?.update())
+  return <group rotation-x={-Math.PI/2} position-y={-model.r.meta.z0*.72}>
+    {model.skin&&<primitive object={model.skin.object3D} dispose={null}/>}
+  </group>
+}
+
+export function HatchingToy({c}:{c:Creature}){
+  const [team]=useState(()=>[c])
+  const model=useModels(team)?.[0]
+  if(!model?.skin)return <img src={c.doodle} alt="Your drawing"/>
+  return <div className="hatchling" aria-label="Your drawing in 3D">
+    <Canvas camera={{position:[1.55,.6,3.5],fov:35}} dpr={1} frameloop="demand">
+      <ambientLight intensity={1.55}/><directionalLight position={[3,4,2]} intensity={2.1}/>
+      <Preview model={model}/>
+    </Canvas>
+    <div className="egg"><i/><i/></div>
+  </div>
 }

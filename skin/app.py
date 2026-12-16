@@ -160,12 +160,31 @@ def colour_name(hex_code):
     return min(_NAMED, key=lambda n: sum((a - b) ** 2 for a, b in zip(_NAMED[n], rgb)))
 
 
+WHEELED = ("car", "truck", "bus", "van", "taxi", "lorry", "tractor", "train", "bike", "bicycle", "motorbike", "motorcycle",
+           "scooter", "skateboard", "kart", "jeep", "wheel", "tank", "racecar", "race car", "firetruck", "fire engine", "ambulance")
+SLITHER = ("snake", "worm", "eel", "caterpillar", "slug", "serpent", "centipede", "millipede")
+
+
+def _has(text, words):
+    import re
+
+    return any(re.search(rf"\b{re.escape(w)}s?\b", text) for w in words)
+
+
 def build_prompt(plan, notes, colors):
     legs = max(0, int(plan.get("legs", 0) or 0))
     name = str(plan.get("name") or "creature")[:40]
-    if legs == 0:
+    about = f"{name} {notes or ''} {plan.get('guess', '')}".lower()
+    wheels = bool(plan.get("wheels")) or _has(about, WHEELED)
+    if wheels:  # whatever plan["legs"] says, a car is a car
+        leg_txt = ("It is a vehicle: a chunky clay toy with round clay wheels touching the ground and NO legs and NO feet at all. "
+                   "Show it from the side so every wheel on the near side is visible.")
+    elif legs == 0 and _has(about, SLITHER):
         leg_txt = ("It has NO legs and NO feet at all. Its long body lies stretched out in a nearly straight line "
                    "along the ground from head to tail, not coiled, with only the head slightly raised.")
+    elif legs == 0:
+        leg_txt = ("It has NO legs, NO feet and NO stand or pedestal; its own body rests directly on the ground "
+                   "(a fish lies on its belly, a snowman sits on its bottom ball).")
     elif legs % 2 == 0:
         leg_txt = f"It has exactly {legs} legs ({legs // 2} on each side), every leg separate and clearly visible, and no other legs."
     else:
@@ -177,7 +196,8 @@ def build_prompt(plan, notes, colors):
     notes = " ".join(str(notes or "").split())[:200]
     return " ".join(p for p in [
         f"Turn this child's doodle of a {name} into a real 3D soft clay toy figure, fully volumetric and solid (not flat, not a line drawing).",
-        "Keep the same creature and the same overall shape as the doodle.",
+        "Keep the doodle's own shape and funny proportions exactly (sizes of head, body, neck, legs and tail as drawn), "
+        "even if they look wrong; do not make it realistic. The child must recognise their own drawing.",
         leg_txt,
         col_txt,
         notes and f"Notes: {notes}.",
@@ -385,7 +405,7 @@ def _run(doodle, plan, notes, colors, seconds, checks):
     gpu="L40S",
     min_containers=0,
     max_containers=2,
-    scaledown_window=120,
+    scaledown_window=60,
     timeout=300,
     enable_memory_snapshot=True,
 )

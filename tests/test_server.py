@@ -1,4 +1,4 @@
-import base64, io, json, pathlib, sys
+import base64, io, json, pathlib, sys, time
 
 import pytest
 from PIL import Image, ImageDraw
@@ -96,3 +96,44 @@ def test_leaderboard_keeps_the_best_time_per_creature():
     assert (a["rank"], b["rank"], worse["rank"], worse["best"]) == (1, 1, 2, False)
     board, better = coach.add_score(board, c(1), 10.0, 0)
     assert better["best"] and [r["time"] for r in coach.ranked(board)] == [10.0, 15.0] and "id" not in coach.ranked(board)[0]
+
+
+class FakeDict(dict):
+    def put(self, k, v, *, skip_if_exists=False):
+        if skip_if_exists and k in self:
+            return False
+        self[k] = v
+        return True
+
+
+def test_daily_limit_holds_when_two_requests_read_the_same_count():
+    s = FakeDict()
+    assert [coach.claim(s, "c", 2) for _ in range(3)] == [True, True, False]
+    s = FakeDict()
+    coach.claim(s, "c", 2)
+    s["c"] = 0  # a second request read the counter before the first one wrote it
+    assert coach.claim(s, "c", 2) and not coach.claim(s, "c", 2)
+
+
+def test_out_of_time_cancels_the_jobs_and_skips_round_two():
+    stopped, rounds = [], []
+
+    class Slow:
+        id = "fc-x"
+        def poll(self): return None
+        def cancel(self): stopped.append(1)
+
+    def planner(plan, worlds, past):
+        rounds.append(1)
+        return {"say": "go", "tries": [{"world": "sand", "recipe": sim.clean_recipe({}, plan), "refine": None}]}
+
+    log = []
+    coach.run(sim.clean_plan({}), ["sand"], lambda *a: Slow(), lambda k, t, **x: log.append(k), planner=planner, started=time.time() - 74.5)
+    assert stopped == [1] and rounds == [1] and "error" in log
+
+
+def test_fastest_possible_time_follows_the_creature():
+    c = {"race": {"meta": {"track": [["sand", 10], ["ice", 10]]}}, "gears": [{"world": "sand", "distance": 8.0}, {"world": "ice", "distance": 4.0}]}
+    assert 8 < coach.fastest(c) < 15
+    c["gears"] = [{"world": "sand", "distance": -1.0}]
+    assert coach.fastest(c) > 0

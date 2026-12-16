@@ -19,4 +19,9 @@ while time.time() - t < 150:
 c = r["creature"]; assert c and len(c["gears"]) == 2, "no creature"
 print("ready in %.1fs" % (time.time() - t), [(g["label"], g["world"], g["distance"]) for g in c["gears"]])
 print("debrief", json.loads(call("/debrief", {"id": cid, "place": 3, "time": 21.4, "falls": 2, "splits": [{"world": "sand", "seconds": 7, "gear": "trot"}, {"world": "ice", "seconds": 14, "gear": "trot"}]})))
+while c.get("skin_url") and time.time() - t < 120:
+    r = urllib.request.urlopen(URL + c["skin_url"], timeout=60); b = r.read()
+    if r.status == 200:
+        print("sculpture %.1fs after Done, %d KB" % (time.time() - t, len(b) // 1024), b[:4]); break
+    time.sleep(2)
 t = time.time(); a = call("/speak", {"text": "And the camel is down! Gravity remains undefeated."}); print("voice", len(a), "bytes %.1fs" % (time.time() - t), a[:3])

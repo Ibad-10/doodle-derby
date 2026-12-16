@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import confetti from 'canvas-confetti'
-import { api, ordinal, request, sound, effect, type Finish } from './game'
+import { api, ordinal, request, sound, effect, callOut, type Finish } from './game'
 import { Belt, Notebook, type Book } from './Workshop'
 import { Pile } from './Physical'
 import type { Art } from './Draw'
 
 type Review = { why: string[]; tip: string; roast: string }
 function localReview(f: Finish, book: Book): Review {
+  if(f.dnf)return {why:['The course closed before you reached the ribbon.'],tip:'Try a lower body and wider feet. Hold W or GO to keep moving.',roast:'The cocoa is still warm.'}
   const player = book.team[0]
   const mismatch = f.splits.find((s) => player.gears[s.gear].world !== s.world)
   const slowest = f.splits.reduce((a, b) => (a.seconds > b.seconds ? a : b))
@@ -46,11 +47,12 @@ export function Results({
   useEffect(() => {
     const ctrl = new AbortController()
     sound('confirmation')
+    callOut(book.team[f.order[0]].call,false,true)
     effect('crowd')
     confetti({
       particleCount: 115,
       spread: 115,
-      origin: { y: 0.5 },
+      origin: { y: 0.5 },zIndex:0,
       colors: ['#e83740', '#fcca53', '#159e7b', '#fff4da'],
       disableForReducedMotion: true,
     })
@@ -61,7 +63,8 @@ export function Results({
       }
     }
     const { place, time, falls, splits } = f
-    if (!book.demo)
+    if(f.dnf)set(localReview(f,book))
+    else if (!book.demo)
       request<Review>(api + '/debrief', { id: book.id, place, time, falls, splits }, ctrl.signal).then(
         set,
         fallback,
@@ -88,7 +91,7 @@ export function Results({
       <section className="paper results pinned">
         <div className="stamp">Race results</div>
         <h1>
-          You came {ordinal[f.place - 1]}! &nbsp; {f.time.toFixed(2)}s
+          {f.dnf?'DNF / 4th':`You came ${ordinal[f.place - 1]}!`} &nbsp; {f.time.toFixed(2)}s
         </h1>
         <div className="report">
           <div className="podium">

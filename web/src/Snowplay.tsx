@@ -7,18 +7,18 @@ import { sound } from './game'
 export const lanes = [-0.95, 0.95, -2.85, 2.85]
 export const lane = (r: Racer, i: number) => lanes[i] + 0.74 * Math.tanh(r.y)
 type Flight = { start: T.Vector3; target: number; t: number }
-export function snowplay(racers: Racer[], onHit: () => void) {
+export function snowplay(racers: Racer[], onHit: (target:number,thrower?:number) => void) {
   const balls = racers.map(() => 3)
   const hits = racers.map(() => -1)
   const flights: (Flight | null)[] = racers.map(() => null)
   const gifts = racers[0].edges.slice(0, -1).map((x) => ({ x: x - 1.6, taken: racers.map(() => false) }))
   let cpuAt = 4 + Math.random() * 2
-  function hit(i: number) {
+  function hit(i: number,thrower?:number) {
     hits[i] = racers[i].time + 0.66
     if (!i) {
       sound('bong')
-      onHit()
     }
+    onHit(i,thrower)
   }
   function toss(i: number) {
     const source = racers[i]
@@ -59,7 +59,7 @@ export function snowplay(racers: Racer[], onHit: () => void) {
       if (other.finishedAt) return
       const side = Math.sign(lanes[flight.target] - lanes[i])
       other.push(-1.8, side * 0.45, 1.5)
-      hit(flight.target)
+      hit(flight.target,i)
     })
   }
   return { racers, balls, hits, flights, gifts, step, toss, hit }
@@ -148,6 +148,11 @@ function LaneObjects({
       const [w, x, y, z] = o.quaternion
       group.position.fromArray(o.position)
       group.quaternion.set(x, y, z, w)
+      // Once a neighbouring lane's hazard passes the player, it can only obscure the chase view.
+      const dx=o.position[0]-game.racers[0].x
+      const scale=i?T.MathUtils.smoothstep(dx,-.25,1.4):T.MathUtils.smoothstep(dx,-1.6,-.55)
+      group.visible=scale>0
+      group.scale.setScalar(scale)
     })
   })
   return (

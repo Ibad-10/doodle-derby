@@ -38,8 +38,12 @@ const sun = new THREE.DirectionalLight('#ffffff', 2.2)
 sun.position.set(-3, 8, 6)
 scene.add(sun)
 
-const cols = Math.min(list.length, 5), rows = Math.ceil(list.length / cols)
-const CW = 3.3, CH = 2.5
+const cols = Math.min(list.length, +qs.get('cols') || 5), rows = Math.ceil(list.length / cols)
+const game = view === 'game' // the race camera: behind, above, 33 degrees to the side, one tile per toy
+const CW = game ? 60 : +qs.get('cw') || 3.3, CH = game ? 0 : +qs.get('ch') || 2.5
+const gameCam = new THREE.PerspectiveCamera(48, innerWidth / cols / (innerHeight / rows), 0.1, 100)
+gameCam.zoom = +qs.get('zoom') || 1.7
+gameCam.updateProjectionMatrix()
 const aspect = innerWidth / innerHeight, camH = Math.max(rows * CH, (cols * CW) / aspect), camW = camH * aspect
 const camera = new THREE.OrthographicCamera(-camW / 2, camW / 2, camH / 2, -camH / 2, 0.1, 200)
 const dir = { side: [0.35, 0.3, 1], front: [1, 0.3, 0.55], back: [-0.35, 0.3, -1], top: [0.01, 1, 0.2], flat: [0, 0, 1] }[view] || [0.35, 0.3, 1]
@@ -52,11 +56,12 @@ camera.updateProjectionMatrix()
 const mj = await load({ locateFile: () => wasm })
 const entries = []
 for (const [i, e] of list.entries()) {
-  const racer = new Racer(mj, e.creature)
+  // no obstacles here: the demo is about the toy, and a snowball at 5 m would knock it over
+  const racer = new Racer(mj, { ...e.creature, race: { ...e.creature.race, meta: { ...e.creature.race.meta, obstacles: [] } } })
   const cell = new THREE.Group()
-  cell.position.set((i % cols) * CW, -Math.floor(i / cols) * CH, 0)
+  cell.position.set(game ? i * CW : (i % cols) * CW, -Math.floor(i / cols) * CH, 0)
   scene.add(cell)
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.04, 40), new THREE.MeshStandardMaterial({ color: '#f6f1e7' }))
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(game ? 6 : 1.45, game ? 6 : 1.45, 0.04, 40), new THREE.MeshStandardMaterial({ color: '#f6f1e7' }))
   floor.position.y = -0.02
   cell.add(floor)
   const zup = new THREE.Group() // the simulator's z-up basis, as in the game
@@ -74,8 +79,8 @@ for (const [i, e] of list.entries()) {
   tag.textContent = skin ? `${e.name}: ${skin.report.mode}${skin.report.mirrored ? ', mirrored' : ''}, ${skin.report.triangles} tris, ${skin.report.ms} ms` : `${e.name}: NO SKIN`
   document.body.appendChild(tag)
   const at = new THREE.Vector3(cell.position.x, cell.position.y - 0.12, 0).project(camera)
-  tag.style.left = `${(at.x * 0.5 + 0.5) * innerWidth}px`
-  tag.style.top = `${(-at.y * 0.5 + 0.5) * innerHeight}px`
+  tag.style.left = game ? `${((i % cols) + 0.5) * (innerWidth / cols)}px` : `${(at.x * 0.5 + 0.5) * innerWidth}px`
+  tag.style.top = game ? `${Math.floor(i / cols) * (innerHeight / rows) + 6}px` : `${(-at.y * 0.5 + 0.5) * innerHeight}px`
   entries.push({ ...e, racer, zup, skin, plain, wall, ms: [] })
 }
 
@@ -114,7 +119,18 @@ function frame() {
     if (e.ms.length > 240) e.ms.shift()
     e.plain.update()
   }
-  renderer.render(scene, camera)
+  if (game) {
+    const w = innerWidth / cols, h = innerHeight / rows, side = (33 * Math.PI) / 180
+    renderer.setScissorTest(true)
+    entries.forEach((e, i) => {
+      const x = i * CW, z0 = e.racer.data.qpos[2]
+      gameCam.position.set(x - Math.cos(side) * 5.15, 2.15, Math.sin(side) * 5.15)
+      gameCam.lookAt(x + 1.12, 0.92, -0.42)
+      const vx = (i % cols) * w, vy = innerHeight - (Math.floor(i / cols) + 1) * h
+      renderer.setViewport(vx, vy, w, h); renderer.setScissor(vx, vy, w, h)
+      renderer.render(scene, gameCam)
+    })
+  } else renderer.render(scene, camera)
   window.__t = entries[0] ? entries[0].racer.time : 1e9
   if (++frames % 20 === 0) window.__perf = Object.fromEntries(entries.map((e) => [e.name, +(e.ms.reduce((a, b) => a + b, 0) / e.ms.length).toFixed(4)]))
   requestAnimationFrame(frame)

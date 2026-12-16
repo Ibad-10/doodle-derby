@@ -12,23 +12,26 @@ const server = await createServer({
   define: { 'import.meta.env.VITE_API_URL': JSON.stringify(mock ? '/mock' : '') },
 })
 await server.listen()
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch({ headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] })
 try {
-  const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const p = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor:1 })
   const errors = []
   const submissions = []
   if (mock) {
-    const [riddle] = JSON.parse(await readFile('public/fixtures/riddles.json', 'utf8'))
+    let polls = 0
     const { events } = JSON.parse(await readFile('public/fixtures/workshop.json', 'utf8'))
     await p.route('**/mock/**', (route) => {
       const req = route.request()
       const path = new URL(req.url()).pathname
-      if (path === '/mock/riddle') return route.fulfill({ json: riddle })
+      if(path.startsWith('/mock/sound')||path==='/mock/speak')return route.fulfill({status:429})
+      if (path === '/mock/health') return route.fulfill({ json: { ok: true } })
+      if (path === '/mock/riddle') return route.abort()
       if (path === '/mock/creatures') {
         submissions.push(req.postDataJSON())
+        if (submissions.length === 1) return route.abort()
         return route.fulfill({ json: { id: 'sample' } })
       }
-      if (submissions.length > 1) return route.fulfill({ status: 503 })
+      if (++polls === 1 || submissions.length > 2) return route.abort()
       return route.fulfill({ json: { events: events.slice(0, 1), done: false, creature: null } })
     })
   }
@@ -78,7 +81,6 @@ try {
         h(Race, { team, finish: () => {} }),
       )
     })
-    await click('Start race')
     await p.locator('.surface').waitFor()
     await p.keyboard.down('w')
     await shot('front')
@@ -117,8 +119,10 @@ try {
       await click('One fewer leg')
       await click('Fix it')
       await p.getByText('Demo data').waitFor()
-      assert.equal(submissions.length, 2)
-      assert.equal(submissions[1].legs, 3)
+      await p.getByText('Try live again').waitFor()
+      assert.equal(submissions.length, 3)
+      assert.equal(submissions[2].legs, 3)
+      assert.equal(submissions[0].doodle, submissions[2].doodle)
       assert.equal(submissions[0].doodle, submissions[1].doodle)
       assert.match(submissions[1].doodle, /^data:image\/png;base64,/)
       console.log('Corrected leg count, same PNG, offline fallback')
@@ -130,9 +134,6 @@ try {
     await p.getByText('Your gears').waitFor()
     await shot('gears')
     await click('Race')
-    await p.getByText('Start race').waitFor()
-    await shot('controls')
-    await click('Start race')
     await p.locator('.surface').waitFor()
     await p.locator('.count').waitFor({ state: 'detached', timeout: 60000 })
     await p.keyboard.press('f')

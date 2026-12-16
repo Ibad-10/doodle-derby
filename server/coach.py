@@ -56,6 +56,14 @@ def read_png(data_url):
     return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode(), flat
 
 
+def small_jpeg(png):
+    im = Image.open(io.BytesIO(png)).convert("RGB")
+    im.thumbnail((480, 480))
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=82)
+    return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
+
+
 def ink_colors(im, n=3):
     """The drawing's own colours, most used first."""
     ink = [p for p in im.resize((128, 128)).getdata() if min(p) < 215]
@@ -175,10 +183,13 @@ def best_gears(results, worlds):
     return out
 
 
-def run(plan, worlds, launch, emit, planner=plan_round, budget=75):
+def run(plan, worlds, launch, emit, planner=plan_round, budget=75, idle=lambda: None, started=None):
     """The agent loop. launch(plan, world, recipe, start) -> handle with .id and .poll() (None while running)."""
-    t0, results, past = time.time(), {}, []
+    t0, results, past = started or time.time(), {}, []
     for rnd in range(1, ROUNDS + 1):
+        if rnd > 1 and time.time() - t0 > budget - 30:
+            emit("error", "Short on time. Racing with the best of round one.")
+            break
         try:
             step = planner(plan, worlds, past)
         except Exception as e:
@@ -208,8 +219,11 @@ def run(plan, worlds, launch, emit, planner=plan_round, budget=75):
                     top = all(r["distance"] >= o["distance"] for o in results.values() if o["world"] == r["world"])
                     emit("result", f"{job['style']} on {job['world']}: {r['distance']} m, fell in {round(r['fall_rate'] * 100)}% of attempts", job=job,
                          data={**{k: r[k] for k in ("distance", "fall_rate", "fell_mostly", "wobble", "slip", "curve", "frames", "flop")}, "kept": top})
+            idle()
             time.sleep(0.25)
         if live:
+            for _, h in live:
+                h.cancel()
             emit("error", f"Out of time. Dropped {len(live)} unfinished tries.")
             break
         if not step["tries"]:
@@ -237,15 +251,32 @@ FIRST = "Captain Baron Professor Duchess Sergeant Doctor Admiral Lady Sir Count 
 LAST = ["Mince Pie", "Tinsel", "Snowboots", "Figgy", "Jingles", "Sprout", "Crackers", "Nutmeg", "Puddings", "Mittens", "Baubles", "Gravy", "Icicle", "Marzipan", "Wobble", "Eggnog"]
 
 
+def claim(store, key, cap):
+    """Take one of cap slots. Each slot is written only if it is free, so parallel requests cannot share one."""
+    n = store.get(key, 0)
+    while n < cap:
+        if store.put(f"{key}:{n}", 1, skip_if_exists=True):
+            store.put(key, n + 1)
+            return True
+        n += 1
+    return False
+
+
+def fastest(creature):
+    """A time no honest race can beat: trained speed on each surface, with room for sprinting and slides."""
+    speed = {g["world"]: max(0.5, g["distance"] / 4) for g in creature["gears"]}
+    return 0.6 * sum(n / speed.get(w, 5) for w, n in creature["race"]["meta"]["track"])
+
+
 def ranked(board):
-    return [{"rank": i + 1, **{k: r[k] for k in ("nickname", "creature", "guess", "time", "doodle")}} for i, r in enumerate(board)]
+    return [{"rank": i + 1, **{k: r[k] for k in ("nickname", "creature", "guess", "time", "falls")}} for i, r in enumerate(board)]
 
 
 def add_score(board, creature, seconds, falls):
     """Best time per creature, 50 rows. Nicknames are ours, so nobody can post a rude one."""
     n = int(creature["id"], 16)
     row = {"id": creature["id"], "nickname": f"{FIRST[n % len(FIRST)]} {LAST[n // 97 % len(LAST)]}", "creature": creature["name"],
-           "guess": creature["guess"], "time": seconds, "falls": falls, "doodle": creature["doodle"]}
+           "guess": creature["guess"], "time": seconds, "falls": falls}
     old = next((r for r in board if r["id"] == row["id"]), None)
     best = old is None or seconds < old["time"]
     keep = row if best else old

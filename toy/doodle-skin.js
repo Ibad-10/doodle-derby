@@ -185,15 +185,30 @@ function readDrawing(img) {
     if (i < n - W) seed(i + W)
   }
   const dOut = distanceTo(outside, W, H, 1)
+  const filled = new Uint8Array(n), core = new Uint8Array(n)
   let inner = 0
-  const core = new Uint8Array(n)
-  for (let i = 0; i < n; i++) if (dOut[i] > rClose + 0.5 && dInk[i] > 2.5) { core[i] = 1; inner++ }
-  const open = inner < 0.35 * inkCount // nothing much enclosed: a scribble or open lines
+  for (let i = 0; i < n; i++) if (dOut[i] > rClose + 0.5) { filled[i] = 1; if (dInk[i] > 2.5) inner++ }
+  const open = inner < 0.12 * inkCount // nothing much enclosed: open lines or a scribble
+  if (open) {
+    // Open drawing: fill what the strokes nearly surround. A pixel is inside when ink lies ahead in at least 7 of 8 directions.
+    const count = new Uint8Array(n), hit = new Uint8Array(n)
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const o = dy * W + dx, up = o < 0
+      for (let k = 0; k < n; k++) {
+        const i = up ? k : n - 1 - k, x = (i % W) + dx, y = ((i / W) | 0) + dy
+        hit[i] = dInk[i] <= 1.5 || (x >= 0 && x < W && y >= 0 && y < H && hit[i + o]) ? 1 : 0
+        count[i] += hit[i]
+      }
+    }
+    for (let i = 0; i < n; i++) if (count[i] >= 7) filled[i] = 1
+  }
+  inner = 0
+  for (let i = 0; i < n; i++) if (filled[i] && dInk[i] > 2.5) { core[i] = 1; inner++ }
   // strokes that enclose something stay as drawn; loose strokes (stick legs, whiskers, scribbles) are thickened
-  const thick = open ? 0.03 * L : 0.017 * L
+  const thick = inner < 0.12 * inkCount ? 0.03 * L : 0.017 * L
   const dCore = inner ? distanceTo(core, W, H, 1) : null
   const shape = new Uint8Array(n)
-  for (let i = 0; i < n; i++) if (dOut[i] > rClose + 0.5 || dInk[i] <= 1.3 || (dInk[i] <= thick && (!dCore || dCore[i] > thick + 3))) shape[i] = 1
+  for (let i = 0; i < n; i++) if (filled[i] || dInk[i] <= 1.3 || (dInk[i] <= thick && (!dCore || dCore[i] > thick + 3))) shape[i] = 1
 
   // biggest piece plus the pieces that nearly touch it
   const label = new Int32Array(n), sizes = [0]
@@ -230,25 +245,67 @@ function readDrawing(img) {
   }
   if (area < 40) return null
 
-  // depth field: distance to the outline, lightly smoothed
+  // depth field: distance to the outline, lightly smoothed; and the plush body it implies
   const D = boxBlur(distanceTo(shape, W, H, 0), W, H, 1)
+  const B = balloon(D, W, H)
 
-  // texture: the strokes over a light tint of the main colour
-  const q = Math.min(512 / Math.max(W, H), 3), TW = Math.round(W * q), TH = Math.round(H * q)
+  // colours: a clear tint of the main colour for the faces, the main colour itself for the sides
   const hi = Math.max(main[0], main[1], main[2]), lo = Math.min(main[0], main[1], main[2])
-  const grey = hi < 70 && hi - lo < 0.3 * hi // black or grey ink has no tint of its own: use warm felt
-  const tint = grey ? [246, 235, 212] : mix(main, [255, 252, 244], 0.72)
-  const tex = canvas(TW, TH), tg = tex.getContext('2d')
-  tg.fillStyle = hex(tint)
-  tg.fillRect(0, 0, TW, TH)
-  const layer = canvas(TW, TH), lg = layer.getContext('2d', { willReadFrequently: true })
-  lg.drawImage(img, src[0], src[1], src[2], src[3], 0, 0, TW, TH)
-  const im = lg.getImageData(0, 0, TW, TH), p = im.data
-  for (let i = 0; i < p.length; i += 4) p[i + 3] = Math.round(255 * inkAt(p, i, bg))
-  lg.putImageData(im, 0, 0)
-  tg.drawImage(layer, 0, 0)
+  const grey = hi < 80 && hi - lo < 0.35 * hi // black or grey ink has no colour of its own: use warm felt
+  const tint = grey ? [226, 201, 158] : mix(main, [255, 250, 240], 0.48)
+  const edge = grey ? [150, 120, 84] : mix(main, [0, 0, 0], 0.06)
 
-  return { W, H, L, shape, D, bb, area, open, main, second, tint, tex }
+  // how much of the side colour each pixel gets: all of it where the body turns away steeply, and outside
+  const side = new Float32Array(n)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x
+    if (!shape[i] || x < 1 || y < 1 || x > W - 2 || y > H - 2) { side[i] = 1; continue }
+    const gx = (B[i + 1] - B[i - 1]) * 0.5, gy = (B[i + W] - B[i - W]) * 0.5
+    side[i] = smooth((Math.sqrt(gx * gx + gy * gy) - 0.9) / 1.1)
+  }
+  const sideSoft = boxBlur(side, W, H, 1)
+
+  // texture: the player's strokes over those colours
+  const q = Math.min(640 / Math.max(W, H), 4), TW = Math.round(W * q), TH = Math.round(H * q)
+  const tex = canvas(TW, TH), tg = tex.getContext('2d', { willReadFrequently: true })
+  tg.drawImage(img, src[0], src[1], src[2], src[3], 0, 0, TW, TH)
+  const im = tg.getImageData(0, 0, TW, TH), p = im.data
+  for (let j = 0, i = 0; j < TH; j++) {
+    const wy = (j + 0.5) / q
+    for (let k = 0; k < TW; k++, i += 4) {
+      const a = inkAt(p, i, bg), e = sample(sideSoft, W, H, (k + 0.5) / q, wy)
+      for (let c = 0; c < 3; c++) { const base = tint[c] + (edge[c] - tint[c]) * e; p[i + c] = base + (p[i + c] - base) * a }
+      p[i + 3] = 255
+    }
+  }
+  tg.putImageData(im, 0, 0)
+
+  return { W, H, L, shape, D, B, bb, area, open, grey, main, second, tint, edge, tex }
+}
+
+/**
+ * Plush body of a silhouette: the union of the balls that fit inside it (centres on the ridge of the distance
+ * field). A round blob becomes a ball, a limb becomes a tube. Returns the half thickness in pixels.
+ */
+function balloon(D, W, H) {
+  const B = new Float32Array(W * H)
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x, r = D[i]
+    if (r < 1) continue
+    const gx = (D[i + 1] - D[i - 1]) * 0.5, gy = (D[i + W] - D[i - W]) * 0.5
+    if (gx * gx + gy * gy > 0.62 || ((x + y) & 1 && r > 4)) continue // only ridge pixels carry a ball
+    const r2 = r * r, R = Math.ceil(r)
+    const ya = Math.max(0, y - R), yb = Math.min(H - 1, y + R), xa = Math.max(0, x - R), xb = Math.min(W - 1, x + R)
+    for (let yy = ya; yy <= yb; yy++) {
+      const v0 = r2 - (yy - y) * (yy - y)
+      for (let xx = xa, j = yy * W + xa; xx <= xb; xx++, j++) {
+        const v = v0 - (xx - x) * (xx - x)
+        if (v > B[j]) B[j] = v
+      }
+    }
+  }
+  for (let i = 0; i < B.length; i++) B[i] = Math.sqrt(B[i])
+  return B
 }
 
 // ---------------------------------------------------------------- inflate
@@ -300,19 +357,18 @@ function inflate(art, wantTris = 4400) {
         if (m > 0.8 * c) { x = sx + ((x - sx) * 0.8 * c) / m; y = sy + ((y - sy) * 0.8 * c) / m }
       }
     } else if (ang[id] === 8) {
-      Hh[id] = Math.max(sample(D, W, H, x, y) - 0.5, 0.3 * c)
-      if (Hh[id] > dMax) dMax = Hh[id]
+      // plush: as deep as the body is wide here, and never thinner than the distance to the outline
+      Hh[id] = Math.max(sample(art.B, W, H, x, y), 0.8 * (sample(D, W, H, x, y) - 0.5), 0.35 * c)
     }
     X[id] = x; Y[id] = y
   }
-  // round profile: a quarter circle rising from the outline, flat once deeper than R
-  const R = clamp(dMax, 2 * c, 0.13 * art.L), T = 0.62 * R
-  for (let id = 0; id < N; id++) if (ang[id] === 8) { const u = 1 - Math.min(Hh[id] / R, 1); Hh[id] = T * Math.sqrt(1 - u * u) }
   const tmp = new Float32Array(N)
   for (let pass = 0; pass < 2; pass++) {
     for (let id = 0; id < N; id++) if (ang[id] === 8) tmp[id] = 0.5 * Hh[id] + 0.125 * (Hh[id - 1] + Hh[id + 1] + Hh[id - nx] + Hh[id + nx])
     for (let id = 0; id < N; id++) if (ang[id] === 8) Hh[id] = tmp[id]
   }
+  let T = 1e-3
+  for (let id = 0; id < N; id++) if (Hh[id] > T) T = Hh[id]
 
   // compact: outline vertices once, inner vertices twice (front, back)
   const front = new Int32Array(N).fill(-1), back = new Int32Array(N).fill(-1)
@@ -391,18 +447,27 @@ function describe(racer, rest) {
 }
 
 /** Plain clay legs for the physics legs in `bodies` (all when null), as one skinned mesh in the rest pose. */
-function clayLegs(body, rest, colA, colB, bodies) {
+function clayLegs(body, rest, colA, colB, bodies, tuck) {
   const pos = [], nor = [], col = [], idx = [], bone = []
   const m = new THREE.Matrix4(), up = new THREE.Matrix4().makeRotationX(Math.PI / 2)
   for (const s of body.parts) {
     if (s.body < 2 || (bodies && !bodies.has(s.body))) continue
     const ball = s.kind === 'sphere'
-    const R = ball ? Math.max(0.065, s.radius * 1.3) : Math.max(0.05, s.radius * 1.4)
+    const R = ball ? clamp(s.radius * 0.85, 0.045, 0.075) : clamp(s.radius, 0.032, 0.05)
     const geo = ball ? new THREE.SphereGeometry(R, 12, 8) : new THREE.CapsuleGeometry(R, 2 * s.halfLength, 4, 10)
     const e = rest.gmat, k = 9 * s.geom, p = rest.gpos, g = 3 * s.geom
     m.set(e[k], e[k + 1], e[k + 2], p[g], e[k + 3], e[k + 4], e[k + 5], p[g + 1], e[k + 6], e[k + 7], e[k + 8], p[g + 2], 0, 0, 0, 1)
     geo.applyMatrix4(up).applyMatrix4(m)
     const base = pos.length / 3, P = geo.attributes.position, Nn = geo.attributes.normal, c = ball ? colB : colA
+    if (tuck) {
+      // flat legs in the middle of the cushion: they show only where they come out underneath
+      const cy = p[g + 1], side = Math.sign(cy)
+      for (let i = 0; i < P.count; i++) {
+        P.setY(i, side * tuck + 0.5 * (P.getY(i) - cy))
+        const nx = Nn.getX(i), ny = Nn.getY(i) * 2, nz = Nn.getZ(i), l = Math.hypot(nx, ny, nz) || 1
+        Nn.setXYZ(i, nx / l, ny / l, nz / l)
+      }
+    }
     for (let i = 0; i < P.count; i++) {
       pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(Nn.getX(i), Nn.getY(i), Nn.getZ(i))
       col.push(c.r, c.g, c.b); bone.push(s.body, 0, 0, 0)
@@ -512,8 +577,16 @@ function bind(art, plan, racer) {
     skinIndex[4 * v] = b0; skinIndex[4 * v + 1] = b1; skinIndex[4 * v + 2] = b2
     skinWeight[4 * v] = w0; skinWeight[4 * v + 1] = w1; skinWeight[4 * v + 2] = w2
   }
-  const thickness = (s) => clamp(mesh.T * s, 0.055, clamp(0.85 * body.radius, 0.07, 0.17)) / mesh.T // metres of half thickness per pixel
-  let mode, s, cx, clay = null
+  // Depth, in metres of half thickness per pixel. A balloon would be as deep as it is wide (factor s); the body
+  // should be about as deep as the physics torso, and a compact drawing at least 55% as deep as it is tall.
+  const compact = art.area > 0.42 * dw * dh
+  const thickness = (s) => {
+    const natural = mesh.T * s
+    const want = Math.max(body.radius, compact ? 0.275 * dh * s : 0, Math.min(natural, 1.7 * body.radius))
+    return clamp(Math.min(want, 0.45), 0.5 * natural, 3 * natural) / mesh.T
+  }
+  const mass = 1.05 / Math.sqrt(dw * dh) // metres per pixel that give every toy a similar visual size
+  let mode, s, cx, clay = null, tuck = null, spine = null
   const debug = { box: body.all, dw, dh }
 
   if (legless) {
@@ -524,8 +597,9 @@ function bind(art, plan, racer) {
     const depth = thickness(s)
     const ch = body.chain && body.chain.length > 1 ? body.chain : null
     const x1 = ch ? rest.xpos[3 * ch[0]] : 0, seg = ch ? Math.abs(rest.xpos[3 * ch[1]] - x1) || 0.2 : 1
-    // a tall drawing would crumple when the chain arches, so part of it rides rigidly on the middle link
-    const stiff = clamp((dh * s - 0.3) / 0.7, 0, 0.6), mid = ch ? ch[ch.length >> 1] : 1
+    // a tall drawing would crumple when the chain arches, so part of it rides a steady extra bone: the chain's average
+    const stiff = clamp((dh * s - 0.3) / 0.7, 0, 0.6), mid = body.nb
+    spine = ch
     for (let v = 0; v < nv; v++) {
       const x = cx + sgn * (vx[v] - pcx) * s
       pos[3 * v] = x; pos[3 * v + 1] = vh[v] * depth; pos[3 * v + 2] = ground + (pBottom - vy[v]) * s
@@ -571,7 +645,7 @@ function bind(art, plan, racer) {
     if (legGroups) {
       const bodyPx = yHip - bb.y0 + 1
       const a = (body.all.x1 - body.all.x0) / dw, b = (body.all.z1 - hipZ) / bodyPx
-      const s0 = Math.min(Math.max(a, b), 1.3 * Math.min(a, b))
+      const s0 = Math.max(Math.min(Math.max(a, b), 1.3 * Math.min(a, b)), Math.min(mass, 2 * Math.min(a, b)))
       const longest = Math.max(...found.legs.map((l) => l.height));
       [s, cx] = lineUp(legGroups, clamp(legLen / (1.7 * longest), s0, 1.5 * s0), 0.8, 1.35)
       const bound = []
@@ -609,9 +683,7 @@ function bind(art, plan, racer) {
           } else weigh(v, 1, 1)
           pos[3 * v] = x; pos[3 * v + 1] = y; pos[3 * v + 2] = z
         }
-        const used = new Set(bound.map((q) => q.leg))
-        clay = new Set()
-        for (const l of body.legs) if (!used.has(l)) { clay.add(l.upper); clay.add(l.lower) }
+        clay = new Set() // the drawn legs are the legs: no clay ones beside them
       }
     }
     if (!legGroups) {
@@ -620,10 +692,12 @@ function bind(art, plan, racer) {
       const wheels = group(found.wheels)
       const stub = wheels ? clamp(0.3 * legLen, 0.07, 0.2) : clamp(0.45 * legLen, 0.1, 0.32)
       const a = (body.all.x1 - body.all.x0) / dw, b = (body.all.z1 - ground - stub) / dh
-      s = Math.min(Math.max(a, b), 1.25 * Math.min(a, b))
+      s = Math.max(Math.min(Math.max(a, b), 1.6 * Math.min(a, b)), Math.min(mass, 2.2 * Math.min(a, b)))
       cx = (body.all.x0 + body.all.x1) / 2
       if (wheels) { [s, cx] = lineUp(wheels, s, 0.75, 1.35); mode = 'wheels' }
       const zBottom = Math.max(ground + stub, rest.xpos[5] + 0.5 * body.radius - dh * s), depth = thickness(s)
+      // tuck the clay legs inside the cushion, so they come out from underneath and never cover the drawing
+      tuck = Math.min(0.3 * mesh.T * depth, 0.045)
       for (let v = 0; v < nv; v++) {
         pos[3 * v] = cx + sgn * (vx[v] - pcx) * s; pos[3 * v + 1] = vh[v] * depth; pos[3 * v + 2] = zBottom + (pBottom - vy[v]) * s
         weigh(v, 1, 1)
@@ -662,6 +736,21 @@ function bind(art, plan, racer) {
     if (b) bodyMatrix(rest.xpos, rest.xquat, b, m, q, p)
     restM.push(m); restInv.push(m.clone().invert())
   }
+  // the steady bone of a legless body: centre of the chain, pointing from tail to head
+  const mean = new THREE.Vector3(), aim = new THREE.Vector3(), aim0 = new THREE.Vector3()
+  const average = (xpos) => {
+    const a = 3 * spine[0], z = 3 * spine[spine.length - 1]
+    mean.set(0, 0, 0)
+    for (const b of spine) { mean.x += xpos[3 * b]; mean.y += xpos[3 * b + 1]; mean.z += xpos[3 * b + 2] }
+    mean.multiplyScalar(1 / spine.length)
+    aim.set(xpos[a] - xpos[z], xpos[a + 1] - xpos[z + 1], xpos[a + 2] - xpos[z + 2]).normalize()
+  }
+  if (spine) {
+    average(rest.xpos)
+    aim0.copy(aim)
+    const m = new THREE.Matrix4().makeTranslation(mean.x, mean.y, mean.z)
+    restM.push(m); restInv.push(m.clone().invert())
+  }
   const bones = restM.map((m) => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorld.copy(m); return b })
   const skeleton = new THREE.Skeleton(bones, restInv)
   const object3D = new THREE.Group()
@@ -678,7 +767,8 @@ function bind(art, plan, racer) {
   add(geo, felt)
   if (!legless && (!clay || clay.size)) {
     const col = (c) => new THREE.Color(hex(c))
-    const legGeo = clayLegs(body, rest, col(art.main), col(art.second), clay)
+    // slim legs in the drawing's own colour, feet a shade darker
+    const legGeo = clayLegs(body, rest, col(art.grey ? art.edge : mix(art.main, art.tint, 0.2)), col(mix(art.grey ? art.edge : art.main, [0, 0, 0], 0.22)), clay, tuck)
     if (legGeo) {
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 })
       materials.push(mat)
@@ -692,6 +782,10 @@ function bind(art, plan, racer) {
       object3D.updateWorldMatrix(true, false)
       const W0 = object3D.matrixWorld, xpos = data.xpos, xquat = data.xquat
       for (let b = 1; b < nb; b++) bones[b].matrixWorld.multiplyMatrices(W0, bodyMatrix(xpos, xquat, b, tmp, q, p))
+      if (spine) {
+        average(xpos)
+        if (aim.lengthSq() > 0.5) bones[nb].matrixWorld.multiplyMatrices(W0, tmp.compose(mean, q.setFromUnitVectors(aim0, aim), ONE))
+      }
     } catch (e) { /* keep the last pose */ }
   }
   function dispose() {

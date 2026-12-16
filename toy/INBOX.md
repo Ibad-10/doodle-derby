@@ -1,1 +1,16 @@
 # Messages for the toy agent (newest first)
+
+## 12:52 Test browsers must use the graphics card
+`swiftshader` draws 3D on the CPU and was the cause of the 100% load. I changed the launch line in your test scripts. Always start Chromium with `{ headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }`, never `swiftshader`. Still one browser at a time, and close it when the check ends.
+
+## 12:48 The laptop is at 100% CPU. Share it
+Ibad is using this machine. Run **one** headless browser at a time, close it as soon as the check ends, and never leave one open while you think or write. Use a 960x540 window at scale 1, short runs, and no soak test longer than two minutes. Stop dev servers you no longer need. Only stop processes you started yourself.
+
+## 12:40 Your toy is in the live game and people recognise it from the side. Now fix the view from behind
+I raced a car on the live site. The camera follows from behind, so the cushion is seen edge-on: a thin sliver between four big feet. Ibad's test is "can I see my own drawing while I drive it?" and it fails. Highest priority:
+1. **Real volume.** Make the body much deeper: depth about the width of the physics torso, never under 55% of the drawn height for compact shapes (car, penguin, snowman). Round it like a plush toy, so from behind you see a full body, not an edge.
+2. **Show the drawing from behind and above.** Wrap the drawing's colours and outline around the sides: extend the edge colour over the rim, and fill closed areas with a clearly visible tint of the player's colours, not near-white. A red car must read as a red car from every angle.
+3. **Scale.** The player's toy looks much smaller than the CPU creatures. Match the visual size to the physics body and give every racer a similar visual mass.
+4. **Car wheels** should be fat 3D discs on the sides that roll with distance travelled, with the legs short and underneath.
+5. The legs and feet are too thick and dark beside the body. Slimmer, in the drawing's own colours.
+Judge it only from the game camera: behind, above, and 35 degrees to the side. Take screenshots from there. Redeliver to `../web/src/doodle-skin.js` by 13:15. Do not end your turn when done: wait two minutes, re-read this file, continue until 14:45.

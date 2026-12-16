@@ -1,7 +1,10 @@
 import { createRoot } from 'react-dom/client'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, title, request, sound, mute, effect, type Course, type Finish } from './game'
-import { Workshop, type Book } from './Workshop'
+import { Workshop, Notebook, type Book } from './Workshop'
+import Race from './Race'
+import {Recovery} from './Recovery'
+import {preloadTrack} from './Track'
 import { Results } from './Results'
 import { Draw, Riddle, type Art } from './Draw'
 import { Valley, Logo } from './Valley'
@@ -11,7 +14,7 @@ import './physical.css'
 import './responsive.css'
 
 document.title = title
-const Race = lazy(() => import('./Race'))
+if (api) void fetch(api + '/health', {signal:AbortSignal.timeout(30000)}).catch(() => {})
 const routes = request<Course[]>('/fixtures/riddles.json')
 function App() {
   const [page, show] = useState('title'),
@@ -20,9 +23,12 @@ function App() {
     [help, explain] = useState(false)
   const [course, setCourse] = useState<Course>(),
     [book, setBook] = useState<Book>()
-  const [art, setArt] = useState<Art>(),
-    [live, connect] = useState(false)
+  const [art, setArt] = useState<Art>()
   const [result, setResult] = useState<Finish>()
+  function recover(){
+    console.warn('Track interrupted. Returning to the saved notebook.')
+    show('recovery')
+  }
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.code === 'KeyM' && !e.repeat) toggle((q) => !q)
@@ -36,15 +42,9 @@ function App() {
     effect('bells')
     show('loading')
     let next: Course | undefined
-    if (api)
-      try {
-        next = await request<Course>(api + '/riddle')
-      } catch {
-        fallback(true)
-      }
+    if (api) next = await request<Course>(api + '/riddle', undefined, AbortSignal.timeout(900)).catch(()=>undefined)
     setCourse(next ?? (await routes)[course?.id === 'lake' ? 1 : 0])
-    fallback(!next)
-    connect(!!next)
+    fallback(!api)
     show('riddle')
   }
   return (
@@ -115,6 +115,7 @@ function App() {
         <Draw
           course={course!}
           done={(a) => {
+            preloadTrack()
             setArt(a)
             show('workshop')
           }}
@@ -124,24 +125,31 @@ function App() {
         <Workshop
           art={art!}
           course={course!}
-          live={live}
-          demo={() => fallback(true)}
+          live={!!api}
+          demo={fallback}
           ready={(b) => {
             setBook(b)
             show('race')
           }}
         />
       )}
+      {page==='recovery'&&<section className="paper notebook">
+        <header><h1>Coach's notebook</h1><button onClick={()=>show('draw')}>Redraw</button></header>
+        <p role="alert">The track stopped responding. Your racer and gears are safe.</p>
+        <Notebook book={book!} art={art!} archive/>
+        <footer><button onClick={()=>{preloadTrack(true);show('race')}}>Retry race</button></footer>
+      </section>}
       {page === 'race' && (
-        <Suspense fallback={<b className="paper">Packing the sleigh...</b>}>
+        <Recovery fallback={<b className="paper">Returning to the notebook...</b>} onFailure={recover}>
           <Race
+            recover={recover}
             team={book!.team}
             finish={(f) => {
               setResult(f)
               show('results')
             }}
           />
-        </Suspense>
+        </Recovery>
       )}
       {page === 'results' && (
         <Results
