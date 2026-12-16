@@ -134,3 +134,7 @@
   .evidence i{animation:measure-run .5s ease-out;transform-origin:left}
   @keyframes measure-run{from{transform:scaleX(0)}}
 }
+/* Time and machine share a line, so fourteen jobs fit on a laptop screen. */
+.notebook .experiments .slip{grid-template-columns:auto 1fr;column-gap:6px;min-height:44px;padding:3px 7px}
+.slip>span,.slip>small{grid-column:1/-1}
+.slip .machine{grid-column:2;min-width:0;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

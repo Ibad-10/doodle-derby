@@ -84,6 +84,10 @@ def test_snow_around_the_creature_is_cut_away():
     assert coach.only_creature(cut).tobytes() == cut.tobytes()
 
 
+def test_players_never_read_setting_names():
+    assert coach.line("Can more w_steady and max_freq help?") == "Can more steadiness and step speed help?"
+
+
 def test_physics_glitches_cannot_win():
     # This body and recipe once "walked" 80 m in 4 s because the solver blew up.
     p = sim.clean_plan({"legs": 2, "leg_length": 0.3, "body_height": 0.6})

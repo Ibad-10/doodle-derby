@@ -33,8 +33,12 @@ def ask(messages, max_tokens=900, temperature=0.3, timeout=25):
     return out
 
 
+PLAIN = {"w_steady": "steadiness", "w_effort": "energy saving", "max_freq": "step speed", "fall_rate": "falls"}
+
+
 def line(text, limit=220):
     text = re.sub(r"\s+", " ", str(text or "")).strip()
+    text = re.sub("|".join(PLAIN), lambda m: PLAIN[m[0]], text)  # setting names mean nothing to a player
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "..."
 
 
