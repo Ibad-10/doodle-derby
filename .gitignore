@@ -18,3 +18,7 @@ qa/**/*.png
 *.log
 skin/out/
 MUJOCO_LOG.TXT
+toy/shots/
+qa/build-dbg/
+skin/demo/shots/
+skin/out*/
