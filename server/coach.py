@@ -3,7 +3,8 @@
 The model proposes; code checks every field and does the choosing between measured
 distances. If the model is slow or wrong, plan_by_rules takes over and the log says so.
 """
-import base64, io, json, os, re, time
+import base64, io, json, math, os, re, time
+from collections import Counter
 
 import httpx
 from PIL import Image
@@ -66,15 +67,26 @@ def small_jpeg(png):
 
 
 def ink_colors(im, n=3):
-    """The drawing's own colours, most used first."""
-    ink = [p for p in im.resize((128, 128)).getdata() if min(p) < 215]
-    if len(ink) < 12:
+    """The crayons used: bright ones first, then by how much of each. Soft stroke edges are not colours."""
+    ink = Counter(p for p in im.resize((256, 256), Image.NEAREST).getdata() if min(p) < 215)
+    total = sum(ink.values())
+    if total < 48:
         return []
-    strip = Image.new("RGB", (len(ink), 1))
-    strip.putdata(ink)
-    q = strip.quantize(n)
-    pal = q.getpalette()
-    return ["#%02x%02x%02x" % tuple(pal[3 * i:3 * i + 3]) for _, i in sorted(q.getcolors(), reverse=True)]
+
+    def faded(p, c):  # p is c blended towards the white paper, or simply very close to it
+        t = max(0.0, min(1.0, sum((a - b) * (255 - b) for a, b in zip(p, c)) / (sum((255 - b) ** 2 for b in c) or 1)))
+        return math.dist(p, [b + t * (255 - b) for b in c]) < 45
+
+    found = {}
+    for p, k in ink.most_common(400):
+        c = next((c for c in found if faded(p, c)), None)
+        if c:
+            found[c] += k
+        elif len(found) < 6:
+            found[p] = k
+    kept = [c for c, k in found.items() if k > 0.08 * total] or list(found)[:1]
+    kept.sort(key=lambda c: (max(c) - min(c) < 60, -found[c]))
+    return ["#%02x%02x%02x" % c for c in kept[:n]]
 
 
 def read_doodle(png):

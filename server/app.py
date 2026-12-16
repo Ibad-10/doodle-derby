@@ -26,7 +26,7 @@ base = modal.Image.debian_slim(python_version="3.12").pip_install("mujoco==4.1.0
 train_image = base.add_local_python_source("sim")
 web_image = base.pip_install("fastapi[standard]", "httpx", "pillow").add_local_python_source("sim", "coach")
 if modal.is_local():
-    for f in ("riddles.json", "rivals-lake.json", "rivals-ridge.json"):
+    for f in ["riddles.json"] + [f"rivals-{t}.json" for t in ("lake", "ridge", "peak", "village")]:
         web_image = web_image.add_local_file(FIXTURES / f, f"/data/{f}")
 # Imported in global scope so memory snapshots capture them. That keeps the first visit fast after a quiet hour.
 with train_image.imports():
@@ -190,7 +190,8 @@ def web():
                 modal.Function.from_name("doodle-derby-skin", "make_skin").spawn("", {})
         except Exception as e:
             print("sculptor not woken", repr(e))
-        return dice.choice(list(riddles.values()))
+        r = dice.choice(list(riddles.values()))
+        return {**{k: r[k] for k in ("id", "hint", "track")}, "text": dice.choice(r["texts"])}
 
     @api.post("/creatures")
     def create(request: Request, riddle_id: str = Body(), doodle: str = Body(), legs: int | None = Body(default=None, ge=0, le=8)):

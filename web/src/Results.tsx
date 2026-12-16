@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
-import { api, ordinal, request, sound, effect, callOut, impact, type Finish } from './game'
+import { api, ordinal, request, sound, effect, callOut, impact, speak, type Finish } from './game'
 import { Notebook, type Book } from './Workshop'
 import { Podium } from './Podium'
 import { Pile } from './Physical'
@@ -151,7 +151,7 @@ export function Results({
         api + '/debrief',
         { id: book.id, place, time, falls, splits },
         AbortSignal.any([ctrl.signal, AbortSignal.timeout(6000)]),
-      ).then(set, fallback)
+      ).then(value=>{set(value);if(value.tip&&!ctrl.signal.aborted)void speak(value.tip,'coach')}, fallback)
     else fallback()
     return () => {
       ctrl.abort()

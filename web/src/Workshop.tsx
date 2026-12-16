@@ -3,7 +3,6 @@ import { Racer } from './sim.js'
 import {
   api,
   fixtures,
-  physics,
   request,
   sound,
   speak,
@@ -17,6 +16,7 @@ import { HatchingToy } from './Toy'
 import { Recovery } from './Recovery'
 import { voiceFor, callOut, warmSpeech, type Voice } from './game'
 import { VoiceNote } from './VoiceNote'
+import {physics} from './engine'
 import { pollClay } from './Sculpture'
 
 type Job = { key: string; style: string; world: string; call_id: string }
@@ -69,7 +69,7 @@ async function train(
     if (signal.aborted) return
     for (const e of events) {
       if (e.type === 'guess' && !book.demo) book.call ??= voiceFor(book.id)
-      if (e.type === 'roast' || e.type === 'decision') void speak(e.text)
+      if (e.type === 'roast' || e.type === 'decision') void speak(e.text,e.type==='roast'?'roast':'coach')
       if (e.type === 'result') sound(e.data?.kept ? 'confirmation' : 'bong')
     }
     if (team[0] && !team[0].call) team[0].call = book.call ??= {}

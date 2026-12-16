@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Racer } from './sim.js'
-import { physics, type Creature } from './game'
+import type { Creature } from './game'
+import {physics} from './engine'
 import type { DoodleSkin } from './doodle-skin.js'
 import { useClay } from './Sculpture'
 

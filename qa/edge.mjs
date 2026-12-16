@@ -103,7 +103,7 @@ const tests = {
     }
   },
   async backend2() {
-    for (const mode of ['create:429', 'poll:503', 'poll:bad', 'rivals:503', 'debrief:503', 'debrief:hang']) {
+    for (const mode of (process.env.MODES ?? 'create:429,poll:503,poll:bad,rivals:503,debrief:503,debrief:hang').split(',')) {
       const { p, ctx, log, errors } = await page(b, { mode })
       try {
         await toWorkshop(p)
@@ -129,6 +129,37 @@ const tests = {
         await shot(p, `${tag}-b2-${mode.replace(':', '-')}-fail`)
         note(`backend ${mode}`, false, e.message.split('\n')[0] + ' log ' + log.slice(0, 8).join(','))
       }
+      await ctx.close()
+    }
+  },
+  async voice() {
+    for (const allow of [true, false]) {
+      const { p, ctx, errors } = await page(b)
+      if (allow) await ctx.grantPermissions(['microphone'], { origin: 'http://localhost:4290' })
+      else await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError')) })
+      if (!allow) await p.reload()
+      await toWorkshop(p, 'camel')
+      const rec = btn(p, 'Hold to record')
+      await rec.waitFor({ timeout: 40000 })
+      const bb = await rec.boundingBox()
+      await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2)
+      await p.mouse.down()
+      await sleep(1200)
+      const during = await p.locator('.voice-note').innerText()
+      await p.mouse.up()
+      await sleep(800)
+      await shot(p, `${tag}-voice-${allow ? 'allow' : 'deny'}`)
+      const after = await p.locator('.voice-note').innerText()
+      let extra = ''
+      if (allow && (await btn(p, 'Keep').count())) {
+        await btn(p, 'Listen').click()
+        await btn(p, 'Keep').dblclick()
+        await sleep(300)
+        extra = 'kept: ' + (await p.locator('.voice-note').innerText()).replace(/\n/g, ' / ')
+        await btn(p, 'Redo').click()
+        extra += ' | after redo: ' + (await p.locator('.voice-note').innerText()).replace(/\n/g, ' / ').slice(0, 40)
+      }
+      note(`voice ${allow ? 'allowed' : 'denied'}`, allow ? /Keep/.test(after) : /No microphone/.test(after), `during "${during.replace(/\n/g, ' / ').slice(0, 60)}" after "${after.replace(/\n/g, ' / ').slice(0, 90)}" ${extra} errs ${errors.filter((e) => !/Failed to load/.test(e)).length}`)
       await ctx.close()
     }
   },
@@ -202,7 +233,7 @@ const tests = {
     // nobody presses anything: does the race ever end?
     const { p, ctx } = await page(b)
     await toRace(p)
-    await sleep(75000)
+    await p.locator('.results').waitFor({ timeout: 110000 }).catch(() => {})
     const h = await hud(p)
     await shot(p, `${tag}-idle-75s`)
     note('idle race ends or offers a way out', (await p.locator('.results').count()) > 0, h.replace(/\n/g, ' '))

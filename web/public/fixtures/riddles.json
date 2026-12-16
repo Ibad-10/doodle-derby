@@ -1,7 +1,13 @@
 [
  {
   "id": "lake",
-  "text": "The well is two hot hills away, and beyond it the floor turns to glass. Your cousin on the far side has the last mince pie.",
+  "text": "First a beach, then a frozen pond. Who can run on sand and not slip on ice?",
+  "texts": [
+   "First a beach, then a frozen pond. Who can run on sand and not slip on ice?",
+   "Santa dropped a mince pie on the far side of a beach and an icy lake. Draw someone to fetch it!",
+   "I start as a desert and end as a skating rink. What would dare to cross me?"
+  ],
+  "hint": "Sand, then ice. Long legs love sand. Short legs and bellies do well on ice.",
   "track": [
    [
     "sand",
@@ -15,7 +21,13 @@
  },
  {
   "id": "ridge",
-  "text": "The sleigh is stuck past the white hill, over the crumbly slope, beyond the mirror that cracks. Something has to fetch it.",
+  "text": "Snow, then sand, then ice. Even the weather is confused. Who could walk through all three?",
+  "texts": [
+   "Snow, then sand, then ice. Even the weather is confused. Who could walk through all three?",
+   "The sleigh is stuck past a snowy hill, a sandy path and an icy lake. Send someone silly to save it!",
+   "A snowman's garden, a camel's kitchen, then a penguin's dance floor. Who fits in everywhere?"
+  ],
+  "hint": "Snow, sand, then ice. A bit of everything, so four legs are a safe start.",
   "track": [
    [
     "snow",
@@ -27,6 +39,50 @@
    ],
    [
     "ice",
+    10
+   ]
+  ]
+ },
+ {
+  "id": "peak",
+  "text": "Deep snow, then slippery ice. The penguins say it is easy. Who else could do it?",
+  "texts": [
+   "Deep snow, then slippery ice. The penguins say it is easy. Who else could do it?",
+   "The North Pole post is late! It must cross the snow and the frozen lake. Draw a postman. Legs are optional.",
+   "Snow on its toes, then ice under its tummy. Who would enjoy that?"
+  ],
+  "hint": "Snow, then ice. Keep it low and steady, or bring lots of legs.",
+  "track": [
+   [
+    "snow",
+    14
+   ],
+   [
+    "ice",
+    12
+   ]
+  ]
+ },
+ {
+  "id": "village",
+  "text": "Slide on the ice, stomp on the sand, hop through the snow. Who can do all three?",
+  "texts": [
+   "Slide on the ice, stomp on the sand, hop through the snow. Who can do all three?",
+   "The gingerbread man ran off over ice, sand and snow. Draw someone to catch him!",
+   "It starts as a skating rink, turns into a beach and ends in a snowball fight. Who is coming?"
+  ],
+  "hint": "Ice, sand, then snow. Start slippery, finish strong. Legs or no legs, both can win.",
+  "track": [
+   [
+    "ice",
+    10
+   ],
+   [
+    "sand",
+    10
+   ],
+   [
+    "snow",
     10
    ]
   ]

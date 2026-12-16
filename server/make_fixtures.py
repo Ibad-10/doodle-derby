@@ -10,7 +10,26 @@ from PIL import Image, ImageDraw
 from sim import build, clean_plan, clean_recipe, styles_for
 
 OUT = pathlib.Path(__file__).parent.parent / "web/public/fixtures"
-TRACKS = {"lake": [["sand", 14], ["ice", 12]], "ridge": [["snow", 12], ["sand", 10], ["ice", 10]]}
+TRACKS = {"lake": [["sand", 14], ["ice", 12]], "ridge": [["snow", 12], ["sand", 10], ["ice", 10]],
+          "peak": [["snow", 14], ["ice", 12]], "village": [["ice", 10], ["sand", 10], ["snow", 10]]}
+# Easy on purpose: anyone should know within five seconds what the track is and have an idea what to draw.
+RIDDLES = {
+    "lake": ["First a beach, then a frozen pond. Who can run on sand and not slip on ice?",
+             "Santa dropped a mince pie on the far side of a beach and an icy lake. Draw someone to fetch it!",
+             "I start as a desert and end as a skating rink. What would dare to cross me?"],
+    "ridge": ["Snow, then sand, then ice. Even the weather is confused. Who could walk through all three?",
+              "The sleigh is stuck past a snowy hill, a sandy path and an icy lake. Send someone silly to save it!",
+              "A snowman's garden, a camel's kitchen, then a penguin's dance floor. Who fits in everywhere?"],
+    "peak": ["Deep snow, then slippery ice. The penguins say it is easy. Who else could do it?",
+             "The North Pole post is late! It must cross the snow and the frozen lake. Draw a postman. Legs are optional.",
+             "Snow on its toes, then ice under its tummy. Who would enjoy that?"],
+    "village": ["Slide on the ice, stomp on the sand, hop through the snow. Who can do all three?",
+                "The gingerbread man ran off over ice, sand and snow. Draw someone to catch him!",
+                "It starts as a skating rink, turns into a beach and ends in a snowball fight. Who is coming?"]}
+HINTS = {"lake": "Sand, then ice. Long legs love sand. Short legs and bellies do well on ice.",
+         "ridge": "Snow, sand, then ice. A bit of everything, so four legs are a safe start.",
+         "peak": "Snow, then ice. Keep it low and steady, or bring lots of legs.",
+         "village": "Ice, sand, then snow. Start slippery, finish strong. Legs or no legs, both can win."}
 CAST = {  # plans written by hand from looking at the category; the live game reads drawings with a vision model
     "camel": (dict(legs=4, leg_length=0.75, neck=0.5, tail=0.2), ["#c98a3c", "#8a5a24"]),
     "penguin": (dict(legs=2, leg_length=0.3, body_length=0.4, body_height=0.5, foot_size=0.11, neck=0, tail=0.1), ["#2f3b4c", "#f2a43a"]),
@@ -55,9 +74,8 @@ if __name__ == "__main__":
     for t, cs in creatures.items():
         (OUT / f"rivals-{t}.json").write_text(json.dumps(cs, separators=(",", ":")))
     (OUT.parent.parent.parent / "tests/parity.json").write_text(json.dumps(parity, separators=(",", ":")))
-    (OUT / "riddles.json").write_text(json.dumps([
-        {"id": "lake", "text": "The well is two hot hills away, and beyond it the floor turns to glass. Your cousin on the far side has the last mince pie.", "track": TRACKS["lake"]},
-        {"id": "ridge", "text": "The sleigh is stuck past the white hill, over the crumbly slope, beyond the mirror that cracks. Something has to fetch it.", "track": TRACKS["ridge"]}], indent=1))
+    (OUT / "riddles.json").write_text(json.dumps([{"id": t, "text": RIDDLES[t][0], "texts": RIDDLES[t], "hint": HINTS[t], "track": track}
+                                                  for t, track in TRACKS.items()], indent=1))
     # A workshop replay for the UI. Real training results; the coach's lines are samples.
     ev, t = [], 0.0
     def add(kind, text, dt=0.4, **k):

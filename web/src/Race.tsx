@@ -5,7 +5,6 @@ import { Clay, Track, Playthings } from './Track'
 import { Racer } from './sim.js'
 import {
   commentary,
-  carol,
   callOut,
   impact,
   ordinal,
@@ -354,12 +353,10 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
   useLayoutEffect(() => {
     if (!models) return
     const s = setup(models, team)
-    const stopMusic = carol()
     current.current = s
     input.gear = best(s.player)
     setSession(s)
     return () => {
-      stopMusic?.()
       s.mic.stop()
     }
   }, [models, input, team])

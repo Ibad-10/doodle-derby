@@ -144,3 +144,13 @@ def test_lines_are_performed_with_feeling():
     assert p.startswith("[") and "[laughs] I beg to disagree." in p
     assert coach.perform("Down it goes! Blame the artist.", "fall") != coach.perform("Down it goes! Blame the artist.", "win")
     assert coach.perform("Nice [whispers] try", "nonsense").count("[") == 1  # callers cannot add their own directions
+
+
+def test_a_red_car_with_black_wheels_is_red():
+    im = Image.new("RGB", (1024, 1024), "white")
+    d = ImageDraw.Draw(im)
+    d.line([(100, 600), (100, 480), (400, 300), (660, 300), (900, 500), (900, 600), (100, 600)], fill="#df3c39", width=22)
+    for x in (280, 730):
+        d.ellipse([x - 90, 550, x + 90, 730], outline="#263544", width=30)
+    c = coach.ink_colors(im.resize((512, 512), Image.LANCZOS))
+    assert c == ["#df3c39", "#263544"]

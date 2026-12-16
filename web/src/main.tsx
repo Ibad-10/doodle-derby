@@ -1,11 +1,8 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useState } from 'react'
-import { api, title, request, sound, mute, effect, type Course, type Finish } from './game'
-import { Workshop, Notebook, type Book } from './Workshop'
-import Race from './Race'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { api, title, request, sound, mute, effect, soundtrack, type Course, type Finish } from './game'
+import type {Book} from './Workshop'
 import { Recovery } from './Recovery'
-import { preloadTrack } from './Track'
-import { Results } from './Results'
 import { Draw, Riddle, type Art } from './Draw'
 import { Valley, Logo } from './Valley'
 import { Pile } from './Physical'
@@ -16,6 +13,13 @@ import './responsive.css'
 document.title = title
 if (api) void fetch(api + '/health', { signal: AbortSignal.timeout(30000) }).catch(() => {})
 const routes = request<Course[]>('/fixtures/riddles.json')
+const loadDerby=()=>import('./Derby')
+const Workshop=lazy(async()=>({default:(await loadDerby()).Workshop}))
+const Notebook=lazy(async()=>({default:(await loadDerby()).Notebook}))
+const Race=lazy(async()=>({default:(await loadDerby()).Race}))
+const Results=lazy(async()=>({default:(await loadDerby()).Results}))
+const Parade=lazy(()=>import('./Parade'))
+function preloadTrack(retry=false){void loadDerby().then(m=>m.preloadTrack(retry)).catch(()=>{})}
 function App() {
   const [page, show] = useState('title'),
     [demo, fallback] = useState(!api)
@@ -56,15 +60,24 @@ function App() {
     return () => window.removeEventListener('keydown', key)
   }, [])
   useEffect(() => mute(quiet), [quiet])
+  useEffect(()=>soundtrack(page),[page,quiet])
+  const [showcase,showParade]=useState(false)
+  useEffect(()=>{
+    if(page!=='title'||matchMedia('(prefers-reduced-motion:reduce),(max-width:680px),(max-height:400px)').matches)return
+    const t=setTimeout(()=>showParade(true),380)
+    return ()=>clearTimeout(t)
+  },[page])
   async function play() {
     effect('bells')
+    void loadDerby().catch(()=>{})
     show('loading')
     let next: Course | undefined
     if (api)
       next = await request<Course>(api + '/riddle', undefined, AbortSignal.timeout(900)).catch(
         () => undefined,
       )
-    setCourse(next ?? (await routes)[course?.id === 'lake' ? 1 : 0])
+    const others = (await routes).filter((r) => r.id !== course?.id)
+    setCourse(next ?? others[Math.floor(Math.random() * others.length)])
     fallback(!api)
     show('riddle')
   }
@@ -96,6 +109,7 @@ function App() {
         </svg>
       </button>
       {page === 'title' && <Pile />}
+      {page==='title'&&showcase&&<Recovery fallback={null}><Suspense fallback={null}><Parade/></Suspense></Recovery>}
       {page === 'title' && (
         <main>
           <Logo />
@@ -142,6 +156,8 @@ function App() {
           }}
         />
       )}
+      <Recovery fallback={<section className="paper"><p>The workshop could not load. Reload to start a new game.</p><button onClick={()=>location.reload()}>Reload game</button></section>}>
+      <Suspense fallback={<b className="paper">Opening the workshop...</b>}>
       {page === 'workshop' && (
         <Workshop
           art={art!}
@@ -198,6 +214,7 @@ function App() {
           next={play}
         />
       )}
+      </Suspense></Recovery>
     </div>
   )
 }

@@ -1,5 +1,13 @@
 # Messages for the frontend agent (newest first). Re-read this file after every finished step.
 
+## 13:20 Riddles are now easy and random (small job, after the landing page)
+There are four tracks (`lake`, `ridge`, `peak`, `village`) with three riddles each. I changed `rivals()` in `game.ts` and the offline choice in `main.tsx`; keep both edits.
+1. `Course` has a new `hint`, for example "Sand, then ice. Long legs love sand." Show it under the riddle in smaller type, on the riddle and the drawing screens, with coloured chips for each surface.
+2. Offline, pick a random line from `texts`. "New riddle" must never show the same riddle twice in a row.
+3. `Draw.tsx` line 31 numbers riddles 01 and 02 by id. Drop the number.
+4. `Workshop.tsx` line 165 special-cases `ridge`. Check that the demo works on all four tracks.
+Colours are fixed as well: `creature.colors` now holds the real crayon colours, bright ones first, so the grey car becomes red.
+
 ## 13:14 The commentator can act now (small change, do it with the landing page)
 `POST /speak` takes an optional `mood`: `start`, `roast`, `hit`, `fall`, `win`, `last`, `stretch` or `coach`. The voice then shouts, gasps, laughs or turns sarcastic. Send the caption as it is, without stage directions, and the right mood with every line: roasts use `roast`, decisions and the debrief use `coach`. Lines with two sentences work best, because he laughs just before the second one: "Is that a camel? I beg to disagree." New audio takes about one second.
 
