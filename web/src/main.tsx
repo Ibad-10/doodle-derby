@@ -75,7 +75,25 @@ function App() {
     const t = setTimeout(() => showParade(true), 380)
     return () => clearTimeout(t)
   }, [page])
-  async function play() {
+  function submit(a:Art){
+    preloadTrack()
+    setArt(a)
+    show('workshop')
+  }
+  async function example(){
+    show('loading')
+    try{
+      const {sampleDrawing}=await import('./Crayon')
+      setArt(await sampleDrawing())
+      show('sketch')
+    }catch{show('draw')}
+  }
+  useEffect(()=>{
+    if(page!=='sketch'||!art)return
+    const timeout=setTimeout(()=>submit(art),2050)
+    return ()=>clearTimeout(timeout)
+  },[page,art])
+  async function play(sample=false) {
     effect('bells')
     void loadDerby().catch(() => {})
     show('loading')
@@ -95,7 +113,8 @@ function App() {
       text: lines?.length ? lines[Math.floor(Math.random() * lines.length)] : choice.text,
     })
     fallback(!api)
-    show('riddle')
+    if(sample)void example()
+    else show('riddle')
   }
   return (
     <div
@@ -137,10 +156,11 @@ function App() {
           <Logo />
           <div className="intro">
             <p>Draw a creature. Train it. Race it!</p>
-            <button className="play" onClick={play}>
+            <button className="play" onClick={()=>play()}>
               <i />
               Play
             </button>
+            <button className="demo-drawing" onClick={()=>play(true)}>Try a demo drawing</button>
             <button className="help" onClick={() => explain(true)}>
               <i>?</i> How to play
             </button>
@@ -168,16 +188,13 @@ function App() {
       )}
       {page === 'loading' && <b className="paper">Opening the mail...</b>}
       {page === 'riddle' && <Riddle course={course!} go={() => show('draw')} />}
-      {page === 'draw' && (
-        <Draw
-          course={course!}
-          done={(a) => {
-            preloadTrack()
-            setArt(a)
-            show('workshop')
-          }}
-        />
-      )}
+      {page==='sketch'&&<section className="paper sketch-sample">
+        <h1>{course!.text}</h1><div><img src={art!.doodle} alt="Example drawing"/><i/></div>
+      </section>}
+      {page === 'draw' && <>
+        <Draw course={course!} done={submit}/>
+        <button className="use-example" onClick={example}>Cannot draw? Use one of ours</button>
+      </>}
       <Recovery
         fallback={
           <section className="paper">
@@ -240,7 +257,7 @@ function App() {
               art={art!}
               f={result!}
               again={() => show('draw')}
-              next={play}
+              next={()=>play()}
             />
           )}
         </Suspense>

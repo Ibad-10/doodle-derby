@@ -59,7 +59,7 @@ function Step({
       <group ref={body} position-y={height + 0.08} rotation-y={rank === 3 ? -0.34 : -0.54}>
         <group rotation-x={-Math.PI / 2} scale={Math.min(1, 0.93 / Math.max(0.7, r.meta.z0))}>
           <group ref={pose}>
-            <Clay r={r} c={c} index={index} skin={skin} still={still} hits={hits} />
+          <Clay exhibition r={r} c={c} index={index} skin={skin} still={still} hits={hits} />
           </group>
         </group>
       </group>

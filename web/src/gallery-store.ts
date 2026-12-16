@@ -77,11 +77,21 @@ const get = (id: string) => run<Saved>('readonly', (s) => s.get(id))
 const put = (item: Saved) => run('readwrite', (s) => void s.put(item)).then(() => item)
 
 async function update(id: string, change: (item: Saved) => void) {
-  const item = await get(id)
-  if (!item) return
+  const item = (await get(key(id))) ?? (await get(id))
+  if (!item) return false
   change(item)
   await put(item)
+  return true
 }
+
+// Writes run one after another, so a sculpture or a result never overtakes the save it belongs to.
+let chain: Promise<unknown> = Promise.resolve()
+function serial<T>(work: () => Promise<T>): Promise<T | undefined> {
+  const next = chain.then(work).catch(() => undefined)
+  chain = next
+  return next
+}
+const early = new Map<string, Blob>()
 
 function plain(c: Creature): Creature {
   // Voice clips and per-race state stay out of storage; the rest is kept whole.
@@ -89,44 +99,65 @@ function plain(c: Creature): Creature {
   return JSON.parse(JSON.stringify(rest))
 }
 
-export async function saveCreature(creature: Creature, extra: Extra = {}) {
-  try {
+// Demo and practice creatures share ids, so a different drawing under a known id gets its own shelf slot.
+const aliases = new Map<string, string>()
+const key = (id: string) => aliases.get(id) ?? id
+
+export function saveCreature(creature: Creature, extra: Extra = {}) {
+  return serial(async () => {
     if (!creature?.id || !creature.race) return
-    const old = await get(creature.id)
+    let id = key(creature.id),
+      old = await get(id)
+    if (old && old.creature.doodle !== creature.doodle) {
+      id = creature.id + '~' + Date.now().toString(36)
+      old = undefined
+    }
+    aliases.set(creature.id, id)
     const item: Saved = {
       ...old,
-      id: creature.id,
+      id,
       creature: plain(creature),
       extra: { ...old?.extra, ...extra },
       saved: old?.saved ?? Date.now(),
       results: old?.results ?? [],
     }
+    const glb = early.get(creature.id)
+    if (glb) {
+      item.glb = glb
+      delete item.still
+      early.delete(creature.id)
+    }
     await put(item)
     const all = (await listCreatures()).slice(KEEP)
     if (all.length) await run('readwrite', (s) => void all.forEach((old) => s.delete(old.id)))
-  } catch {
-    /* Storage is optional. */
-  }
+  })
 }
 
-export async function addGlb(id: string, blob: Blob) {
-  await update(id, (item) => {
-    item.glb = blob
-    delete item.still
-  }).catch(() => {})
+export function addGlb(id: string, blob: Blob) {
+  return serial(async () => {
+    const done = await update(id, (item) => {
+      item.glb = blob
+      delete item.still
+    })
+    if (!done && blob?.size) early.set(id, blob)
+  })
 }
 
-export async function addResult(id: string, { track, time, place }: Result) {
-  if (!Number.isFinite(time) || !Number.isFinite(place)) return
-  await update(id, (item) => {
-    item.results = [...item.results, { track, time, place, at: Date.now() }].slice(-60)
-  }).catch(() => {})
+export function addResult(id: string, { track, time, place }: Result) {
+  return serial(async () => {
+    if (!Number.isFinite(time) || !Number.isFinite(place)) return
+    await update(id, (item) => {
+      item.results = [...item.results, { track: String(track), time, place, at: Date.now() }].slice(-60)
+    })
+  })
 }
 
-export async function keepStill(id: string, key: string, url: string) {
-  await update(id, (item) => {
-    item.still = { key, url }
-  }).catch(() => {})
+export function keepStill(id: string, kind: string, url: string) {
+  return serial(() =>
+    update(id, (item) => {
+      item.still = { key: kind, url }
+    }),
+  )
 }
 
 export async function listCreatures(): Promise<Saved[]> {
@@ -134,8 +165,8 @@ export async function listCreatures(): Promise<Saved[]> {
   return (all ?? []).filter((item) => item?.creature?.race).sort((a, b) => b.saved - a.saved)
 }
 
-export async function removeCreature(id: string) {
-  await run('readwrite', (s) => void s.delete(id))
+export function removeCreature(id: string) {
+  return serial(() => run('readwrite', (s) => void s.delete(id)))
 }
 
 export function bestTimes(results: Result[]) {

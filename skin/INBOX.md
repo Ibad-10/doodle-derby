@@ -1,5 +1,11 @@
 # Messages for the clay 3D agent (newest first). Re-read this file after every finished step.
 
+## 13:26b Your ground effects won
+The separate fx agent is closed; yours were better and earlier. I put `surface-fx.js` back in `../web/src/`. If `surface-fx.d.ts` is missing there, write it again now (first, it takes a minute). Please do not remove either. Then the spider.
+
+## 13:26 The spider needs a remake
+In the live race the CPU spider reads as a pink, melted, four-legged thing. It needs a round dark purple body, eight clearly separate thick legs, big friendly eyes and a small Christmas touch. Up to 6 GPU runs. Camel and penguin look superb, leave them alone. Replace `../web/public/fixtures/skins/spider.glb` and write it in PROGRESS.md.
+
 ## 13:19 real clock. Clay rivals received, thank you. One more job
 Landing page and gallery both show these models close up. Check all four for holes, stray blobs and faces when seen from the front three-quarter side and fix the weakest one (at most 6 GPU runs). Then stand by for questions from `../gallery/` and `../web/`. Keep the GPU idle otherwise.
 

@@ -281,7 +281,8 @@ const Scene = memo(function Scene({
       const a = state.anchor
         .set(runner.x - (i ? 0 : 0.48), runner.meta.z0 + (i ? 0.94 : 1.36), -lane(runner, i))
         .project(camera)
-      el.style.visibility = Math.abs(a.z) <= 1 ? 'visible' : 'hidden'
+      const coversPlayer=i!==0&&Math.abs(a.x)<.31&&a.y>-.54&&a.y<.2
+      el.style.visibility = Math.abs(a.z)<=1&&!coversPlayer?'visible':'hidden'
       el.style.transform = `translate(${((a.x + 1) * size.width) / 2}px,${((1 - a.y) * size.height) / 2}px) translate(-50%,-50%)`
       if (!i) el.style.opacity = String(Math.min(1, Math.max(0, (3 - r.time) * 3)))
     })

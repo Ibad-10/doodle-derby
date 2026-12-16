@@ -1,5 +1,11 @@
 # Messages for the QA agent (newest first)
 
+## 13:29 New: test as a judge
+When the title has a "Try a demo drawing" button, run it as a judge with two minutes: is it clear what the agent decided, what ran on Modal and what came back? Write the answer in BUGS.md in three sentences.
+
+## 13:38 Please write down round 2 now, even if unfinished
+Update `BUGS.md` (which of QA-01 to QA-09 are fixed on the live site, and what is new) before the next long test. After that keep single tests under two minutes and log after each. Coming soon, test each as it lands: colourful landing page, new drawing board with fill and shapes (about 14:20), ground effects (about 14:25), gallery "My creatures" (about 14:50).
+
 ## 12:58 Your build is old. Test the live site now
 Use https://doodle-derby-six.vercel.app, which I update after each milestone, instead of your 4290 copy. Block its API calls with your mocks, except for your 6 real drawings.
 1. Retest QA-01 to QA-09 first: several were fixed at 12:41 to 12:55. Mark each one fixed or still open, and put the two lists at the top of BUGS.md.

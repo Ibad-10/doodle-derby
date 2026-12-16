@@ -143,7 +143,7 @@ function LaneObjects({
       shot.current.position.z += 5 * t * (1 - t)
     }
     spark.current.visible = !still && r.time < game.hits[i]
-    spark.current.position.set(r.x, lane(r, i), r.meta.z0 + 0.87)
+    spark.current.position.set(r.x, lane(r, i), Math.max(r.data.qpos[2],r.meta.z0)+1.18)
     spark.current.rotation.z = r.time * 8
     pickups.current.children.forEach((g, j) => {
       g.visible = !game.gifts[j].taken[i]
@@ -182,7 +182,7 @@ function LaneObjects({
       <group ref={spark} visible={false}>
         {[0, 1, 2, 3, 4].map((j) => (
           <mesh key={j} position={[0.44 * Math.cos(j * 1.257), 0.44 * Math.sin(j * 1.257), 0]}>
-            <octahedronGeometry args={[0.12]} />
+            <octahedronGeometry args={[0.04]} />
             <meshBasicMaterial color="#ffd134" />
           </mesh>
         ))}

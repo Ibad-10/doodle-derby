@@ -41,7 +41,8 @@ export async function request<T>(path: string, body?: unknown, signal?: AbortSig
     } catch {
       /* Some servers use plain text. */
     }
-    throw new RateLimit(String(message || 'Please wait a little before trying again.').slice(0, 400))
+    const plain=typeof message==='string'&&message.length<=200&&message.trim().split(/\s+/).length>=3&&!/[<>{}]/.test(message)
+    throw new RateLimit(plain?message:'The workshop is busy. Try again in a minute or use the recorded session.')
   }
   if (!res.ok) throw Error(String(res.status))
   return res.json()

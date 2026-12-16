@@ -120,13 +120,27 @@ JPEG inside the GLB, and no Draco or meshopt, so the stock GLTFLoader reads them
 On all four tracks (lake, ridge, peak, village, with the game's sim.js and its obstacles) they bind the same way:
 camel `legs` (p99 1.9-2.0), penguin `ride/waddle`, spider `ride/ripple`, snake `chain` (p99 2.1-2.5). Fits take 8-77 ms and no
 matrix went NaN in 5 s of racing. I looked at each from the game camera (behind, 33 degrees to the side):
+The spider was remade at 13:31 (round dark purple body, eight thick legs, friendly eyes, Santa hat; 5 GPU runs). It was shrunk
+locally with three's SimplifyModifier (`demo/shrink.html`), with the albedo darkened because SF3D's de-lighting turns dark purple lilac.
+Four-side close-up sheets: `demo/shots/sheet_check_*.png` (camel, penguin and snake have no holes or stray blobs).
 `demo/shots/set=rivals_track=*_view=game_*`.
 
 ## Demo (`demo/`)
 
-`npm install`, `npx vite --port 5199`, then open `http://localhost:5199/?set=modal` (the four rivals with Part 1 output),
+`npm install`, `npx vite --port 5299`, then open `http://localhost:5299/?set=modal` (the four rivals with Part 1 output),
 `?set=objects` (horse, snowman, car, fish), `?set=objects2` (bicycle), `?set=rivals&track=lake|ridge|peak|village&view=game` (the shipped rival skins on the game sim). Other options: `focus=<id part>`, `ghost=1` (physics
 capsules over the skin), `mode=legs|chain|ride`, `view=side|front|top`. `node shots.mjs "<query>"` takes screenshots
 (one GPU browser at 960x540, closed at the end). Headless checks: `node --import ./tools/three-hook.mjs tools/fit-node.mjs camel=<glb>`
 and `tools/web-sim-check.mjs` (runs against the game's `web/src/sim.js`). Test doodles come from the Quick, Draw!
 dataset (Google Creative Lab, CC BY 4.0).
+
+## Surface effects (`surface-fx.js`, delivered to `../web/src/`)
+
+`makeSurfaceFx(racers, { quality: 'high' | 'low', lane })` returns `{ object3D, update(dt, camera), dispose() }` in MuJoCo axes, with one
+instance for all racers. Pass the game's `lane()` so each racer's effects sit under it. Sand: grains sprayed back and sideways
+by speed, splashes on landings, falls and hits, footprints, faint dust. Ice: skate scratches, shards when a foot slips
+sideways or the racer brakes, glints, cracks that spread on hard landings. Snow: puffs and flakes, tracks with a raised
+edge, bursts on falls. Crossing a border bursts both materials. Legless bodies plough a trail. Marks fade after about 8 s.
+2 draw calls, 2200 particles + 300 marks ('low' a quarter), no allocation in `update`, 0.10-0.22 ms per frame in Node
+on all four tracks. It only reads the racers. Check with `node --import ./tools/three-hook.mjs tools/fx-check.mjs` or
+`?set=rivals&track=peak&view=game&fx=1` in the demo.

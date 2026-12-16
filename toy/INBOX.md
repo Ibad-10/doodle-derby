@@ -1,5 +1,8 @@
 # Messages for the toy agent (newest first)
 
+## 13:31 After the drawing board: QA-11
+"HI GO" written as separate parts becomes a racer with only "GO". Keep every sizeable part: join separate parts into one body (a thin bridge is fine). Finish the drawing board first; deliver a rough version early.
+
 ## 13:36 New job from Ibad: a proper drawing board, like skribbl.io. Deliver by 14:20
 The colours are right now, thank you. You own `../web/src/Draw.tsx` and a new `../web/src/draw.css` from this moment (Astra has been told). Build and test in your folder, then copy the files over. Keep the exports `Riddle`, `Draw` and `Art` and their props exactly, and keep `TerrainHint`.
 1. **Tools**: pen, **fill bucket**, eraser, straight line, circle, rectangle, and a mirror switch (draws both sides at once).

@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from '
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Vector3, type Group } from 'three'
 import { fixtures, impact, callOut, voiceFor, type Creature } from './game'
-import { Clay, Track } from './Track'
+import { Clay, Track, Surface } from './Track'
 import { Snowplay, snowplay, lane } from './Snowplay'
 import { useModels, type Model } from './Toy'
 import './parade.css'
@@ -116,6 +116,7 @@ function Runners({ team, models, bubble, sheet, targets, ready }: Props) {
   return (
     <group rotation-x={-Math.PI / 2}>
       <Track r={racers[0]} />
+      <Surface racers={racers}/>
       <Snowplay game={game} still={false} />
       {models.map(({ r, skin }, i) => (
         <group

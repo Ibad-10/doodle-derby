@@ -154,3 +154,12 @@ def test_a_red_car_with_black_wheels_is_red():
         d.ellipse([x - 90, 550, x + 90, 730], outline="#263544", width=30)
     c = coach.ink_colors(im.resize((512, 512), Image.LANCZOS))
     assert c == ["#df3c39", "#263544"]
+
+
+def test_every_job_carries_the_coachs_reason(monkeypatch):
+    say = {"say": "Plan.", "tries": [{"world": "ice", "style": "trot", "why": "Short legs grip better"}, {"world": "ice", "style": "hop"}]}
+    monkeypatch.setattr(coach, "ask", lambda *a, **k: say)
+    log, jobs = [], []
+    coach.run(sim.clean_plan({"legs": 4}), ["ice"], lambda *a: Fake(log, *a), lambda k, t, **x: jobs.append(x["job"]) if k == "modal_job" else None)
+    assert jobs[0]["why"] == "Short legs grip better" and jobs[1]["why"] == ""
+    assert jobs[0]["round"] == 1 and jobs[0]["recipe"]["max_freq"] and jobs[0]["from"] is None

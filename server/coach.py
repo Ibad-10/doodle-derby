@@ -140,18 +140,18 @@ def plan_round(plan, worlds, past):
     prompt = (f"Body: {json.dumps(body)}\nSurfaces on this track: {worlds}\nStyles this body can do: {ok}\n"
               f"Results so far: {json.dumps(past) if past else 'none, this is the first round'}\n"
               + ("Pick tries that compare styles on every surface. " if not past else
-                 "Say what surprised you. Then use the round to BEAT the current best on each surface: refine the best or second-best try there (set refine to its key and change "
+                 "You already introduced this body, so do not describe it again: start 'say' with the result that surprised you most, with its metres, then what you change because of it. Then use the round to BEAT the current best on each surface: refine the best or second-best try there (set refine to its key and change "
                  "its recipe for a stated reason, using fall_rate, wobble and feet_slipping), or try an untested style you can justify. "
                  "Never spend a try on a style that is far behind the best on that surface. "
                  "If every surface is already strong, return no tries. ")
-              + f'Use all {n} tries, split over the surfaces. Reply with JSON: {{"say": str (max 45 words, plain English, first person, mention the body and real numbers if you have them), '
-                '"tries":[{"world":str,"style":str,"stance":num,"crouch":num,"max_freq":num,"w_steady":num,"w_effort":num,"refine":str or null}]}')
+              + f'Use all {n} tries, split over the surfaces. Reply with JSON: {{"say": str (25 to 45 words in two or three full sentences, first person, plain words a child understands, no setting names. First round: what you notice about this body, what you expect from it on these surfaces, and what you are unsure about. Later rounds: which number surprised you, and what you will now change because of it), '
+                '"tries":[{"world":str,"style":str,"stance":num,"crouch":num,"max_freq":num,"w_steady":num,"w_effort":num,"refine":str or null,"why":str (6 to 12 plain words: the question this one job answers, such as: Do bent knees stop the slipping? Can a faster rhythm beat 4.3 m? Never just repeat the style and surface, and give every job a different one. Choose the fastest settings you can first, then write the question: never spend a job on a setting the field notes call slow)}]}')
     out = ask([{"role": "system", "content": RULES}, {"role": "user", "content": prompt}])
     keys, tries = {p["key"]: p for p in past}, []
     for t in out.get("tries") or []:
         if isinstance(t, dict) and t.get("world") in worlds and t.get("style") in ok and len(tries) < n:
             ref = keys.get(t.get("refine"))
-            tries.append({"world": t["world"], "recipe": clean_recipe(t, plan),
+            tries.append({"world": t["world"], "recipe": clean_recipe(t, plan), "why": line(t.get("why"), 90),
                           "refine": ref["key"] if ref and ref["style"] == t["style"] else None})
     seen = {json.dumps([p["world"], p["style"], p["recipe"]], sort_keys=True) for p in past if not any(t["refine"] for t in tries)}
     for t in tries:  # never pay for the same experiment twice: nudge repeats
@@ -214,7 +214,9 @@ def run(plan, worlds, launch, emit, planner=plan_round, budget=75, idle=lambda: 
             key = f"r{rnd}-{len(live) + 1}-{t['world']}-{t['recipe']['style']}"
             start = results[t["refine"]]["params"] if t["refine"] in results else None
             h = launch(plan, t["world"], t["recipe"], start)
-            job = {"key": key, "style": t["recipe"]["style"], "world": t["world"], "call_id": h.id}
+            job = {"key": key, "style": t["recipe"]["style"], "world": t["world"], "call_id": h.id,
+                   "round": rnd, "why": t.get("why", ""), "from": t["refine"] if start else None,
+                   "recipe": {k: round(v, 2) for k, v in t["recipe"].items() if k != "style"}}
             emit("modal_job", f"Train {job['style']} on {job['world']}" + (f", building on {t['refine']}" if start else ""), job=job)
             live.append((job, h))
         while live and time.time() - t0 < budget:
@@ -231,7 +233,7 @@ def run(plan, worlds, launch, emit, planner=plan_round, budget=75, idle=lambda: 
                     past.append(telemetry(job["key"], r))
                     top = all(r["distance"] >= o["distance"] for o in results.values() if o["world"] == r["world"])
                     emit("result", f"{job['style']} on {job['world']}: {r['distance']} m, fell in {round(r['fall_rate'] * 100)}% of attempts", job=job,
-                         data={**{k: r[k] for k in ("distance", "fall_rate", "fell_mostly", "wobble", "slip", "curve", "frames", "flop")}, "kept": top})
+                         data={**{k: r[k] for k in ("distance", "fall_rate", "fell_mostly", "wobble", "slip", "curve", "frames", "flop")}, "kept": top, "ran": r.get("ran")})
             idle()
             time.sleep(0.25)
         if live:

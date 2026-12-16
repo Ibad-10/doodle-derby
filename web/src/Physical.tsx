@@ -160,6 +160,7 @@ export function Pile({ party = false }: { party?: boolean }) {
       y: -r - ((i * h) / count) * (party ? 2 : 4),
       v: 0,
       bin: Math.floor(Math.random() * stacks.length),
+      offset:Math.random()*.55-.275,
       rest: false,
       color: party ? ['#db213c', '#ecab32', '#3ba379', '#f7ecb0'][i % 4] : '#f8ffff',
     }))
@@ -177,6 +178,11 @@ export function Pile({ party = false }: { party?: boolean }) {
           p.y += p.v * dt
           const floor = h - r - stacks[p.bin] * r * 1.65
           if (p.y >= floor) {
+            const lower=[p.bin-1,p.bin+1].find(i=>stacks[i]+1<stacks[p.bin])
+            if(lower!==undefined){
+              p.bin=lower
+              continue
+            }
             p.y = floor
             if (p.v > 130) p.v *= -0.33
             else {
@@ -186,7 +192,7 @@ export function Pile({ party = false }: { party?: boolean }) {
           }
         }
         if (p.y < -r) continue
-        const x = (p.bin + 0.5) * r * 2
+        const x = (p.bin + 0.5 + p.offset) * r * 2
         g.fillStyle = p.color
         g.beginPath()
         g.arc(x, p.y, r, 0, 7)

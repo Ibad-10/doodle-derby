@@ -6,12 +6,29 @@ Play it: https://doodle-derby-six.vercel.app
 
 Built in one day at the Pre-Christmas Hack, Imperial College London, 16 December 2026, for the Modal track.
 
+## The Modal track in three lines
+
+- **What the agent decides:** which movements to test for the body you drew, on which surface, with which settings, and which result to build on next. It gives a reason for every job.
+- **What runs on Modal:** up to 14 training jobs per drawing, each in its own container. They start together, often in several regions. A GPU job sculpts the drawing at the same time.
+- **What comes back:** distance, falls, wobble and foot slip for each job. The coach reads them, says what surprised it, and plans round two.
+
+Here is part of a real session. The coach took the drawing for a lizard. The full log is in `web/public/fixtures/workshop.json`, which is also the offline demo.
+
+| Step | What the notebook shows |
+|---|---|
+| Coach decides | "This lizard has four short legs. I think trot and ripple will work best on sand and ice. I am unsure if bound can beat them." |
+| Runs on Modal | Eight jobs. One asks: "Does ripple beat trot here?" |
+| Comes back | On sand, ripple covers 7.78 m, trot 6.24 m and bound 4.78 m |
+| Coach decides again | "On ice, ripple and trot tie but slip a lot. I wonder if more crouch or stance helps grip." |
+| Runs on Modal | Six more jobs. One builds on the 7.78 m run and asks: "Does deeper crouch help sand grip?" |
+| Comes back | 10.03 m, with no falls. That becomes the sand gear |
+
 ## What happens when you press Done
 
 1. A vision model looks at the drawing and proposes a body: how many legs, how long, how heavy, neck, tail. Code checks every number before it is used. If the coach miscounts the legs, you can correct it.
 2. The coach plans up to eight training experiments, such as "trot on sand, knees bent, fast rhythm", and says why it chose them.
 3. Each experiment is a separate Modal job. An optimiser spends about 170 attempts learning that movement in a physics simulator, then reports distance, falls, wobble and foot slip.
-4. The coach reads those numbers and plans up to six more jobs. It can build on the best result, or drop an idea that failed.
+4. The coach reads those numbers and plans up to six more jobs. It can build on an earlier result, or drop an idea that failed.
 5. The best gait for each surface becomes one of your gears. You steer, jump, sprint, throw snowballs and change gear when the ground changes.
 6. After the race the coach explains why you won or lost, from your split times and its own training notes.
 
@@ -28,7 +45,7 @@ If the model does not answer, a simple rule book plans the experiments and the n
 
 ## Does the coach beat luck?
 
-We gave the coach and a random planner the same bodies, the same number of Modal jobs and the same optimiser. The coach's gaits went further in 17 of 20 runs, with a median gain of 33%. The results are in `proof.json`, and `server/proof.py` repeats the test.
+We gave the coach and a random planner the same bodies, the same number of Modal jobs and the same optimiser. The coach's gaits went further in 17 of 20 runs, with a median gain of 27%. The results are in `proof.json`, and `server/proof.py` repeats the test.
 
 The coach's instructions include notes taken from 504 earlier training jobs on other bodies. Before we added those notes it won only 12 of 20, with a 10% gain.
 

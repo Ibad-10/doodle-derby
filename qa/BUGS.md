@@ -1,99 +1,94 @@
 # Doodle Derby QA bugs
 
-**Summary (round 1, 12:50)**
-1. Yes, a stranger can play from title to rematch on desktop and phone with the backend mocked. Every backend failure (slow, 429, 503, hanging, offline, bad JSON) falls back to the recorded session and stays playable.
-2. Worst: QA-01. If the player stops or gets stuck, the race never ends. No time limit, no give-up button.
-3. Second: QA-04. A React `removeChild` page error fires on every rematch after the first (race to results). Candidate for Ibad's mid-race crash.
-4. Third: QA-05. Swinging baubles from the next lanes sit between the camera and your creature on the sand stretch, so you often cannot see yourself or the track ahead.
-5. Also: if only `/rivals` fails, the player's real trained creature is thrown away and replaced by the recorded camel (QA-06).
+**Summary (round 2, 13:30, local build of web/ at 13:00)**
+1. Yes, a stranger can play from title to rematch on desktop and phone (backend mocked). Three rematches in a row ran with no page errors.
+2. Worst open: QA-10 (new, major). If the poll request hangs, the player stares at "Let me see..." for 80 s before the recorded session takes over.
+3. Second: QA-05. The camera view is often blocked by arch pillars, baubles and the rival in the nearest lane, and once the YOU tag fades it is hard to tell which racer is yours.
+4. Third: QA-11 (new, minor). A drawing made of separate parts (the word "HI GO") becomes a racer with only one part; "HI" disappears.
+5. Fixed since round 1: QA-01, QA-02, QA-04, QA-06. Partly fixed: QA-03, QA-05. Next round moves to the live Vercel site.
+
+**Fixed (retested round 2):** QA-01 race never ends, QA-02 snowball with nobody ahead, QA-04 removeChild error on rematch, QA-06 rivals failure discards live creature.
+**Still open:** QA-03 (minor, pile columns), QA-05 (major, camera view), QA-07 (minor, Back leaves site), QA-08 (minor, both gears Hop; now explained in UI), QA-09 (minor, Restart placement), QA-10 (new major), QA-11 (new minor), QA-12 (new minor).
 
 Severity: blocker (cannot finish the game), major (hurts play or the demo), minor (polish).
-Screenshots are in `qa/shots/`. Scripts: `node loop.mjs <tag> <0 lake|1 ridge>`, `node edge.mjs <tag> [tests]`, `node rematch.mjs <tag> <races>`, `node film.mjs <tag>`.
+Screenshots are in `qa/shots/`. Scripts: `node loop.mjs <tag> <0 lake|1 ridge>`, `node edge.mjs <tag> [tests]`, `node rematch.mjs <tag> <races>`, `node gallery.mjs <tag> [doodles]`, `node film.mjs <tag>`.
+IDs are stable across rounds.
 
 ## Open
 
-IDs are stable: QA-01..03 keep the numbers from the first version of this file.
-
-### QA-01 major: the race never ends unless the player crosses the line
-- **Did**: started a lake race and pressed nothing for 75 s (twice: `edge.mjs idle`, and a film run where W was not registered).
-- **Happened**: all three rivals finished, the clock reached 68 s and kept going, caption "Hold GO or W to run!". The only ways out are R or reload. The inbox says the ridge snake was stuck at x=4.63 after 60 s at full throttle, so a real player can be stuck forever.
-- **Should**: end the race at a time limit (for example 20 s after the last rival finishes) and show results with "4th / did not finish", or show a "Give up" button once the rivals are home.
-- **Where**: `web/src/Race.tsx` ~line 103-106 (`result` is only set when `player.finishedAt`).
-- **Screenshot**: `shots/r1-idle-75s.png`
+### QA-10 major: a hanging poll leaves the player on "Let me see..." for 80 s
+- **Did**: `/riddle` and `POST /creatures` answer normally, `GET /creatures/{id}` never answers (twice, `MODES=poll:hang node edge.mjs r2 backend2`).
+- **Happened**: the notebook shows the doodle and "Let me see..." with no progress or message for 80 s, then "Coach offline. Switching to the recorded workshop." and the recorded session plays.
+- **Should**: after two or three failed polls (about 15 s), show a visible "The coach is slow..." note with "Use recorded session", the same way the 429 path already does.
+- **Where**: `web/src/Workshop.tsx` live polling loop (`train`, retry and 150 s slow-poll logic).
+- **Screenshot**: `shots/r2-b2-poll-hang-workshop.png`
 - **Status**: open (reproduced twice).
 
-### QA-04 major: `removeChild` page error on every rematch
-- **Did**: full race, then "Redraw and rematch", draw, Done, Race, Start race, finish. Repeated three times (`node rematch.mjs rm1 3`, and `edge.mjs perf`).
-- **Happened**: `NotFoundError: Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.` as a page error during race 2 and race 3 (around the race to results switch). The first race does not throw. The game carried on here, but an uncaught error during a React commit can blank the page; this is my best lead for the reported mid-race crash.
-- **Should**: no page errors. Likely a drei `<Html>` label (CPU names, YOU tag) or the doodle-skin / toy canvas being cleaned up after its parent DOM node is already gone.
-- **Where**: React commit in `assets/index-*.js`; suspect `web/src/Track.tsx` (Html labels) or `web/src/Toy.tsx` / `Race.tsx` unmount. Pinning it down with an unminified build next.
-- **Screenshot**: `shots/rm1-final.png`
-- **Status**: open (reproduced in two separate runs).
+### QA-05 major: the camera view is often blocked, and it is hard to find your racer
+- **Did**: lake course, held W, screenshots every few seconds (round 1 film and round 2 loop and gallery runs).
+- **Happened** (round 2, after the rear-chase camera change): the arch pillars pass right through the middle of the frame (`r2-10-race.png`, `g2-words-4run.png`), the rival in the nearest lane fills the bottom right (`g2-car-4run.png`, `g2-fish-4run.png`), and once the YOU tag fades there is no marker on the player. In `r2-11-race2.png` the "CPU Camel" label sits on top of the player and I could not tell which racer was mine. The round 1 problem (camera turning to face backwards on hits) is fixed.
+- **Should**: keep a small permanent marker (ring on the ground or arrow) under the player, fade arch pillars and obstacles that come between the camera and the player, and nudge the camera off the near rival's lane.
+- **Where**: `web/src/Race.tsx` `Scene` camera; `web/src/Track.tsx` (arches, labels); `web/src/Snowplay.tsx` (`Hazard`).
+- **Screenshot**: `shots/r2-10-race.png`, `shots/r2-11-race2.png`, `shots/g2-car-4run.png`
+- **Status**: open, partly fixed.
 
-### QA-05 major: baubles block the camera on the sand stretch
-- **Did**: held W through the lake course, screenshots every 1.5 s.
-- **Happened**: on sand, big red swinging baubles from the neighbouring lanes fill a third of the screen between the camera and the player. After a hit or fall the camera swings to the front, so you look backwards past the baubles at a moment when you need to steer. Hits happen every 2-3 s on sand ("Someone rang the bell!", "A bump in the sleigh lane."), so the camera flips a lot.
-- **Should**: fade or hide obstacles that are between the camera and the player (or only draw other lanes' obstacles small/transparent), and keep the camera behind on hits (the inbox also asks for this).
-- **Where**: `web/src/Snowplay.tsx` (`Hazard`), camera in `web/src/Race.tsx` `Scene` (`frontUntil`, ~line 186).
-- **Screenshot**: `shots/r1-10-race.png`, `shots/f1-02.png`, `shots/f1-03.png`, `shots/r1p-phone-landscape-race.png`
-- **Status**: open (seen in three runs).
+### QA-11 minor: separate parts of a drawing are dropped from the 3D racer
+- **Did**: wrote "HI GO" in red and blue, Done, raced (mocked).
+- **Happened**: the racer is only the blue "GO" shape; the red "HI" letters are gone. The same may hit drawings with a separate head or detached wheels.
+- **Should**: merge all strokes (or the largest few parts) into the puffed body, or join them with a thin bridge.
+- **Where**: `web/src/doodle-skin.js` (toy builder, owned by the `../toy` agent).
+- **Screenshot**: `shots/g2-words-1draw.png`, `shots/g2-words-4run.png`
+- **Status**: open (seen once; will repeat).
 
-### QA-06 major: a failed `/rivals` call throws away the player's real creature
-- **Did**: mocked `/rivals` with 503, everything else fine.
-- **Happened**: the live training finished, then the whole session was replaced by the recorded camel workshop ("Coach offline. Switching to the recorded workshop."), adding another ~20 s. With a real backend this wastes the Modal run and the player loses their own creature.
-- **Should**: keep the live creature and only load fixture rivals (`fixtures(course.id)`) when `/rivals` fails.
-- **Where**: `web/src/Workshop.tsx` lines 69-75 (any throw inside the live block falls through to the demo replay).
-- **Screenshot**: `shots/r1-b2-rivals-503-workshop.png`
-- **Status**: open (code path confirmed, reproduced once with mocks; will repeat).
+### QA-12 minor: raw server error text in the notebook
+- **Did**: `POST /creatures` returned 429 with body `err`.
+- **Happened**: the notebook shows "COACH UPDATE err". With a real server this would be whatever the body is (JSON or HTML).
+- **Should**: show a friendly line ("The workshop is busy. Try again in a minute, or use the recorded session.") and only use the server text if it is a short plain sentence.
+- **Where**: `web/src/Workshop.tsx` 429 handling.
+- **Screenshot**: `shots/r2-b2-create-429-fail.png`
+- **Status**: open (reproduced once with mocks; code path clear).
 
-### QA-02 minor: snowball button does nothing when you lead
-- **Did**: pressed F twice while in 1st place.
-- **Happened**: count stayed at "Snow x3", nothing flew, no sound or message.
-- **Should**: disable the button or show "Nobody ahead!" when there is no target.
-- **Where**: `web/src/Snowplay.tsx` line 35 (`if (target < 0) return`); button `.toss` in `web/src/Race.tsx`.
-- **Screenshot**: `shots/r1-keyboard.png`
-- **Status**: open.
-
-### QA-03 minor: results baubles cover the headline and buttons at first
-- **Did**: finished a race, looked at results after 2.5 s.
-- **Happened**: baubles fall over "You came 2nd!" and over "New riddle", then pile into stiff vertical columns at the bottom.
-- **Should**: drop them behind the paper card or at the sides, and let the pile spread.
-- **Where**: `web/src/Physical.tsx` `Pile` (party), `.pile` z-index in `web/src/physical.css`.
-- **Screenshot**: `shots/r1-12-results.png`, `shots/r1b-12-results.png`
-- **Status**: open (two runs).
+### QA-03 minor: results bauble pile stacks in stiff columns
+- **Round 2**: confetti and baubles now fall behind the paper card (fixed part). The pile at the bottom still forms rigid vertical columns that look like bar charts.
+- **Should**: add a little sideways jitter so the pile spreads into mounds.
+- **Where**: `web/src/Physical.tsx` `Pile` (party).
+- **Screenshot**: `shots/r2-12-results.png`, `shots/r2-idle-75s.png`
+- **Status**: open, partly fixed.
 
 ### QA-07 minor: browser Back leaves the game
-- **Did**: pressed Back during training and during a race.
-- **Happened**: the browser left the site (went to the previous page), losing the drawing and race. Reload goes back to the title.
-- **Should**: push a history entry per screen (or at least confirm before leaving mid-race), so Back goes to the previous screen.
-- **Where**: `web/src/main.tsx` (`show(page)` never touches history).
-- **Status**: open (reproduced in workshop and race).
+- **Did**: Back during training and during a race (round 1).
+- **Happened**: left the site, losing the drawing and race.
+- **Should**: one history entry per screen, or confirm before leaving mid-race.
+- **Where**: `web/src/main.tsx` (`show(page)`).
+- **Status**: open (not retested in round 2).
 
 ### QA-08 minor: both lake gears are "Hop"
-- **Did**: lake course with the recorded workshop.
-- **Happened**: gears read "1 Hop (Sand)" and "2 Hop (Ice)". Shifting has no visible meaning, which undercuts the main idea (the coach picks different gaits per surface).
-- **Should**: fixture/coach should prefer two different gaits, or the UI should explain why the same gait won twice.
-- **Where**: `web/public/fixtures/workshop.json` creature gears (backend/fixtures owner).
-- **Screenshot**: `shots/r1-07-workshop-done.png`
-- **Status**: open.
+- **Round 2**: the notebook now explains the same gait with surface tuning ("Evidence · Ice ... Coach picks: hop"). Race chips still read "1 Hop (Sand) / 2 Hop (Ice)", so shifting looks pointless during the race.
+- **Where**: `web/public/fixtures/workshop.json` gears.
+- **Screenshot**: `shots/r2-07-workshop-done.png`
+- **Status**: open, explained.
 
 ### QA-09 minor: Restart sits next to the snowball button and has no confirm
-- **Happened**: desktop: "Restart" is directly under "F · Snow x3". Phone portrait: Restart is next to the mute button at the top. One stray tap restarts the race. On touch the button still says "F ·".
-- **Should**: move Restart away from play controls (or hold-to-restart), and drop the "F" on touch screens.
+- **Happened**: desktop: Restart directly below the Snow button. Phone portrait: Restart next to mute. On touch the button still says "F ·".
 - **Where**: `web/src/Race.tsx` `.restart`, `.toss`; `web/src/responsive.css`.
-- **Screenshot**: `shots/r1p-phone-portrait-race.png`
+- **Screenshot**: `shots/r1p-phone-portrait-race.png`, `shots/r2-10-race.png`
 - **Status**: open.
 
-## Cannot reproduce
-- Phone portrait screenshot timed out once (30 s) mid-test; a rerun passed. Watching for it.
+## Fixed
 
-## Checked and fine (round 1)
-- Full loop on lake and ridge; last-place finish (4th, results and podium correct); reduced motion full loop.
-- Empty drawing blocked ("Even a little squiggle can race!"). Tiny, huge and scribbled drawings go through; PNG is 512x512, 10-161 KB.
-- Double clicks on Play, Start drawing, Done, Race, Start race, New riddle, Fix it send one request each.
-- Leg correction resends the same doodle with `legs: 6` once; training finishes.
-- Keyboard: arrows drive, 1/2/3 and chip clicks change gear, Shift drains stamina, M mutes, R restarts, Space jumps.
-- Backend: slow (4.5 s per call), 429, 503, hang, offline, bad JSON, `/debrief` 503 and hang. All fall back with the "Demo data" tag; debrief falls back to the local review within 6 s.
-- Mute stops all audio (only the click of the mute button itself plays). Unmute restores sound.
-- Phone portrait (Pixel 7) and landscape: draw tools visible and at least 44 px, touch drawing works, touch GO drives, no page scroll.
-- Frame time at 1280x720 on the laptop GPU: median 16.7 ms in all four races, but p95 spikes of 50-500 ms in races 1-3 (watching).
+- **QA-01** race never ends: idle race now ends with "DNF / 4th 61.56s" and a fitting why card. `shots/r2-idle-75s.png`. Fixed (round 2).
+- **QA-02** snowball with nobody ahead: button disabled with "No rival ahead"; F with a rival ahead throws (x3 to x2). Fixed (round 2).
+- **QA-04** `removeChild` page error on rematch: two runs of three races, no page errors. Fixed (round 2).
+- **QA-06** `/rivals` failure: live creature kept, "Live rivals unavailable. Racing against practice rivals." Fixed (round 2, twice).
+
+## Cannot reproduce
+- Round 2: Chromium reported "Target crashed" once while screenshotting the results after a `/rivals`=503 race that followed an 80 s hung-poll test. Two reruns of the same sequence did not crash. Watching for it (could be related to the reported mid-race crash).
+- Round 1: phone portrait screenshot timed out once; rerun passed.
+
+## Checked and fine (round 2)
+- 14 drawings with real pointer strokes (camel, car, snowman, bicycle, fish, spider, snake, one line, scribble, tiny dot, huge, off-centre, all six colours, words). The 3D racer clearly looks like the drawing for the car, fish, snowman, bicycle and off-centre blob. `shots/g2-*`
+- Voice note with a fake microphone: Hold to record, Recording..., Listen, Keep (double click safe), Redo. Denied microphone shows "No microphone? Your racer can use its own sound."
+- Controls card now shows during the countdown; held W through the countdown works.
+- Keyboard: arrows, 1/2/3, chip click, F, Shift, M, R all work.
+- `/rivals` 503, `/debrief` 503 and hang, `/scores` posted once per finish.
+- Results now show a 3D podium with all four racers.

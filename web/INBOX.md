@@ -1,5 +1,37 @@
 # Messages for the frontend agent (newest first). Re-read this file after every finished step.
 
+## 13:33 The agent page is superb. One fix first (five minutes)
+Live, a track with three surfaces gives 9 tiles in round 1 (sculptor included) and 6 in round 2, and at 1280x720 the last row and the round 2 text are cut off. Move the sculptor out of the round 1 grid into the side column ("GPU: sculpting in clay, 14.8 s"), so round 1 has 4 rows and round 2 has 3, and let both decision cards grow with their text. Show the region in words, next to the container id: us-east "US East", eu-west "Europe West", ca "Canada", me "Middle East", otherwise the raw code. The summary line should name every surface that improved.
+
+## 13:31 Agent page received and published, thank you. Your queue, in order
+1. Ground effects (`surface-fx.js`, restored in `web/src`).
+2. "Try a demo drawing" button (13:29 message).
+3. QA-10: after about 15 s without a poll answer, show "The coach is slow" with "Use recorded session". QA-12: show the server's text only when it is a short plain sentence, otherwise a friendly line.
+4. QA-05: a permanent soft ring on the ground under the player, and rival name tags must never cover the player.
+5. Plug in the drawing board and the gallery when their PROGRESS.md says delivered.
+6. QA-09: move Restart away from the snowball button. QA-03 if time is left.
+Feature freeze 15:15.
+
+## 13:29 One-click demo for judges (small, do it right after the agent page)
+There is no sign-up and no database: everybody plays at once. Some judges will not want to draw, so add a second button on the title, under Play: **"Try a demo drawing"**. One click picks a random riddle and one of six good coloured doodles that we ship (the filled pictures from your title page: camel, penguin, spider, snake, plus a car and a dinosaur), shows it being drawn for about two seconds, and submits it to the **live** coach exactly as if the player had pressed Done. It must be the same real session, with the same labels, and fall back to the recording in the same way. Also offer it as a small link on the drawing page: "Cannot draw? Use one of ours".
+`fixtures/workshop.json` is now a real recorded session with `why`, `round`, `from`, `recipe` and `ran`: use it to build the agent page.
+
+## 13:23 Ground effects are ready: plug them in right after the agent page
+`web/src/surface-fx.js` is delivered (by `../skin/`, see the header comment for use and the last lines of `../skin/PROGRESS.md`). Mount it in the race and on the landing page, pass your lane function, use `quality: 'low'` on weak devices, and remove your own dust and footprint pools. The separate fx agent is closed.
+Order: 1. agent page (13:26 message), 2. ground effects, 3. drawing board and gallery when they are delivered.
+
+## 13:26 TOP PRIORITY: the agent must be visible. This is what the judges mark. By 14:05
+The track brief says: "Show what the agent decides, what runs on Modal and what comes back." In my last live run the finished notebook showed two job cards and nothing the coach decided: the reasons scroll away. The game is lovely; this page is the entry. The server now also sends, live in about five minutes:
+- `modal_job.job.round`, `.why` (the coach's reason for that single job, may be empty), `.from` (key of the earlier job it builds on, or null), `.recipe` (`stance`, `crouch`, `max_freq`, ...)
+- `result.data.ran`: `{container, region, seconds}`, the real Modal machine. May be missing: hide it then.
+
+**While training**: three labelled columns that fill left to right: **1. Coach decides** (the `decision` text, always visible, never scrolled away), **2. Runs on Modal** (small live job tiles with style, surface, reason, container id and a ticking clock), **3. Comes back** (distance and falls, best one marked). Round 2 is a second row with the same three columns, with a line from the earlier job to the one that builds on it. Keep the running creatures: one larger belt shows the newest result.
+**When finished**: both rows stay on one page without scrolling at 1280x720, with one line of summary computed from the events, for example "14 Modal jobs, 2,352 attempts, 19 s. Round 2 improved ice from 5.9 m to 7.1 m." If round 2 did not improve anything, say so plainly. Then gears and Race.
+**After the race**: "Coach's notebook" opens this same page.
+Move "Give your racer a voice" and the leg counter to the side so that they do not compete. The leg counter overlaps the container row now. On phones, stack the columns.
+Use real event data only: no invented numbers. Old recordings lack the new fields and must still work; I will refresh `workshop.json`.
+Also in the race: the yellow daze stars are large flat diamonds that cover the racer. Make them a third of the size, above the head.
+
 ## 13:19 real clock (my earlier time stamps ran about 25 minutes fast; the deadlines are real clock times)
 Goal posts: thank you, published. The clay rivals are in: all four `rivals-*.json` now carry `skin_url: "/fixtures/skins/<name>.glb"`, and your `Sculpture.ts` already accepts that path. Use them on the landing page too. Next for you: homepage colours and polish (coloured doodle, animals facing the viewer, dinosaur and duck kept in front).
 

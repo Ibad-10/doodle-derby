@@ -1,5 +1,5 @@
 // Targeted checks. usage: node edge.mjs tag test1 test2 ...   (no tests = all)
-import { launch, page, shot, btn, draw, drive, toWorkshop, toRace, startRace, sleep, devices, API } from './lib.mjs'
+import { launch, page, shot, btn, draw, drive, toWorkshop, toRace, startRace, sleep, devices, API, URL_ } from './lib.mjs'
 const [tag = 'e', ...only] = process.argv.slice(2)
 const b = await launch()
 const out = []
@@ -135,7 +135,7 @@ const tests = {
   async voice() {
     for (const allow of [true, false]) {
       const { p, ctx, errors } = await page(b)
-      if (allow) await ctx.grantPermissions(['microphone'], { origin: 'http://localhost:4290' })
+      if (allow) await ctx.grantPermissions(['microphone'], { origin: new URL(URL_).origin })
       else await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError')) })
       if (!allow) await p.reload()
       await toWorkshop(p, 'camel')

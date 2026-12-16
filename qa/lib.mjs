@@ -74,6 +74,8 @@ export async function page(browser, opts = {}) {
   const { viewport = { width: 960, height: 540 }, mode = 'ok', riddle = 0, device, reduced, workshop } = opts
   const ctx = await browser.newContext(device ? { ...device } : { viewport, reducedMotion: reduced ? 'reduce' : 'no-preference' })
   const log = []
+  // Safety net: never reach any other Modal host from a test.
+  await ctx.route(/modal\.run/, (route) => (route.request().url().startsWith(API) ? route.fallback() : route.abort()))
   await mockApi(ctx, { mode, riddle, log, workshop })
   const p = await ctx.newPage()
   const errors = []

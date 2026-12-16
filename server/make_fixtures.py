@@ -76,26 +76,5 @@ if __name__ == "__main__":
     (OUT.parent.parent.parent / "tests/parity.json").write_text(json.dumps(parity, separators=(",", ":")))
     (OUT / "riddles.json").write_text(json.dumps([{"id": t, "text": RIDDLES[t][0], "texts": RIDDLES[t], "hint": HINTS[t], "track": track}
                                                   for t, track in TRACKS.items()], indent=1))
-    # A workshop replay for the UI. Real training results; the coach's lines are samples.
-    ev, t = [], 0.0
-    def add(kind, text, dt=0.4, **k):
-        global t
-        t += dt
-        ev.append({"i": len(ev), "t": round(t, 1), "type": kind, "text": text, **k})
-    add("guess", "Is it... a camel?", data={"guesses": [{"name": "camel", "confidence": 0.72}, {"name": "dinosaur", "confidence": 0.16}, {"name": "sofa", "confidence": 0.05}], "legs": 4, "notes": "four long legs, one brave hump"})
-    add("roast", "A camel, apparently. The hump is doing most of the acting.", 1.2)
-    for rnd, world, why in ((1, "sand", "Four long legs on loose sand. Diagonal steps should keep it level, but I want a hop and a bound to compare against."),
-                            (2, "ice", "Now the ice. Feet will slide, so I expect smaller pushes to win. Testing the sand winner against the others.")):
-        add("decision", why, 1.0, data={"round": rnd})
-        runs = [(s, r) for a, b, s, r in done if a == "camel" and b == world]
-        for s, _ in runs:
-            add("modal_job", f"Train {s} on {world}", 0.1, job={"key": f"{world}-{s}", "style": s, "world": world, "call_id": f"fc-SAMPLE{rnd}{s}"})
-        top = max(r["distance"] for _, r in runs)
-        for s, r in runs:
-            data = {k: r[k] for k in ("distance", "fall_rate", "fell_mostly", "wobble", "slip", "curve", "frames", "flop")}
-            add("result", f"{s}: {r['distance']} m, fell in {int(r['fall_rate'] * 100)}% of tries", 1.0, job={"key": f"{world}-{s}", "style": s, "world": world, "call_id": f"fc-SAMPLE{rnd}{s}"}, data={**data, "kept": r["distance"] == top})
-    cam = creatures["lake"][0]
-    add("gears", "Those are your gears. Shift when the ground changes.", 0.8, data={"gears": [{"label": g["label"], "world": g["world"]} for g in cam["gears"]]})
-    (OUT / "workshop.json").write_text(json.dumps({"events": ev, "creature": {**cam, "id": "demo", "cpu": False}}, separators=(",", ":")))
     for n, w, s, r in done:
         print(n, w, s, r["distance"], "falls", r["fall_rate"], "slip", r["slip"])

@@ -46,7 +46,11 @@ HOURLY = {"creature": 30, "speak": 250, "debrief": 40, "sound": 60}  # per visit
 
 @app.function(image=train_image, cpu=4.0, memory=1024, timeout=90, max_containers=40, scaledown_window=120, retries=0, enable_memory_snapshot=True)
 def gait_try(plan, world, recipe, start=None):
-    return sim.train(plan, world, recipe, start=start, cores=4)
+    t = time.time()
+    out = sim.train(plan, world, recipe, start=start, cores=4)
+    # Shown in the notebook: which machine did the work, where, and for how long.
+    out["ran"] = {"container": os.environ.get("MODAL_TASK_ID", "")[-8:], "region": os.environ.get("MODAL_REGION", ""), "seconds": round(time.time() - t, 1)}
+    return out
 
 
 def spend(kind):

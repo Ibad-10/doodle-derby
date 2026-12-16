@@ -134,13 +134,15 @@ try {
       assert.match(submissions[1].doodle, /^data:image\/png;base64,/)
       console.log('Corrected leg count, same PNG, offline fallback')
     }
-    await p.getByText(/The hump/).waitFor()
+    await p.getByText(/THE COACH'S GUESS/).waitFor()
     await shot('guess')
     await p.waitForTimeout(6000)
     await shot('jobs')
     await p.getByText('Your gears').waitFor()
-    assert.equal(await p.locator('.ribbon').count(), 2)
-    await p.getByText(/1,344 attempts/).waitFor()
+    assert.equal(await p.locator('.best-mark').count(), 2)
+    const recorded=JSON.parse(await readFile('public/fixtures/workshop.json','utf8'))
+    const attempts=recorded.events.filter(e=>e.type==='result').length*168
+    await p.getByText(new RegExp(`${attempts.toLocaleString('en-US')} attempts`)).waitFor()
     await shot('gears')
     await click('Race')
     await p.locator('.surface').waitFor()

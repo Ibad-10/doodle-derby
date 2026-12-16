@@ -4,144 +4,144 @@
    "body": "snake",
    "seed": 1,
    "jobs": 14,
-   "coach": 15.92,
+   "coach": 14.64,
    "random": 10.14
   },
   {
    "body": "long eel",
    "seed": 1,
    "jobs": 14,
-   "coach": 18.28,
+   "coach": 18.57,
    "random": 14.28
   },
   {
    "body": "penguin",
    "seed": 1,
    "jobs": 14,
-   "coach": 21.29,
+   "coach": 21.19,
    "random": 21.5
   },
   {
    "body": "ostrich",
    "seed": 1,
    "jobs": 14,
-   "coach": 22.23,
+   "coach": 22.8,
    "random": 18.37
   },
   {
    "body": "dog",
    "seed": 1,
    "jobs": 14,
-   "coach": 22.27,
+   "coach": 21.42,
    "random": 21.88
   },
   {
    "body": "giraffe",
    "seed": 1,
    "jobs": 14,
-   "coach": 25.02,
+   "coach": 23.34,
    "random": 10.85
   },
   {
    "body": "sausage dog",
    "seed": 1,
    "jobs": 14,
-   "coach": 18.9,
+   "coach": 16.56,
    "random": 10.5
   },
   {
    "body": "ant",
    "seed": 1,
    "jobs": 14,
-   "coach": 21.68,
+   "coach": 19.75,
    "random": 15.87
   },
   {
    "body": "spider",
    "seed": 1,
    "jobs": 14,
-   "coach": 17.03,
+   "coach": 16.96,
    "random": 16.5
   },
   {
    "body": "crab",
    "seed": 1,
    "jobs": 14,
-   "coach": 19.98,
+   "coach": 19.92,
    "random": 16.78
   },
   {
    "body": "snake",
    "seed": 2,
    "jobs": 14,
-   "coach": 15.77,
+   "coach": 14.59,
    "random": 12.11
   },
   {
    "body": "long eel",
    "seed": 2,
    "jobs": 14,
-   "coach": 17.55,
+   "coach": 18.48,
    "random": 12.38
   },
   {
    "body": "penguin",
    "seed": 2,
    "jobs": 14,
-   "coach": 39.54,
+   "coach": 20.65,
    "random": 15.56
   },
   {
    "body": "ostrich",
    "seed": 2,
    "jobs": 14,
-   "coach": 22.74,
+   "coach": 21.46,
    "random": 19.29
   },
   {
    "body": "dog",
    "seed": 2,
    "jobs": 14,
-   "coach": 21.87,
+   "coach": 22.42,
    "random": 14.9
   },
   {
    "body": "giraffe",
    "seed": 2,
    "jobs": 14,
-   "coach": 23.65,
+   "coach": 22.31,
    "random": 15.32
   },
   {
    "body": "sausage dog",
    "seed": 2,
    "jobs": 14,
-   "coach": 17.8,
+   "coach": 16.65,
    "random": 10.62
   },
   {
    "body": "ant",
    "seed": 2,
    "jobs": 14,
-   "coach": 19.49,
+   "coach": 20.58,
    "random": 20.06
   },
   {
    "body": "spider",
    "seed": 2,
    "jobs": 14,
-   "coach": 17.11,
+   "coach": 18.32,
    "random": 19.2
   },
   {
    "body": "crab",
    "seed": 2,
    "jobs": 14,
-   "coach": 19.96,
+   "coach": 20.91,
    "random": 12.72
   }
  ],
  "wins": 17,
  "runs": 20,
- "median_gain": 0.334
+ "median_gain": 0.272
 }

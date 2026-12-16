@@ -1,0 +1,130 @@
+.stage:has(.coach-desk){padding:0 10px;height:100dvh;min-height:0}
+.stage .paper.notebook:has(.coach-desk){
+  max-height:97dvh;
+  width:min(1460px,96vw);
+  height:min(920px,95dvh);
+  padding:clamp(12px,2.4vh,25px) clamp(14px,2vw,32px);
+  text-align:left;
+  gap:8px;
+}
+.notebook:has(.coach-desk) header{justify-content:flex-start;padding-right:42px;min-height:44px}
+.notebook:has(.coach-desk) header h1{font-size:clamp(20px,2.55vw,37px)}
+.notebook:has(.coach-desk) header>:last-child{margin-left:auto}
+.notebook:has(.coach-desk) footer{padding:0;gap:10px;justify-content:center}
+.notebook:has(.coach-desk) footer>span{font:17px Lilita;color:#355754;background:#f5e6c4;border-radius:18px;padding:4px 10px}
+.notebook:has(.coach-desk) footer>button{padding:8px 30px;min-height:44px;font:24px Lilita}
+.coach-desk{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(200px,18vw,285px);gap:12px}
+.field-notes{min-width:0;overflow:auto;scrollbar-width:thin}
+.chapter,.round{display:grid;grid-template-columns:26fr 43fr 31fr;gap:15px}
+.chapter{margin-bottom:8px}
+.chapter strong{color:#fff9e9;background:#bb3c35;padding:7px 10px;font:clamp(16px,1.54vw,24px) Lilita;border-radius:12px 12px 5px 5px;text-align:center}
+.chapter strong:nth-child(2){background:#175475}
+.chapter strong:last-child{background:#176247}
+.rounds{position:relative;display:grid;gap:11px;flex:1}
+.ledger{display:flex;flex-direction:column;height:100%;min-height:min-content}
+.round{min-width:0}
+.round h3{display:none}
+.theory{position:relative;background:#ffe49e;border-radius:4px 6px 17px 4px;padding:11px 12px;box-shadow:inset 0 -3px #c5803735}
+.theory strong{font:clamp(15px,1.45vw,20px) Lilita;color:#873329}
+.theory p{margin:5px 0 0;font:clamp(16px,min(1.55vw,2.65dvh),23px)/1.12 Patrick;color:#442d26;overflow-wrap:anywhere}
+.experiments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start}
+.notebook .experiments .slip{display:grid;grid-template-columns:1fr;align-content:center;justify-items:start;gap:1px;min-height:48px;padding:5px 7px;text-align:left;font:clamp(13px,1.12vw,17px)/1.1 Lilita;box-shadow:inset 0 -3px #9674442e;background:#fff9e8;border:1px solid #dfc88b;border-left:4px solid #d49220;border-radius:7px;color:#164057;text-shadow:none;overflow-wrap:anywhere}
+.notebook .slip.returned{background:#e4f1f3;border-color:#bed8da;border-left-color:#4d917d}
+.notebook .slip[aria-pressed=true]{outline:2px solid #c9472f}
+.slip span{display:flex;align-items:center;gap:5px;text-transform:capitalize}
+.slip i{width:8px;height:8px;background:#fbae19;border-radius:50%;flex:none}
+.slip.returned i{background:#198062}
+.slip code{font:12px/1.12 monospace;color:#425b6b}
+.slip .machine{grid-column:1/-1}
+.slip small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:15px/1.02 Patrick}
+.evidence{display:grid;align-content:start;gap:5px}
+.evidence>div{position:relative;display:flex;align-items:center;gap:4px;background:#fff9e8;color:#174439;padding:5px 3px 7px;border-radius:5px;font:clamp(12px,1.06vw,16px)/1.05 Lilita;text-transform:capitalize}
+.evidence>div.picked{background:#caeacf}
+.evidence span{flex:1;overflow-wrap:anywhere}
+.evidence em{font:14px/1 Patrick;text-transform:none}
+.evidence i{position:absolute;bottom:0;left:0;height:4px;border-radius:2px;background:#75ad98}
+.evidence .picked i{background:#167350}
+.best-mark{display:block;color:#fff7da;background:#ba322f;padding:2px 5px;border-radius:3px;transform:rotate(-3deg);font:12px Lilita}
+.threads{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:none;overflow:visible}
+.sidelines{min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px;border-radius:10px;background:#e9d9b581;overflow:auto;scrollbar-width:thin;color:#173f37;text-align:center;font:16px/1.06 Patrick}
+.sidelines>*{flex:none}
+.sidelines .hatchling,.sidelines>img{width:100%;height:clamp(65px,13dvh,140px);object-fit:contain}
+.sidelines .unveil{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:6px 6px 14px;font:15px Lilita}
+.sidelines .unveil strong{grid-area:1/1/2/3}
+.sidelines .unveil>img,.sidelines .unveil figure{width:100%;height:auto}
+.sidelines .unveil .hatchling{height:100%}
+.sidelines .coach-says{width:100%;display:flex;align-items:center;font:16px/1.1 Lilita;gap:4px}
+.sidelines .coach{width:38px;height:38px}
+.sidelines summary{cursor:pointer;text-decoration:underline}
+.sidelines .comparison{background:#fff7dc;padding:4px 5px;border-radius:9px;color:#68332b;text-transform:capitalize;width:100%}
+.comparison canvas{display:block;width:100%}
+.sidelines .job-detail{width:100%;padding:6px;background:#fff6d4;overflow-wrap:anywhere}
+.sidelines code,.sidelines .job-detail span{display:block;font-size:13px}
+.sidelines .job-detail p{margin:4px 0;font-size:16px}
+.notebook .sidelines .correction,.sidelines .voice-note{flex-wrap:wrap;gap:5px;margin:0;padding:4px 0;width:100%;font:15px Lilita;justify-content:center}
+.sidelines .correction span,.sidelines .voice-note strong{width:100%}
+.sidelines .voice-note button,.notebook .sidelines .correction button{font-size:15px;min-width:44px;min-height:38px;padding:4px 10px}
+.sidelines .voice-note small{font:13px/1 Patrick}
+.notice,.training-summary{color:#214f42;text-align:center;background:#dfedd0;padding:5px 10px;border-radius:10px;font:clamp(15px,1.45vw,22px)/1.05 Lilita}
+.notice{color:#823330;background:#ffe0a6}
+.coach-desk.opening .reveal{align-content:center;height:100%;margin:0;flex-wrap:wrap;gap:15px;text-align:center}
+.opening .reveal .coach{width:105px;height:105px}
+.opening .reveal p{max-width:95%;margin:0}
+.opening .reveal p span{font:inherit;display:block}
+.opening .sidelines{justify-content:safe center}
+@media(min-width:951px) and (max-height:785px){
+  .stage .paper.notebook:has(.coach-desk){gap:5px;padding:13px 21px;height:97dvh}
+  .notebook .experiments .slip{grid-template-columns:1fr auto;padding:3px 4px;gap:1px}
+  .experiments,.evidence{gap:4px}
+  .evidence>div{padding:4px 3px 6px}
+  .rounds{gap:7px}
+  .slip small{grid-column:1/-1;font:14px/1 Patrick;-webkit-line-clamp:1}
+  .theory p{font-size:clamp(15px,2.32dvh,18px)}
+  .theory{padding:8px 10px}
+  .theory:has(p:nth-of-type(2)) p{font-size:15px}
+  .round{align-items:stretch;grid-template-columns:27fr 42fr 31fr}
+  .experiments{align-self:start}
+  .theory{min-height:fit-content}
+  .slip code{font-size:10px}
+  .sidelines{gap:4px}
+  .notebook .sidelines .correction button,.sidelines .voice-note button{min-height:34px}
+}
+@media(max-width:950px),(max-height:575px){
+  .stage .paper.notebook:has(.coach-desk){gap:5px;padding:12px 16px;height:97dvh}
+  .notebook:has(.coach-desk) header h1{font-size:21px}
+  .notebook:has(.coach-desk) footer{gap:3px;font-size:15px}
+  .notebook:has(.coach-desk) footer>span{font-size:13px;padding:3px 6px}
+  .notebook:has(.coach-desk) footer>button{padding:4px 14px;font-size:18px}
+  .notebook:has(.coach-desk) footer>strong{font-size:17px}
+  .coach-desk{grid-template-columns:minmax(0,1fr) 180px;gap:6px}
+  .chapter strong{font-size:14px;padding:6px 2px}
+  .theory{padding:6px}
+  .theory p{font-size:15px}
+  .evidence>div{flex-wrap:wrap}
+  .slip small{font-size:14px}
+  .notice,.training-summary{font-size:14px}
+}
+@media(pointer:coarse),(max-width:768px){
+  .notebook .sidelines .correction button,.sidelines .voice-note button{min-height:44px}
+}
+@media(max-width:759px){
+  .coach-desk{display:flex;flex-direction:column;overflow-y:auto}
+  .field-notes,.sidelines{flex:none;overflow:visible}
+  .chapter,.threads{display:none}
+  .round{display:flex;flex-direction:column;gap:5px}
+  .round h3{display:block;margin:3px 0;font:17px Lilita;color:#165472}
+  .round .theory strong{float:right}
+  .notebook:has(.coach-desk) header{gap:4px;padding-right:34px}
+  .notebook:has(.coach-desk) header h1{font-size:18px}
+  .notebook:has(.coach-desk) header button{font-size:14px}
+  .notebook .coach-desk.opening .reveal{height:auto}
+  .coach-desk.opening .reveal .coach{width:55px;height:55px}
+  .sidelines .unveil{max-width:220px}
+  .containers{flex-wrap:wrap}
+  .notebook:has(.coach-desk) footer>span{font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .slip:not(.returned) i{animation:coach-call .5s alternate infinite}
+  .evidence i{animation:measure-run .5s ease-out;transform-origin:left}
+  @keyframes measure-run{from{transform:scaleX(0)}}
+}

@@ -1,1 +1,2 @@
 - Round 1 (12:11-12:50): built and served at 4290; full loop on lake and ridge, 13 edge areas. Opened QA-01..09 (4 major: no race end, removeChild error on rematch, baubles block camera, rivals failure discards real creature). 0 real drawings used.
+- Round 2 (13:00-13:30): rebuilt; retested QA-01..09 (01, 02, 04, 06 fixed; 03, 05 partly), voice note, 14 pointer drawings, backend modes. New: QA-10 (hung poll 80 s), QA-11, QA-12. 0 real drawings used.

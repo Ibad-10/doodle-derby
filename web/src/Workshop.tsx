@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Racer } from './sim.js'
 import { api, fixtures, request, sound, speak, silence, RateLimit, type Creature, type Course } from './game'
 import type { Art } from './Draw'
@@ -8,15 +8,18 @@ import { voiceFor, callOut, warmSpeech, type Voice } from './game'
 import { VoiceNote } from './VoiceNote'
 import { physics } from './engine'
 import { pollClay } from './Sculpture'
+import {Ledger, training,sculptor} from './Ledger'
+import './notebook.css'
 
-type Job = { key: string; style: string; world: string; call_id: string }
-type Entry = {
+export type Job = { key: string; style: string; world: string; call_id: string; round?:number;why?:string;from?:string|null;recipe?:Record<string,unknown> }
+export type Entry = {
   i: number
   t: number
   text: string
   type: string
   job?: Job
   data?: {
+    ran?:{container:string;region:string;seconds:number}
     image?: string
     round?: number
     legs?: number
@@ -88,8 +91,20 @@ async function train(
       const start = performance.now()
       while (!signal.aborted) {
         const batch = await retry(signal, () =>
-          request<Batch>(`${api}/creatures/${encodeURIComponent(id)}?after=${after}`, undefined, signal),
-        )
+          request<Batch>(`${api}/creatures/${encodeURIComponent(id)}?after=${after}`, undefined,
+            AbortSignal.any([signal,AbortSignal.timeout(6800)])),
+        ).catch(error=>{
+          if(error instanceof RateLimit||error?.name!=='TimeoutError')throw error
+          return undefined
+        })
+        if(!batch){
+          if(!book.events.some(e=>e.i===-2))publish([{i:-2,type:'error',t:(performance.now()-start)/1000,text:'The coach is slow to answer. I will keep checking, or you can use the recorded session.'}])
+          await delay(1000)
+          continue
+        }
+        if(book.events.some(e=>e.i===-2)&&performance.now()-start<150000){
+          book={...book,events:book.events.filter(e=>e.i!==-2)}
+        }
         const events = batch.events.filter((e) => e.i > after).sort((a, b) => a.i - b.i)
         after = events.at(-1)?.i ?? after
         publish(events, batch.creature ? [{ ...batch.creature,doodle:art.doodle,colors:batch.creature.colors?.length?batch.creature.colors:art.colors }] : undefined)
@@ -263,79 +278,6 @@ export function Belt({ c, event }: { c: Creature; event?: Entry }) {
     />
   )
 }
-function Trial({
-  entry,
-  result,
-  c,
-  time,
-  winner,
-}: {
-  entry: Entry
-  result?: Entry
-  c?: Creature
-  time: number
-  winner: boolean
-}) {
-  const job = entry.job!,
-    data = result?.data,
-    curve = data?.curve ?? []
-  const max = Math.max(...curve, 1)
-  const [binned, bin] = useState(false)
-  const [replayed, replay] = useState(false)
-  useEffect(() => {
-    if (!result || !c || winner || matchMedia('(prefers-reduced-motion:reduce)').matches) return
-    const id = setTimeout(() => bin(true), 5600)
-    return () => clearTimeout(id)
-  }, [result, c, winner])
-  return (
-    <div className={'trial ' + (!result ? 'running' : winner ? 'kept' : replayed ? 'replaying' : 'scrap')}>
-      <div className="job">
-        <b>MODAL JOB</b> {Math.max(0, (result?.t ?? time) - entry.t).toFixed(1)}s
-      </div>
-      <strong>
-        {job.style} / {job.world}
-      </strong>
-      <code title={job.call_id}>{job.call_id?.slice(-6)}</code>
-      {result ? (
-        <>
-          {binned ? (
-            <button
-              className="bin"
-              onClick={() => {
-                bin(false)
-                replay(true)
-              }}
-            >
-              Bin &middot; replay
-            </button>
-          ) : c && data?.frames?.length ? (
-            <Belt event={result} c={c} />
-          ) : (
-            <small>Waiting for the rig...</small>
-          )}
-          <div className="score">
-            <b>RESULT</b> {data?.distance} m &middot; {Math.round((data?.fall_rate ?? 0) * 100)}% falls
-          </div>
-          <svg className="curve" viewBox="0 0 180 28" aria-label="Distance over training">
-            <polyline
-              points={curve
-                .map((v, i) => `${(i * 180) / (curve.length - 1 || 1)},${26 - (24 * v) / max}`)
-                .join(' ')}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-            />
-          </svg>
-          {winner && <b className="ribbon">WINNER</b>}
-        </>
-      ) : (
-        <div className="working">
-          Training<span>...</span>
-        </div>
-      )}
-    </div>
-  )
-}
 function Coach({ speaking }: { speaking: boolean }) {
   return (
     <svg
@@ -366,8 +308,8 @@ function Coach({ speaking }: { speaking: boolean }) {
   )
 }
 function Containers({ events }: { events: Entry[] }) {
-  const jobs = events.filter((e) => e.type === 'modal_job')
-  const done = events.filter((e) => e.type === 'result')
+  const jobs = events.filter((e) => e.type === 'modal_job'&&!sculptor(e))
+  const done = events.filter((e) => e.type === 'result'&&!sculptor(e))
   if (!jobs.length) return null
   return (
     <div className="containers">
@@ -389,83 +331,51 @@ function Containers({ events }: { events: Entry[] }) {
     </div>
   )
 }
-function Runoff({ jobs, events, winners }: { jobs: Entry[]; events: Entry[]; winners: Map<string, Entry> }) {
-  const world = jobs[0].job!.world
-  const group = jobs.filter((j) => j.job?.world === world)
-  const scores = group.map((j) =>
-    events.find((e) => e.type === 'result' && e.job?.key === j.job?.key && e.i > j.i),
-  )
-  const max = Math.max(...scores.map((e) => e?.data?.distance ?? 0), 0.001)
-  const pick = winners.get(world)
-  if (!scores.some(Boolean)) return null
-  return (
-    <div className="runoff">
-      <strong>Evidence &middot; {world}</strong>
-      <div>
-        {group.map((j, i) => {
-          const m = scores[i]?.data?.distance
-          return (
-            <div key={j.i}>
-              <span>{j.job?.style}</span>
-              <i>
-                <b style={{ width: `${(Math.max(0, m ?? 0) / max) * 100}%` }} />
-              </i>
-              {m == null ? '...' : `${m.toFixed(1)} m`}
-            </div>
-          )
-        })}
-      </div>
-      {pick && (
-        <span>
-          <b>
-            {scores.every(Boolean) ? 'Coach picks' : 'Leading'}: {pick.job?.style}.
-          </b>{' '}
-          {pick.data?.distance} m with {Math.round(100 * (pick.data?.fall_rate ?? 0))}% falls.
-        </span>
-      )}
-    </div>
-  )
-}
-export function Notebook({ book, art, archive = false }: { book: Book; art: Art; archive?: boolean }) {
+export function Notebook({ book, art, archive = false,children }: { book: Book; art: Art; archive?: boolean;children?:ReactNode }) {
   const { events, team } = book
   const [time, set] = useState(0)
-  const feed = useRef<HTMLDivElement>(null!)
+  const data=useMemo(()=>training(events),[events])
+  const [selected,select]=useState<number>()
+  const focus=data.jobs.find(j=>j.start.i===selected)
+  const newest=[...events].reverse().find(e=>e.type==='result'&&e.data?.frames?.length)
+  const replay=focus?.result??newest
+  const done=team.length===4
   const last = events.at(-1)
   const image = events.find((e) => e.type === 'sculpture')?.data?.image
-  const [unveiling, reveal] = useState(false)
+  const gpu=events.find(e=>e.type==='modal_job'&&sculptor(e))
+  const clay=events.find(e=>e.type==='sculpture'||(e.type==='result'&&sculptor(e)))
   useEffect(() => {
-    if (!image || archive) return
-    reveal(true)
-    const timer = setTimeout(() => reveal(false), 4200)
-    return () => clearTimeout(timer)
-  }, [image, archive])
-  useEffect(() => {
-    if (!last || archive) return
+    if (!last || archive||done) return
     const start = Date.now()
     set(last.t)
-    feed.current.scrollTop = unveiling ? 0 : feed.current.scrollHeight
     const id = setInterval(() => set(last.t + (Date.now() - start) / (book.demo ? 1300 : 1000)), 150)
     return () => clearInterval(id)
-  }, [last, archive, book.demo, unveiling])
+  }, [last, archive, book.demo,done])
   const guess = events.find((e) => e.type === 'guess'),
     roasts = events.filter((e) => e.type === 'roast')
-  const winners = new Map<string, Entry>()
-  for (const e of events) if (e.type === 'result' && e.data?.kept && e.job) winners.set(e.job.world, e)
-  const rounds: Entry[][] = []
-  for (const e of events) {
-    if (
-      e.type === 'modal_job' &&
-      rounds.at(-1)?.[0].type === 'modal_job' &&
-      rounds.at(-1)?.[0].job?.world === e.job?.world
-    )
-      rounds.at(-1)!.push(e)
-    else if (['modal_job', 'decision', 'error'].includes(e.type)) rounds.push([e])
-  }
-  return (
-    <>
-      <Containers events={events} />
-      <div className="book" ref={feed}>
-        {image && /^data:image\/(png|webp|jpe?g);base64,/.test(image) && (
+  const note=[...events].reverse().find(e=>e.type==='error')
+  const active=data.rows.length>0
+  const showImage=image&&/^data:image\/(png|webp|jpe?g);base64,/.test(image)
+  return <>
+    {note&&<div className="notice" role="status">{note.text}</div>}
+    <div className={'coach-desk'+(active?'':' opening')}>
+      <div className="field-notes">
+        {active&&<Ledger data={data} time={time} select={i=>select(i===selected?undefined:i)} selected={selected}/>}
+        {!active&&<div className="reveal">
+          <Coach speaking={!archive}/>
+          <div>
+            <small>THE COACH'S GUESS</small>
+            <h2 key={guess?.i}>{guess?.text ?? 'Let me see...'}</h2>
+            {guess?.data?.guesses?.map((g) => (
+              <span key={g.name}>{g.name} {Math.round(g.confidence * 100)}% &nbsp;</span>
+            ))}
+          </div>
+          {!!roasts.length&&<p>{roasts.map(e=><span key={e.i}>{e.text}<br/></span>)}</p>}
+        </div>}
+      </div>
+      <aside className="sidelines">
+        {gpu&&<b>GPU: sculpting in clay{(!done||clay)&&`, ${Math.max(0,clay?.data?.ran?.seconds??((clay?.t??time)-gpu.t)).toFixed(1)} s`}</b>}
+        {showImage&&image ? (
           <section className="unveil">
             <img alt="Your doodle" src={art.doodle} />
             <strong>Your doodle, in clay</strong>
@@ -477,72 +387,30 @@ export function Notebook({ book, art, archive = false }: { book: Book; art: Art;
               <i />
             </figure>
           </section>
-        )}
-        <div className="reveal">
-          {team[0] && !archive && !(team[0].skin_url&&image) ? (
+        ):team[0] && !archive ? (
             <Recovery fallback={<img src={art.doodle} alt="Your drawing" />}>
               <HatchingToy key={book.id} c={team[0]} />
             </Recovery>
           ) : (
             <img src={art.doodle} alt="Your drawing" />
           )}
-          <div>
-            <small>THE COACH'S GUESS</small>
-            <h2 key={guess?.i}>{guess?.text ?? 'Let me see...'}</h2>
-            {guess?.data?.guesses?.map((g) => (
-              <span key={g.name}>
-                {g.name} {Math.round(g.confidence * 100)}% &nbsp;
-              </span>
-            ))}
-          </div>
-          {!!roasts.length && (
-            <p>
-              {roasts.map((e) => (
-                <span key={e.i}>
-                  {e.text}
-                  <br />
-                </span>
-              ))}
-            </p>
-          )}
-        </div>
-        {rounds.map(([e, ...rest]) =>
-          e.type === 'modal_job' ? (
-            <section key={e.i}>
-              <div className="jobs">
-                {[e, ...rest].map((j) => (
-                  <Trial
-                    key={j.i}
-                    entry={j}
-                    time={time}
-                    winner={winners.get(j.job!.world)?.job?.key === j.job?.key}
-                    c={team[0]}
-                    result={events.find((r) => r.type === 'result' && r.i > j.i && j.job?.key === r.job?.key)}
-                  />
-                ))}
-              </div>
-              <Runoff jobs={[e, ...rest]} events={events} winners={winners} />
-            </section>
-          ) : (
-            <div key={e.i} className="decision">
-              <Coach speaking={!archive && e === last} />
-              <b>
-                {e.type === 'error' ? 'COACH UPDATE' : `DECISION ${e.data?.round ?? ''}`}
-                <br />
-                {e.type === 'decision' && (e === rounds[0][0] ? 'Theory' : 'Next test')}
-              </b>{' '}
-              {e.text}
-            </div>
-          ),
-        )}
-        {team.length === 4 && new Set(team[0].gears.map((g) => g.label)).size < team[0].gears.length && (
-          <p className="tuning">
-            Same move, different tuning. Each gear learned its timing and push on its own surface.
-          </p>
-        )}
-      </div>
-    </>
-  )
+        {active&&<div className="coach-says"><Coach speaking={last?.type==='decision'}/><span>{guess?.text}</span></div>}
+        {active&&roasts.length>0&&<details><summary>Coach's roast</summary>{roasts.map(e=><p key={e.i}>{e.text}</p>)}</details>}
+        {replay&&team[0]&&<div className="comparison">
+          <b>{replay.job?.style} / {replay.job?.world}</b><Belt event={replay} c={team[0]}/>
+        </div>}
+        {focus&&<div className="job-detail">
+          <strong>{focus.job.style} / {focus.job.world}</strong>
+          <p>{focus.job.why}</p>
+          {focus.result?.data?.ran&&<span>{focus.result.data.ran.container} &middot; {focus.result.data.ran.region}</span>}
+          <code>{focus.job.call_id}</code>
+          {Object.entries(focus.job.recipe??{}).map(([k,v])=><span key={k}>{k}: {String(v)} </span>)}
+        </div>}
+        {children}
+      </aside>
+    </div>
+    {active&&(done?<div className="training-summary">{data.summary}</div>:<Containers events={events}/>)}
+  </>
 }
 function Correction({ count, demo, fix }: { count: number; demo: boolean; fix: (legs: number) => void }) {
   const [legs, set] = useState(count)
@@ -561,7 +429,7 @@ function Correction({ count, demo, fix }: { count: number; demo: boolean; fix: (
       <button disabled={legs === count} onClick={() => (demo ? notify(true) : fix(legs))}>
         Fix it
       </button>
-      {notice && <small>This recording has four legs. Only a live coach can retrain it.</small>}
+      {notice && <small>This is a recording. Only a live coach can retrain it.</small>}
     </div>
   )
 }
@@ -671,6 +539,7 @@ export function Workshop({
           <b>{book.demo ? 'Recorded session' : 'Live session'}</b>
         )}
       </header>
+      <Notebook book={book} art={art}>
       {count != null ? (
         <Correction
           count={book.demo ? count : (legs ?? count)}
@@ -683,13 +552,13 @@ export function Workshop({
       ) : (
         legs != null && <b>My mistake! Recounting with {legs} legs...</b>
       )}
-      <Notebook book={book} art={art} />
       <VoiceNote
         keep={(clip) => {
           recording.current = clip
           if (book.call) book.call.recorded = clip
         }}
       />
+      </Notebook>
       {book.team.length === 4 ? (
         <footer>
           <strong>Your gears</strong>
@@ -713,7 +582,7 @@ export function Workshop({
           {interrupted ? (
             <button onClick={() => record(true)}>Use recorded session</button>
           ) : book.demo ? (
-            'Demo: recorded camel training on sand and ice'
+            'Recorded training on sand and ice'
           ) : (
             'Training your creature'
           )}

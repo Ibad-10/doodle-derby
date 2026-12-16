@@ -8,6 +8,7 @@ import { Night } from './Night'
 import type { Model } from './Toy'
 import { useClay } from './Sculpture'
 import { lane } from './Snowplay'
+import {makeSurfaceFx} from './surface-fx.js'
 
 const half = Math.PI / 2
 export function preloadTrack(retry = false) {
@@ -162,7 +163,7 @@ export function Clay({
     const p = r.data.geom_xpos,
       m = r.data.geom_xmat
     const y = lane(r, index)
-    halo.current.visible = r.ghost>0&&(still||r.ghost%.4<.29)
+    halo.current.visible = (!index&&!exhibition)||(r.ghost>0&&(still||r.ghost%.4<.29))
     halo.current.position.set(r.x,y,.04)
     if (scarf.current && !still) scarf.current.rotation.y = 0.28 + 0.2 * Math.sin(clock.elapsedTime * 9)
     if (!still) {
@@ -208,7 +209,7 @@ export function Clay({
     <>
       <mesh ref={halo} visible={false}>
         <ringGeometry args={[.61,.7,32]}/>
-        <meshBasicMaterial color="#a7feff" transparent opacity={.9} depthWrite={false}/>
+        <meshBasicMaterial color={index?'#a7feff':'#ffba14'} transparent opacity={.9} depthWrite={false}/>
       </mesh>
       <group ref={root}>
         {/* Keep all poses in the simulator's z-up basis. */}
@@ -267,18 +268,23 @@ export function Clay({
   )
 }
 // One fixed particle pool for every foot on the course. Only contact edges emit.
+export function Surface({racers}:{racers:Racer[]}){
+  const group=useRef<T.Group>(null!)
+  const fx=useRef<ReturnType<typeof makeSurfaceFx>|null>(null)
+  useLayoutEffect(()=>{
+    const low=navigator.hardwareConcurrency<=4||matchMedia('(pointer:coarse)').matches
+    const pool=makeSurfaceFx(racers,{quality:low?'low':'high',lane})
+    group.current.add(pool.object3D)
+    fx.current=pool
+    return ()=>{fx.current=null;pool.dispose()}
+  },[racers])
+  useFrame(({camera},dt)=>fx.current?.update(Math.min(.08,dt),camera))
+  return <group ref={group}/>
+}
 export function Playthings({ racers }: { racers: Racer[] }) {
-  const dust = useRef<T.InstancedMesh>(null!),
-    balls = useRef<T.InstancedMesh>(null!),
-    marks = useRef<T.InstancedMesh>(null!)
+  const balls = useRef<T.InstancedMesh>(null!)
   const flags = useRef<T.Group>(null!)
   const state = useMemo(() => {
-    const feet = racers.flatMap((r, i) =>
-      r
-        .shapes()
-        .filter((s) => s.kind === 'sphere' && s.body !== 1)
-        .map((s) => ({ r, i, s, touch: false })),
-    )
     const ornaments = Array.from({ length: Math.min(28, Math.floor(racers[0].finishX * 0.72)) }, (_, i) => ({
       x: 2 + Math.floor(i / 2) * 2.7,
       y: (i % 2 ? 1 : -1) * (1.68 + (i % 4 < 2 ? 0.4 : 0)),
@@ -288,70 +294,19 @@ export function Playthings({ racers }: { racers: Racer[] }) {
       hit: false,
     }))
     return {
-      feet,
       ornaments,
-      next: 0,
-      traces: 0,
       m: new T.Object3D(),
       color: new T.Color(),
-      puffs: Array.from({ length: 64 }, () => ({ x: 0, y: 0, z: 0, v: 0, life: 0, ice: false })),
     }
   }, [racers])
   useLayoutEffect(() => {
     state.ornaments.forEach((_, i) =>
       balls.current.setColorAt(i, state.color.set(i % 3 ? '#db1f36' : '#ffbc24')),
     )
-    dust.current.count = marks.current.count = 0
   }, [state])
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.08)
-    const { feet, puffs, m, color, ornaments } = state
-    for (const f of feet) {
-      const p = f.r.data.geom_xpos,
-        j = f.s.geom * 3
-      const touching = p[j + 2] < f.s.radius + 0.018
-      if (touching && !f.touch && f.r.speed > 0.2) {
-        const ice = f.r.world === 'ice'
-        m.position.set(p[j], lane(f.r, f.i) + p[j + 1] - f.r.y, 0.007)
-        m.scale.set(ice ? 0.45 : 0.09, ice ? 0.014 : 0.055, 1)
-        m.updateMatrix()
-        marks.current.setMatrixAt(state.traces++ % 120, m.matrix)
-        marks.current.count = Math.min(120, state.traces)
-        marks.current.instanceMatrix.needsUpdate = true
-        for (let i = 0; i < 3; i++) {
-          const k = state.next++ % puffs.length,
-            part = puffs[k]
-          part.life = 0.32
-          part.x = p[j]
-          part.y = lane(f.r, f.i) + p[j + 1] - f.r.y
-          part.z = 0.03
-          part.v = Math.random() * 2 - 1
-          part.ice = ice
-          dust.current.setColorAt(
-            k,
-            color.set(f.r.world === 'sand' ? '#fcd388' : ice ? '#c3feff' : '#fcffff'),
-          )
-        }
-        dust.current.instanceColor!.needsUpdate = true
-        dust.current.count = Math.min(puffs.length, state.next)
-      }
-      f.touch = touching
-    }
-    let changed = false
-    puffs.forEach((p, i) => {
-      if (p.life <= 0) return
-      p.life -= dt
-      p.x -= dt * 0.72
-      p.y += p.v * dt
-      p.z += dt * (0.5 + Math.abs(p.v))
-      m.position.set(p.x, p.y, p.z)
-      m.scale.setScalar(Math.max(0, p.life) * 0.28)
-      if (p.ice) m.scale.multiplyScalar(0.72 + Math.sin(52 * p.life) * 0.58)
-      m.updateMatrix()
-      dust.current.setMatrixAt(i, m.matrix)
-      changed = true
-    })
-    if (changed) dust.current.instanceMatrix.needsUpdate = true
+    const {m,ornaments}=state
     ornaments.forEach((o, i) => {
       if (!o.hit && racers.some((r, j) => Math.abs(r.x - o.x) < 0.54 && Math.abs(lane(r, j) - o.y) < 0.54)) {
         o.hit = true
@@ -380,14 +335,7 @@ export function Playthings({ racers }: { racers: Racer[] }) {
   })
   return (
     <>
-      <instancedMesh args={[undefined, undefined, 120]} ref={marks} frustumCulled={false}>
-        <circleGeometry args={[1, 10]} />
-        <meshBasicMaterial color="#554038" transparent opacity={0.19} depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh args={[undefined, undefined, 64]} ref={dust} frustumCulled={false}>
-        <icosahedronGeometry />
-        <meshBasicMaterial />
-      </instancedMesh>
+      <Surface racers={racers}/>
       <instancedMesh args={[undefined, undefined, state.ornaments.length]} ref={balls} frustumCulled={false}>
         <sphereGeometry args={[0.16, 12, 8]} />
         <meshStandardMaterial roughness={0.19} metalness={0.45} />
