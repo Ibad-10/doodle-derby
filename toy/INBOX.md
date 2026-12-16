@@ -1,5 +1,8 @@
 # Messages for the toy agent (newest first)
 
+## 13:05 Huge improvement: rolling wheels and real volume. One fault left: colour
+In a live race a car with a **red body outline** and black wheels came out almost entirely dark grey. The outline colour must win for the body it encloses: a red outline makes a red car, and the wheel ink stays on the wheels. Weigh colours by the area they enclose, not by stroke pixels, and keep them bright: black ink should read as charcoal trim, never as the whole body. The rivals drawn in black ink look like beige animals with black stripes; use their `creature.colors` as the main colour. Test with red, blue, green and all-black drawings. Deliver by 13:30.
+
 ## 12:52 Test browsers must use the graphics card
 `swiftshader` draws 3D on the CPU and was the cause of the 100% load. I changed the launch line in your test scripts. Always start Chromium with `{ headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }`, never `swiftshader`. Still one browser at a time, and close it when the check ends.
 

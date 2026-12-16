@@ -3,19 +3,30 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { PerspectiveCamera, PCFShadowMap, Vector3 } from 'three'
 import { Clay, Track, Playthings } from './Track'
 import { Racer } from './sim.js'
-import { commentary,carol,callOut,impact,ordinal,silence,effect, type Creature, type Finish, type Cue } from './game'
-import {useModels,type Model} from './Toy'
+import {
+  commentary,
+  carol,
+  callOut,
+  impact,
+  ordinal,
+  silence,
+  effect,
+  type Creature,
+  type Finish,
+  type Cue,
+} from './game'
+import { useModels, type Model } from './Toy'
 import { Snowplay, snowplay, lane } from './Snowplay'
 
-type Props = { team: Creature[]; finish: (f: Finish) => void; recover:()=>void }
+type Props = { team: Creature[]; finish: (f: Finish) => void; recover: () => void }
 type Input = { keys: Set<string>; gear: number }
 const best = (r: Racer) =>
   Math.max(
     0,
     r.gears.findIndex((g) => g.world === r.world),
   )
-function setup(models:Model[],team:Creature[]) {
-  const racers = models.map(m=>m.r)
+function setup(models: Model[], team: Creature[]) {
+  const racers = models.map((m) => m.r)
   const player = racers[0]
   const skills = [0.92, 0.7, 0.54]
   let clock = -3,
@@ -26,23 +37,26 @@ function setup(models:Model[],team:Creature[]) {
     world = player.world,
     split = 0
   const splits: Finish['splits'] = []
-  let lastRival:number|undefined
-  const mic=commentary(team[0])
-  const air=racers.map(()=>false)
-  const distance=(i:number)=>Math.abs(racers[i].x-player.x)
-  const volume=(i:number)=>i?.35/(1+distance(i)*.25):1
-  const snow = snowplay(racers, (target,thrower) => {
-    callOut(team[target].call,target!==0,false,distance(target))
-    if(thrower!==undefined)impact('snowball',volume(target))
-    if(thrower===0)say('snow')
-    else if(!target)say('hit')
+  let lastRival: number | undefined
+  const mic = commentary(team[0])
+  const air = racers.map(() => false)
+  const distance = (i: number) => Math.abs(racers[i].x - player.x)
+  const volume = (i: number) => (i ? 0.35 / (1 + distance(i) * 0.25) : 1)
+  const snow = snowplay(racers, (target, thrower) => {
+    callOut(team[target].call, target !== 0, false, distance(target))
+    if (thrower !== undefined) impact('snowball', volume(target))
+    if (thrower === 0) say('snow')
+    else if (!target) say('hit')
   })
-  let stretch=false,joke=false,announced=false
-  function say(key:Cue) {
-    if(!['finish','won','fall','terrain','stretch','snow'].includes(key)&&clock-last<.85)return
-    const next=mic.say(key)
-    if(!next)return
-    caption=next
+  let stretch = false,
+    joke = false,
+    announced = false,
+    mismatch = 0
+  function say(key: Cue) {
+    if (!['finish', 'won', 'fall', 'terrain', 'stretch', 'snow'].includes(key) && clock - last < 0.85) return
+    const next = mic.say(key)
+    if (!next) return
+    caption = next
     last = clock
   }
   function step(dt: number, { keys, gear }: Input) {
@@ -74,14 +88,16 @@ function setup(models:Model[],team:Creature[]) {
           r.data.qvel[1] = 0
         }
         if (events.some((e) => e.type === 'hit')) snow.hit(i)
-        if(events.some(e=>e.type==='jump'||e.type==='fall'))callOut(team[i].call,i!==0,false,distance(i))
-        for(const e of events){
-          if(e.type==='hit')impact(e.kind??'bauble',volume(i))
-          if(e.type==='fall'||e.type==='up'||e.type==='gear')impact(e.type,volume(i))
+        if (events.some((e) => e.type === 'jump' || e.type === 'fall'))
+          callOut(team[i].call, i !== 0, false, distance(i))
+        for (const e of events) {
+          if (e.type === 'hit') impact(e.kind ?? 'bauble', volume(i))
+          if (e.type === 'fall' || e.type === 'up' || e.type === 'gear') impact(e.type, volume(i))
         }
-        if(r.data.qpos[2]>r.meta.z0+.28)air[i]=true
-        if(air[i]&&r.data.qpos[2]<r.meta.z0+.06){
-          impact('land',volume(i)*Math.min(1,.22+Math.abs(r.speed)*.13));air[i]=false
+        if (r.data.qpos[2] > r.meta.z0 + 0.28) air[i] = true
+        if (air[i] && r.data.qpos[2] < r.meta.z0 + 0.06) {
+          impact('land', volume(i) * Math.min(1, 0.22 + Math.abs(r.speed) * 0.13))
+          air[i] = false
         }
         if (i) return
         for (const e of events) {
@@ -92,7 +108,7 @@ function setup(models:Model[],team:Creature[]) {
             splits.push({ world, gear: r.gear, seconds: r.time - split })
             split = r.time
             world = r.world
-            if(e.type==='terrain')say('terrain')
+            if (e.type === 'terrain') say('terrain')
           }
         }
       })
@@ -107,26 +123,45 @@ function setup(models:Model[],team:Creature[]) {
           : r.x - l.x
       })
     const place = order.indexOf(0) + 1
-    if(player.finishedAt&&!announced){announced=true;say(place===1?'won':'finish')}
-    if(clock>0&&place<rank){callOut(team[0].call);impact('pass')}
-    if(clock>0&&!player.finishedAt){
-      if(!stretch&&player.progress>.8){stretch=true;say('stretch')}
-      else if(!joke&&clock>=5&&clock-last>=1.2){joke=true;say('pace')}
-      else if(place!==rank&&clock>1.4)say(place<rank?'pass':place===4?'last':'lost')
-      else if(clock-last>4.5)say(place===4?'last':'pace')
+    if (player.finishedAt && !announced) {
+      announced = true
+      say(place === 1 ? 'won' : 'finish')
+    }
+    if (clock > 0 && place < rank) {
+      callOut(team[0].call)
+      impact('pass')
+    }
+    if (clock > 0 && !player.finishedAt) {
+      if (!stretch && player.progress > 0.8) {
+        stretch = true
+        say('stretch')
+      } else if (!joke && clock >= 5 && clock - last >= 1.2) {
+        joke = true
+        say('pace')
+      } else if (place !== rank && clock > 1.4) say(place < rank ? 'pass' : place === 4 ? 'last' : 'lost')
+      else if (clock - last > 4.5) say(place === 4 ? 'last' : 'pace')
     }
     rank = place
-    if (!player.finishedAt&&clock > 0 && clock - last > 3 && player.gears[player.gear].world !== player.world) say('wrong')
+    mismatch =
+      !player.finishedAt && clock > 0 && player.gears[player.gear].world !== player.world ? mismatch + dt : 0
+    const hint = mismatch >= 1.5 ? best(player) : -1
     if (clock < previous + 0.065 && previous) return
     previous = clock
     const time = player.finishedAt ?? player.time
-    if(!lastRival&&racers.slice(1).every(r=>r.finishedAt!==null))lastRival=time
-    const cutoff=Math.min(120,(lastRival??Infinity)+30)
-    const dnf=!player.finishedAt&&time>=cutoff
+    if (!lastRival && racers.slice(1).every((r) => r.finishedAt !== null)) lastRival = time
+    const cutoff = Math.min(120, (lastRival ?? Infinity) + 30)
+    const dnf = !player.finishedAt && time >= cutoff
     const hazard = player.threat(3)
-    const result =
-      dnf ? {dnf:true,place:4,time,falls:player.falls,splits,order:[...order.filter(i=>i!==0),0]} :
-      player.finishedAt && clock > time + 1.2
+    const result = dnf
+      ? {
+          dnf: true,
+          place: 4,
+          time,
+          falls: player.falls,
+          splits,
+          order: [...order.filter((i) => i !== 0), 0],
+        }
+      : player.finishedAt && clock > time + 1.2
         ? { place, time, falls: player.falls, splits, order }
         : undefined
     return {
@@ -136,10 +171,11 @@ function setup(models:Model[],team:Creature[]) {
       order,
       world,
       gear: player.gear,
+      hint,
       energy: player.stamina,
       ammo: snow.balls[0],
-      target:racers.slice(1).some(r=>!r.finishedAt&&r.x>player.x),
-      remaining:Math.ceil(cutoff-time),
+      target: racers.slice(1).some((r) => !r.finishedAt && r.x > player.x),
+      remaining: Math.ceil(cutoff - time),
       progress: player.progress,
       caption:
         hazard && !hazard.clear && clock - last > 0.85
@@ -154,7 +190,7 @@ function setup(models:Model[],team:Creature[]) {
       result,
     }
   }
-  return { models,racers, step, player, snow, mic, labels: [] as (HTMLSpanElement|null)[] }
+  return { models, racers, step, player, snow, mic, labels: [] as (HTMLSpanElement | null)[] }
 }
 type Session = ReturnType<typeof setup>
 type HUD = NonNullable<ReturnType<Session['step']>>
@@ -178,9 +214,9 @@ const Scene = memo(function Scene({
     total: 0,
     finished: false,
     clock: -3,
-    slow:0,
-    retreat:0,
-    anchor:new Vector3(),
+    slow: 0,
+    retreat: 0,
+    anchor: new Vector3(),
   }).current
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches
   useFrame(({ camera, size, setDpr, viewport, gl }, dt) => {
@@ -197,13 +233,13 @@ const Scene = memo(function Scene({
     let pending = Math.min(0.25, dt)
     let hud: HUD | undefined
     while (pending > 0) {
-      const slice = Math.min(0.05, pending,state.slow||Infinity)
-      hud = session.step(slice*(state.slow>0?.4:1), input) ?? hud
-      state.slow=Math.max(0,state.slow-slice)
-      if(session.player.falls!==state.falls){
-        state.falls=session.player.falls
-        state.slow=.5
-        if(!still)state.shake=.095
+      const slice = Math.min(0.05, pending, state.slow || Infinity)
+      hud = session.step(slice * (state.slow > 0 ? 0.4 : 1), input) ?? hud
+      state.slow = Math.max(0, state.slow - slice)
+      if (session.player.falls !== state.falls) {
+        state.falls = session.player.falls
+        state.slow = 0.5
+        if (!still) state.shake = 0.095
       }
       pending -= slice
     }
@@ -217,22 +253,22 @@ const Scene = memo(function Scene({
       state.shake = 0.085
       state.hit = session.snow.hits[0]
     }
-    const tumbling=!still&&state.slow>0
-    state.retreat+=((tumbling?1:0)-state.retreat)*(1-Math.exp(-(tumbling?14:4)*dt))
+    const tumbling = !still && state.slow > 0
+    state.retreat += ((tumbling ? 1 : 0) - state.retreat) * (1 - Math.exp(-(tumbling ? 14 : 4) * dt))
     state.shake *= Math.exp(-8 * dt)
     focus.current += (r.x - focus.current) * (1 - Math.exp(-8 * dt))
     const zoom = Math.min(1.78, Math.max(1, (1.04 * size.height) / size.width))
-    const side=33*Math.PI/180
-    const distance=(5.15+state.retreat*1.1)*zoom
-    const y=-lane(r,0)
-    const x=focus.current+(r.x-focus.current)*state.retreat
+    const side = (33 * Math.PI) / 180
+    const distance = (5.15 + state.retreat * 1.1) * zoom
+    const y = -lane(r, 0)
+    const x = focus.current + (r.x - focus.current) * state.retreat
     camera.position.set(
-      x-Math.cos(side)*distance,
-      (2.15+state.retreat*.78)*zoom+state.shake*Math.sin(r.time*65),
-      y+Math.sin(side)*distance,
+      x - Math.cos(side) * distance,
+      (2.15 + state.retreat * 0.78) * zoom + state.shake * Math.sin(r.time * 65),
+      y + Math.sin(side) * distance,
     )
-    const lead=(1-state.retreat)/zoom
-    camera.lookAt(x+1.12*lead,.92+(r.data.qpos[2]-.92)*state.retreat,y-.42*lead)
+    const lead = (1 - state.retreat) / zoom
+    camera.lookAt(x + 1.12 * lead, 0.92 + (r.data.qpos[2] - 0.92) * state.retreat, y - 0.42 * lead)
     if (!still && camera instanceof PerspectiveCamera) {
       const sprint = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight')
       camera.fov += ((sprint && r.stamina > 0.02 ? 56 : 48) - camera.fov) * (1 - Math.exp(-dt * 5))
@@ -240,13 +276,15 @@ const Scene = memo(function Scene({
     }
     // Keep labels in the HUD's React tree. Nested DOM roots can race WebGL teardown.
     camera.updateMatrixWorld()
-    session.labels.forEach((el,i)=>{
-      if(!el)return
-      const runner=session.racers[i]
-      const a=state.anchor.set(runner.x-(i?0:.48),runner.meta.z0+(i?.94:1.36),-lane(runner,i)).project(camera)
-      el.style.visibility=Math.abs(a.z)<=1?'visible':'hidden'
-      el.style.transform=`translate(${(a.x+1)*size.width/2}px,${(1-a.y)*size.height/2}px) translate(-50%,-50%)`
-      if(!i)el.style.opacity=String(Math.min(1,Math.max(0,(3-r.time)*3)))
+    session.labels.forEach((el, i) => {
+      if (!el) return
+      const runner = session.racers[i]
+      const a = state.anchor
+        .set(runner.x - (i ? 0 : 0.48), runner.meta.z0 + (i ? 0.94 : 1.36), -lane(runner, i))
+        .project(camera)
+      el.style.visibility = Math.abs(a.z) <= 1 ? 'visible' : 'hidden'
+      el.style.transform = `translate(${((a.x + 1) * size.width) / 2}px,${((1 - a.y) * size.height) / 2}px) translate(-50%,-50%)`
+      if (!i) el.style.opacity = String(Math.min(1, Math.max(0, (3 - r.time) * 3)))
     })
   }, -1)
   return (
@@ -255,60 +293,80 @@ const Scene = memo(function Scene({
       <Snowplay game={session.snow} still={still} />
       {!still && <Playthings racers={session.racers} />}
       {session.racers.map((r, i) => (
-        <Clay key={i} r={r} skin={session.models[i].skin} index={i} c={team[i]} still={still} hits={session.snow.hits} />
+        <Clay
+          key={i}
+          r={r}
+          skin={session.models[i].skin}
+          index={i}
+          c={team[i]}
+          still={still}
+          hits={session.snow.hits}
+        />
       ))}
     </group>
   )
 })
-function Heat({ team, finish, restart,recover }: Props & { restart: () => void }) {
-  const models=useModels(team)
-  const stage=useRef<HTMLDivElement>(null!)
+function Heat({ team, finish, restart, recover }: Props & { restart: () => void }) {
+  const models = useModels(team)
+  const stage = useRef<HTMLDivElement>(null!)
   const [session, setSession] = useState<Session>()
   const [hud, set] = useState<HUD>()
-  const running=useRef(false),complete=useRef(false)
-  const report = useCallback((h: HUD) => {
-    running.current=true
-    if(h.result){complete.current=true;finish(h.result)}
-    else set(h)
-  }, [finish])
+  const running = useRef(false),
+    complete = useRef(false)
+  const report = useCallback(
+    (h: HUD) => {
+      running.current = true
+      if (h.result) {
+        complete.current = true
+        finish(h.result)
+      } else set(h)
+    },
+    [finish],
+  )
   const input = useRef<Input>({ keys: new Set(), gear: 0 }).current
-  useLayoutEffect(()=>{
-    const root=stage.current
-    let active=true
-    const lost=(e:Event)=>{
-      if(e.type==='webglcontextlost')e.preventDefault()
-      if(active&&root.isConnected&&!complete.current){
-        console.warn('Race stopped:',e.type,e instanceof ErrorEvent?e.message:'')
-        active=false;recover()
+  useLayoutEffect(() => {
+    const root = stage.current
+    let active = true
+    const lost = (e: Event) => {
+      if (e.type === 'webglcontextlost') e.preventDefault()
+      if (active && root.isConnected && !complete.current) {
+        console.warn('Race stopped:', e.type, e instanceof ErrorEvent ? e.message : '')
+        active = false
+        recover()
       }
     }
     // Context loss does not bubble; the capture phase sees it on nested canvases.
-    root.addEventListener('webglcontextlost',lost,true)
-    root.addEventListener('webglcontextcreationerror',lost,true)
-    window.addEventListener('error',lost)
-    const timeout=setTimeout(()=>{if(!running.current)lost(new Event('timeout'))},45000)
-    return ()=>{
-      active=false
+    root.addEventListener('webglcontextlost', lost, true)
+    root.addEventListener('webglcontextcreationerror', lost, true)
+    window.addEventListener('error', lost)
+    const timeout = setTimeout(() => {
+      if (!running.current) lost(new Event('timeout'))
+    }, 45000)
+    return () => {
+      active = false
       clearTimeout(timeout)
-      root.removeEventListener('webglcontextlost',lost,true)
-      root.removeEventListener('webglcontextcreationerror',lost,true)
-      window.removeEventListener('error',lost)
+      root.removeEventListener('webglcontextlost', lost, true)
+      root.removeEventListener('webglcontextcreationerror', lost, true)
+      window.removeEventListener('error', lost)
     }
-  },[recover])
-  const current=useRef<Session|undefined>(undefined)
-  useLayoutEffect(()=>{
-    if(!models)return
-    const s=setup(models,team)
-    const stopMusic=carol()
-    current.current=s
-    input.gear=best(s.player)
+  }, [recover])
+  const current = useRef<Session | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (!models) return
+    const s = setup(models, team)
+    const stopMusic = carol()
+    current.current = s
+    input.gear = best(s.player)
     setSession(s)
-    return ()=>{stopMusic?.();s.mic.stop()}
-  },[models,input,team])
+    return () => {
+      stopMusic?.()
+      s.mic.stop()
+    }
+  }, [models, input, team])
   useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.code === 'KeyF' && e.type === 'keydown' && !e.repeat) return current.current?.snow.toss(0)
-      if (e.code === 'KeyR' && e.type==='keydown' && !e.repeat) return restart()
+      if (e.code === 'KeyR' && e.type === 'keydown' && !e.repeat) return restart()
       if (
         ![
           'KeyW',
@@ -339,7 +397,7 @@ function Heat({ team, finish, restart,recover }: Props & { restart: () => void }
       window.removeEventListener('keydown', key)
       window.removeEventListener('keyup', key)
       window.removeEventListener('blur', clear)
-      if(!complete.current)silence()
+      if (!complete.current) silence()
     }
   }, [input, restart])
   return (
@@ -355,7 +413,18 @@ function Heat({ team, finish, restart,recover }: Props & { restart: () => void }
         <b className="count">Setting the track...</b>
       ) : (
         <>
-          {session&&team.map((c,i)=><span key={i} className={i?'cpu':'cpu me'} ref={node=>{session.labels[i]=node}}>{i?'CPU '+c.name:'YOU'}</span>)}
+          {session &&
+            team.map((c, i) => (
+              <span
+                key={i}
+                className={i ? 'cpu' : 'cpu me'}
+                ref={(node) => {
+                  session.labels[i] = node
+                }}
+              >
+                {i ? 'CPU ' + c.name : 'YOU'}
+              </span>
+            ))}
           <div className="standings">
             <strong>{ordinal[hud.place - 1]} / 4</strong> &nbsp; {hud.time.toFixed(1)}s
             {hud.order.map((i, j) => (
@@ -376,15 +445,31 @@ function Heat({ team, finish, restart,recover }: Props & { restart: () => void }
             <span className="surface">{hud.world}</span>
           </div>
           {hud.clock < 0.5 ? (
-            <><b className="count">{hud.clock < 0 ? Math.ceil(-hud.clock) : 'GO!'}</b>
-            <div className="caption instructions">Hold W / Up to run &middot; A/D steer &middot; Space jumps<br/>
-              Shift sprints &middot; F throws snow &middot; 1/2/3 change gears<br/>R restarts &middot; M mutes</div></>
+            <>
+              <b className="count">{hud.clock < 0 ? Math.ceil(-hud.clock) : 'GO!'}</b>
+              <div className="caption instructions">
+                Hold W / Up to run &middot; A/D steer &middot; Space jumps
+                <br />
+                Shift sprints &middot; F throws snow &middot; 1/2/3 change gears
+                <br />R restarts &middot; M mutes
+              </div>
+            </>
           ) : (
-            <div className="caption">{hud.remaining<=15?`Course closes in ${hud.remaining}s`:hud.caption}</div>
+            <div className="caption">
+              {hud.remaining <= 15
+                ? `Course closes in ${hud.remaining}s`
+                : hud.hint >= 0
+                  ? `Press ${hud.hint + 1} for ${hud.world}!`
+                  : hud.caption}
+            </div>
           )}
           <div className="gears">
             {team[0].gears.map((g, i) => (
-              <button key={i} className={hud.gear === i ? 'active' : ''} onClick={() => (input.gear = i)}>
+              <button
+                key={i}
+                className={hud.gear === i ? 'active' : hud.hint === i ? 'suggested' : ''}
+                onClick={() => (input.gear = i)}
+              >
                 {i + 1} {g.label} <small>({g.world})</small>
               </button>
             ))}
@@ -412,11 +497,21 @@ function Heat({ team, finish, restart,recover }: Props & { restart: () => void }
               </button>
             ))}
           </div>
-          <button className="restart" onClick={restart}>
+          <button
+            className="restart"
+            onClick={() => {
+              if (window.confirm('Start this race over?')) restart()
+            }}
+          >
             Restart
           </button>
-          <button className="toss" title={!hud.target?'No rival ahead':'Throw a snowball'} disabled={!hud.ammo||!hud.target} onClick={() => session?.snow.toss(0)}>
-            F &middot; Snow x{hud.ammo}
+          <button
+            className="toss"
+            title={!hud.target ? 'No rival ahead' : 'Throw a snowball'}
+            disabled={!hud.ammo || !hud.target}
+            onClick={() => session?.snow.toss(0)}
+          >
+            <span className="hotkey">F &middot; </span>Snow x{hud.ammo}
           </button>
         </>
       )}

@@ -23,6 +23,7 @@ export class Racer {
   gear: number
   falls: number
   stamina: number
+  wind: number
   finishedAt: number | null
   meta: Creature['race']['meta']
   segment(): number

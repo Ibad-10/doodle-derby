@@ -1,16 +1,83 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
-import { api, ordinal, request, sound, effect, callOut, type Finish } from './game'
-import { Belt, Notebook, type Book } from './Workshop'
+import { api, ordinal, request, sound, effect, callOut, impact, type Finish } from './game'
+import { Notebook, type Book } from './Workshop'
+import { Podium } from './Podium'
 import { Pile } from './Physical'
 import type { Art } from './Draw'
 
 type Review = { why: string[]; tip: string; roast: string }
+type Score = { rank: number; nickname: string; best: number }
+type Row = { rank: number; nickname: string; guess: string; time: number; falls: number }
+type Board = { player: Score; rows: Row[] }
+async function leaders(id: string, riddle: string, f: Finish, signal: AbortSignal): Promise<Board> {
+  const player = await request<Score>(api + '/scores', { id, time: f.time, falls: f.falls }, signal)
+  const rows = await request<Row[]>(
+    api + '/leaderboard?riddle_id=' + encodeURIComponent(riddle),
+    undefined,
+    signal,
+  )
+  if (typeof player.nickname !== 'string' || !Number.isInteger(player.rank) || !Array.isArray(rows))
+    throw Error('No scores')
+  if (!Number.isFinite(player.best)) player.best = f.time
+  return {
+    player,
+    rows: rows
+      .filter(
+        (row) =>
+          row && Number.isFinite(row.time) && Number.isInteger(row.rank) && typeof row.nickname === 'string',
+      )
+      .slice(0, 10),
+  }
+}
+function Leaderboard({ board }: { board: Board }) {
+  const { player, rows } = board
+  return (
+    <section className="board">
+      <h2>Fastest doodles</h2>
+      <div className="your-best">
+        You: #{player.rank} {player.nickname} &middot; {player.best.toFixed(2)}s
+      </div>
+      <div className="scores" tabIndex={0} aria-label="Top ten for this riddle">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Name</th>
+              <th>Guess</th>
+              <th>Time</th>
+              <th>Falls</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.rank} aria-current={row.nickname === player.nickname && row.rank === player.rank}>
+                <td>{row.rank}</td>
+                <td>{row.nickname}</td>
+                <td>{String(row.guess ?? '')}</td>
+                <td>{row.time.toFixed(2)}s</td>
+                <td>{Number.isInteger(row.falls) ? row.falls : '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
 function localReview(f: Finish, book: Book): Review {
-  if(f.dnf)return {why:['The course closed before you reached the ribbon.'],tip:'Try a lower body and wider feet. Hold W or GO to keep moving.',roast:'The cocoa is still warm.'}
+  if (f.dnf)
+    return {
+      why: ['The course closed before you reached the ribbon.'],
+      tip: 'Try a lower body and wider feet. Hold W or GO to keep moving.',
+      roast: 'The cocoa is still warm.',
+    }
   const player = book.team[0]
   const mismatch = f.splits.find((s) => player.gears[s.gear].world !== s.world)
-  const slowest = f.splits.reduce((a, b) => (a.seconds > b.seconds ? a : b))
+  const slowest = f.splits.reduce(
+    (a, b) => (a.seconds > b.seconds ? a : b),
+    f.splits[0] ?? { world: 'course', seconds: f.time, gear: 0 },
+  )
   return {
     why: [
       mismatch
@@ -33,46 +100,63 @@ export function Results({
   f,
   again,
   next,
-  demo,
+  riddleId,
 }: {
   book: Book
   art: Art
   f: Finish
   again: () => void
   next: () => void
-  demo: () => void
+  riddleId: string
 }) {
   const [open, read] = useState(false),
     [review, set] = useState<Review>()
+  const party = useRef<HTMLCanvasElement>(null!)
+  const [board, setBoard] = useState<Board>()
+  const [notes, seeNotes] = useState(false)
+  useEffect(() => {
+    if (!api || book.demo || f.dnf) return
+    const ctrl = new AbortController()
+    void leaders(book.id, riddleId, f, ctrl.signal)
+      .then(setBoard)
+      .catch(() => {})
+    return () => ctrl.abort()
+  }, [book, f, riddleId])
   useEffect(() => {
     const ctrl = new AbortController()
-    sound('confirmation')
-    callOut(book.team[f.order[0]].call,false,true)
-    effect('crowd')
-    confetti({
+    impact('drum')
+    const cheer = setTimeout(() => {
+      sound('confirmation')
+      callOut(book.team[f.order[0]].call, false, true)
+      effect('crowd')
+    }, 720)
+    const burst = confetti.create(party.current, { resize: true })
+    burst({
       particleCount: 115,
       spread: 115,
-      origin: { y: 0.5 },zIndex:0,
+      origin: { y: 0.5 },
+      zIndex: 0,
       colors: ['#e83740', '#fcca53', '#159e7b', '#fff4da'],
       disableForReducedMotion: true,
     })
     const fallback = () => {
       if (!ctrl.signal.aborted) {
-        demo()
         set(localReview(f, book))
       }
     }
     const { place, time, falls, splits } = f
-    if(f.dnf)set(localReview(f,book))
+    if (f.dnf) set(localReview(f, book))
     else if (!book.demo)
-      request<Review>(api + '/debrief', { id: book.id, place, time, falls, splits }, ctrl.signal).then(
-        set,
-        fallback,
-      )
+      request<Review>(
+        api + '/debrief',
+        { id: book.id, place, time, falls, splits },
+        AbortSignal.any([ctrl.signal, AbortSignal.timeout(6000)]),
+      ).then(set, fallback)
     else fallback()
     return () => {
       ctrl.abort()
-      confetti.reset()
+      clearTimeout(cheer)
+      burst.reset()
     }
   }, [book, f])
   if (open)
@@ -88,43 +172,37 @@ export function Results({
   return (
     <>
       <Pile party />
+      <canvas className="pile" ref={party} aria-hidden />
       <section className="paper results pinned">
         <div className="stamp">Race results</div>
         <h1>
-          {f.dnf?'DNF / 4th':`You came ${ordinal[f.place - 1]}!`} &nbsp; {f.time.toFixed(2)}s
+          {f.dnf ? 'DNF / 4th' : `You came ${ordinal[f.place - 1]}!`} &nbsp; {f.time.toFixed(2)}s
         </h1>
         <div className="report">
-          <div className="podium">
-            {[1, 0, 2].map((place) => {
-              const index = f.order[place],
-                c = book.team[index]
-              return (
-                <div key={place}>
-                  {place === 0 ? (
-                    <Belt c={c} />
-                  ) : index ? (
-                    <i style={{ backgroundColor: c.colors[0] }} />
-                  ) : (
-                    <img alt="Your racer" src={art.doodle} />
-                  )}
-                  <strong>{index ? c.name : 'You'}</strong>
-                  <b style={{ height: [104, 78, 57][place] }}>{ordinal[place]}</b>
-                </div>
-              )
-            })}
-          </div>
+          <Podium team={book.team} order={f.order} />
           <div className="why">
-            {review ? (
-              <>
-                <b>Why {ordinal[f.place - 1]}?</b>
-                {review.why.map((text, i) => (
-                  <p key={i}>{text}</p>
-                ))}
-                <b>Coach's tip</b>
-                <p>{review.tip}</p>
-              </>
+            {board && (
+              <button className="switch-board" onClick={() => seeNotes((q) => !q)}>
+                {notes ? 'Top ten' : 'Coach notes'}
+              </button>
+            )}
+            {board && !notes ? (
+              <Leaderboard board={board} />
             ) : (
-              'Coach is checking the times...'
+              <>
+                {review ? (
+                  <>
+                    <b>Why {ordinal[f.place - 1]}?</b>
+                    {review.why.map((text, i) => (
+                      <p key={i}>{text}</p>
+                    ))}
+                    <b>Coach's tip</b>
+                    <p>{review.tip}</p>
+                  </>
+                ) : (
+                  'Coach is checking the times...'
+                )}
+              </>
             )}
           </div>
         </div>

@@ -16,5 +16,19 @@ for (const track of ['lake', 'ridge']) for (const c of JSON.parse(readFileSync(n
     r.dispose();
   }
 }
+// A wrong gear may be slow but must never trap anyone. stuck.json is a real car that once stood on the ice for 44 seconds.
+const load = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url)));
+for (const c of [...load('./stuck.json'), ...load('../web/public/fixtures/rivals-lake.json'), ...load('../web/public/fixtures/rivals-ridge.json')]) {
+  for (let gear = 0; gear < c.gears.length; gear++) {
+    const r = new Racer(mujoco, c); let mark = 0, still = 0, worst = 0;
+    while (r.finishedAt === null && r.time < 90) {
+      r.update(1 / 60, { throttle: 1, gear });
+      if (r.x > mark + 0.3) { mark = r.x; still = 0; } else worst = Math.max(worst, (still += 1 / 60));
+    }
+    const ok = r.finishedAt !== null && worst < 12; if (!ok) bad++;
+    console.log(ok ? 'ok   ' : 'STUCK', 'only gear', gear + 1, c.name, `${r.time.toFixed(0)}s longest stall ${worst.toFixed(0)}s`);
+    r.dispose();
+  }
+}
 if (!hits) { bad++; console.log('FAIL obstacles never touch anyone'); }
 process.exit(bad ? 1 : 0);

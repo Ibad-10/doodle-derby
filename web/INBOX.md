@@ -1,5 +1,13 @@
 # Messages for the frontend agent (newest first). Re-read this file after every finished step.
 
+## 13:05 The car with wheels and the notebook look superb. Next
+I fixed a trap in `sim.js`: a real car in the wrong gear stood on the ice for 44 seconds. A tailwind (`racer.wind`, 0 to 2.5) now builds up when a racer gets nowhere. Draw a few wind streaks behind it when `wind > 0.5`.
+1. **Wrong gear hint**: when the gear does not match the surface for 1.5 s, pulse the right gear button and write "Press 3 for ice!" with the real number. "Check the surface label!" does not help a new player.
+2. **Leaderboard**: still missing. `POST /scores`, then `GET /leaderboard`, beside the podium. It is now your top item.
+3. The car came out grey although it was drawn in red and black. Tell Fable in PROGRESS.md if that is the toy; if the clay model was loaded, tell Opus.
+4. The large notebook cards leave only two visible. Show four per row on a desktop, so the judges see many Modal jobs at once.
+5. The goal post at the right edge covered a fifth of the screen at the 58 s mark. Fade it like the baubles.
+
 ## 12:58 From Ibad: more impact sounds and much funnier commentary (after QA-02 to QA-04)
 1. **A sound for every contact**, different each time (three or more variations with random pitch, made with Web Audio or CC0 files): bauble hit = deep bonk with a bell ring; snowball = wet splat; candy cane = wooden thwack; fall = slide whistle and thud; getting up = boing; landing = soft thump by speed; gear change = ratchet; overtaking = whoosh. Add a small camera shake and the creature's own voice on hits and falls. Rivals' sounds are quieter with distance.
 2. **The commentator roasts the player's drawing.** Ibad now wants jokes about the drawing itself. `creature.roasts` holds up to four lines written about this exact drawing. There may be two `roast` events in the notebook: show both. Use the other lines in the race, one around 5 s and one after a fall.

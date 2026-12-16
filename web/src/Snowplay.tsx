@@ -7,15 +7,15 @@ import { sound } from './game'
 export const lanes = [-0.95, 0.95, -2.85, 2.85]
 export const lane = (r: Racer, i: number) => lanes[i] + 0.74 * Math.tanh(r.y)
 type Flight = { start: T.Vector3; target: number; t: number }
-export function snowplay(racers: Racer[], onHit: (target:number,thrower?:number) => void) {
+export function snowplay(racers: Racer[], onHit: (target: number, thrower?: number) => void) {
   const balls = racers.map(() => 3)
   const hits = racers.map(() => -1)
   const flights: (Flight | null)[] = racers.map(() => null)
   const gifts = racers[0].edges.slice(0, -1).map((x) => ({ x: x - 1.6, taken: racers.map(() => false) }))
   let cpuAt = 4 + Math.random() * 2
-  function hit(i: number,thrower?:number) {
+  function hit(i: number, thrower?: number) {
     hits[i] = racers[i].time + 0.66
-    onHit(i,thrower)
+    onHit(i, thrower)
   }
   function toss(i: number) {
     const source = racers[i]
@@ -56,7 +56,7 @@ export function snowplay(racers: Racer[], onHit: (target:number,thrower?:number)
       if (other.finishedAt) return
       const side = Math.sign(lanes[flight.target] - lanes[i])
       other.push(-1.8, side * 0.45, 1.5)
-      hit(flight.target,i)
+      hit(flight.target, i)
     })
   }
   return { racers, balls, hits, flights, gifts, step, toss, hit }
@@ -122,8 +122,18 @@ function LaneObjects({
     spark = useRef<T.Group>(null!),
     hazards = useRef<T.Group>(null!)
   const pickups = useRef<T.Group>(null!)
+  const wind = useRef<T.Group>(null!)
   const obstacles = useMemo(() => r.obstacles(), [r])
-  useFrame(({camera}) => {
+  useFrame(({ camera }) => {
+    wind.current.visible = r.wind > 0.5
+    if (wind.current.visible) {
+      wind.current.position.set(r.x, lane(r, i), r.meta.z0)
+      wind.current.children.forEach((streak, j) => {
+        const phase = still ? 0.5 : (r.time * 2 + j * 0.23) % 1
+        streak.position.x = -1.3 + phase * 0.64
+        streak.scale.x = (0.18 + r.wind * 0.17) * Math.sin(phase * Math.PI)
+      })
+    }
     const flight = game.flights[i]
     shot.current.visible = !!flight
     if (flight) {
@@ -146,17 +156,25 @@ function LaneObjects({
       group.position.fromArray(o.position)
       group.quaternion.set(x, y, z, w)
       // Once a neighbouring lane's hazard passes the player, it can only obscure the chase view.
-      const player=game.racers[0]
-      const dx=o.position[0]-player.x
-      const dz=-o.position[1]-hazards.current.position.y+lane(player,0)
-      const depth=(dx*(player.x-camera.position.x)-dz*(camera.position.z+lane(player,0)))/5
-      const scale=i?T.MathUtils.smoothstep(depth,0,1.2):T.MathUtils.smoothstep(depth,-.65,.08)
-      group.visible=scale>0
+      const player = game.racers[0]
+      const dx = o.position[0] - player.x
+      const dz = -o.position[1] - hazards.current.position.y + lane(player, 0)
+      const depth = (dx * (player.x - camera.position.x) - dz * (camera.position.z + lane(player, 0))) / 5
+      const scale = i ? T.MathUtils.smoothstep(depth, 0, 1.2) : T.MathUtils.smoothstep(depth, -0.65, 0.08)
+      group.visible = scale > 0
       group.scale.setScalar(scale)
     })
   })
   return (
     <>
+      <group ref={wind}>
+        {[-1, 1, -0.65, 0.65].map((v, j) => (
+          <mesh key={v} position={[0, 0.37 * v, j * 0.16 - 0.22]}>
+            <boxGeometry args={[1, 0.026, 0.026]} />
+            <meshBasicMaterial color="#e1fffe" transparent opacity={0.84} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
       <mesh visible={false} ref={shot}>
         <sphereGeometry args={[0.19, 14, 10]} />
         <meshStandardMaterial color="white" />

@@ -22,3 +22,10 @@ export type ClaySkin = {
  * opts.guess: what the player drew; anything with wheels (car, bike, bus...) rides as a car.
  */
 export function makeClaySkin(gltfScene: Object3D, racer: object, opts?: { guess?: string; mode?: 'legs' | 'chain' | 'ride' }): ClaySkin | null
+
+/**
+ * Same result, but yields a frame between the fitting phases so no block of main-thread work is long:
+ * 12-60 ms per creature once the page is warm, and at most about 70 ms per block for the first creature on a cold page
+ * (the sync version can take about 150 ms then). Prefer this one during the countdown.
+ */
+export function makeClaySkinAsync(gltfScene: Object3D, racer: object, opts?: { guess?: string; mode?: 'legs' | 'chain' | 'ride' }): Promise<ClaySkin | null>

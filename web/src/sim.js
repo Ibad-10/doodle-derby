@@ -25,7 +25,7 @@ export class Racer {
     this.mj.mj_forward(this.model, this.data);
     Object.assign(this, {
       k: 0, phase: 0, acc: 0, gear: 0, throttle: 0, heading: 0, stamina: 1,
-      falls: 0, downFor: 0, jumpWait: 0, dazed: 0, hitWait: 0, ghost: 0, slow: 0, markX: 0, hitsBy: {}, waited: 0, finishedAt: null, events: [],
+      falls: 0, downFor: 0, jumpWait: 0, dazed: 0, hitWait: 0, ghost: 0, slow: 0, wind: 0, markX: 0, hitsBy: {}, waited: 0, finishedAt: null, events: [],
     });
     this.moveObstacles();
     const { amp, offset, phase } = this.gears[0].gait; // blending smooths gear changes; the throttle alone ramps up the start
@@ -115,7 +115,7 @@ export class Racer {
     f[6 + 4] = -up * r(0, 2) - 0.12 * up * w[1];
     f[6 + 5] = -M.yaw * err - 0.15 * M.yaw * w[2];
     const drag = M.drag[this.world] * M.mass;
-    f[6] = -drag * q[0];
+    f[6] = -drag * q[0] + (q[0] < 1.2 ? this.wind * M.mass : 0);
     f[7] = -drag * q[1];
     if (M.scales) {
       const V = data.cvel, P = data.xipos, C = data.subtree_com;
@@ -210,6 +210,8 @@ export class Racer {
     const q = this.data.qpos;
     const broken = !Number.isFinite(q[0]) || Math.abs(q[2]) > 4 || Math.abs(this.data.qvel[0]) > 12; // solver blow-up
     const down = broken || (this.meta.legs > 0 && this.data.xmat[9 + 8] < 0.45); // legless bodies roll as they move
+    // A tailwind builds up behind anyone who gets nowhere, so a wrong gear is slow but never a trap.
+    this.wind = clamp(this.wind + (this.slow > 1.5 ? 1.5 : -0.25) * dt, 0, 2.5);
     if (!down) {
       this.downFor = 0;
       // Full throttle but no progress for three seconds: help it up where it stands.

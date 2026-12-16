@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react'
 import { api, title, request, sound, mute, effect, type Course, type Finish } from './game'
 import { Workshop, Notebook, type Book } from './Workshop'
 import Race from './Race'
-import {Recovery} from './Recovery'
-import {preloadTrack} from './Track'
+import { Recovery } from './Recovery'
+import { preloadTrack } from './Track'
 import { Results } from './Results'
 import { Draw, Riddle, type Art } from './Draw'
 import { Valley, Logo } from './Valley'
@@ -14,7 +14,7 @@ import './physical.css'
 import './responsive.css'
 
 document.title = title
-if (api) void fetch(api + '/health', {signal:AbortSignal.timeout(30000)}).catch(() => {})
+if (api) void fetch(api + '/health', { signal: AbortSignal.timeout(30000) }).catch(() => {})
 const routes = request<Course[]>('/fixtures/riddles.json')
 function App() {
   const [page, show] = useState('title'),
@@ -25,7 +25,25 @@ function App() {
     [book, setBook] = useState<Book>()
   const [art, setArt] = useState<Art>()
   const [result, setResult] = useState<Finish>()
-  function recover(){
+  useEffect(() => {
+    if (!['draw', 'workshop', 'race'].includes(page)) return
+    if (!history.state?.derby) history.pushState({ derby: true }, '')
+    function back() {
+      if (page === 'race') {
+        if (window.confirm('Leave this race? Your racer will stay in the notebook.')) {
+          show('saved')
+          return
+        }
+      } else if (window.confirm('Go back to the clue? Your current drawing will be lost.')) {
+        show('riddle')
+        return
+      }
+      history.pushState({ derby: true }, '')
+    }
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [page])
+  function recover() {
     console.warn('Track interrupted. Returning to the saved notebook.')
     show('recovery')
   }
@@ -42,7 +60,10 @@ function App() {
     effect('bells')
     show('loading')
     let next: Course | undefined
-    if (api) next = await request<Course>(api + '/riddle', undefined, AbortSignal.timeout(900)).catch(()=>undefined)
+    if (api)
+      next = await request<Course>(api + '/riddle', undefined, AbortSignal.timeout(900)).catch(
+        () => undefined,
+      )
     setCourse(next ?? (await routes)[course?.id === 'lake' ? 1 : 0])
     fallback(!api)
     show('riddle')
@@ -133,12 +154,28 @@ function App() {
           }}
         />
       )}
-      {page==='recovery'&&<section className="paper notebook">
-        <header><h1>Coach's notebook</h1><button onClick={()=>show('draw')}>Redraw</button></header>
-        <p role="alert">The track stopped responding. Your racer and gears are safe.</p>
-        <Notebook book={book!} art={art!} archive/>
-        <footer><button onClick={()=>{preloadTrack(true);show('race')}}>Retry race</button></footer>
-      </section>}
+      {(page === 'recovery' || page === 'saved') && (
+        <section className="paper notebook">
+          <header>
+            <h1>Coach's notebook</h1>
+            <button onClick={() => show('draw')}>Redraw</button>
+          </header>
+          {page === 'recovery' && (
+            <p role="alert">The track stopped responding. Your racer and gears are safe.</p>
+          )}
+          <Notebook book={book!} art={art!} archive />
+          <footer>
+            <button
+              onClick={() => {
+                preloadTrack(page === 'recovery')
+                show('race')
+              }}
+            >
+              {page === 'saved' ? 'Race' : 'Retry race'}
+            </button>
+          </footer>
+        </section>
+      )}
       {page === 'race' && (
         <Recovery fallback={<b className="paper">Returning to the notebook...</b>} onFailure={recover}>
           <Race
@@ -153,12 +190,12 @@ function App() {
       )}
       {page === 'results' && (
         <Results
+          riddleId={course!.id}
           book={book!}
           art={art!}
           f={result!}
           again={() => show('draw')}
           next={play}
-          demo={() => fallback(true)}
         />
       )}
     </div>

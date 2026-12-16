@@ -18,8 +18,9 @@ export async function makeDoodleSkin(doodleDataUrl, plan, racer) {
     const t0 = now()
     const art = readDrawing(img)
     if (!art) return null
+    const t1 = now()
     const skin = bind(art, plan || {}, racer)
-    if (skin) skin.report.ms = +(now() - t0).toFixed(1)
+    if (skin) { skin.report.ms = +(now() - t0).toFixed(1); skin.report.readMs = +(t1 - t0).toFixed(1) }
     return skin
   } catch (e) {
     try { console.warn('doodle-skin: no skin,', e) } catch (_) { /* no console */ }
@@ -171,37 +172,53 @@ function readDrawing(img) {
   const second = other ? other.c : mix(main, [0, 0, 0], 0.35)
 
   // close small gaps, fill what the strokes enclose (flood the outside, invert), keep the strokes themselves chunky
-  const rClose = 3.5, dInk = distanceTo(ink, W, H, 1)
+  const dInk = distanceTo(ink, W, H, 1)
   const outside = new Uint8Array(n), stack = new Int32Array(n)
-  let sp = 0
-  const seed = (i) => { if (!outside[i] && dInk[i] > rClose) { outside[i] = 1; stack[sp++] = i } }
-  for (let x = 0; x < W; x++) { seed(x); seed((H - 1) * W + x) }
-  for (let y = 0; y < H; y++) { seed(y * W); seed(y * W + W - 1) }
-  while (sp) {
-    const i = stack[--sp], x = i % W
-    if (x > 0) seed(i - 1)
-    if (x < W - 1) seed(i + 1)
-    if (i >= W) seed(i - W)
-    if (i < n - W) seed(i + W)
-  }
-  const dOut = distanceTo(outside, W, H, 1)
-  const filled = new Uint8Array(n), core = new Uint8Array(n)
-  let inner = 0
-  for (let i = 0; i < n; i++) if (dOut[i] > rClose + 0.5) { filled[i] = 1; if (dInk[i] > 2.5) inner++ }
-  const open = inner < 0.12 * inkCount // nothing much enclosed: open lines or a scribble
-  if (open) {
-    // Open drawing: fill what the strokes nearly surround. A pixel is inside when ink lies ahead in at least 7 of 8 directions.
-    const count = new Uint8Array(n), hit = new Uint8Array(n)
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
-      const o = dy * W + dx, up = o < 0
-      for (let k = 0; k < n; k++) {
-        const i = up ? k : n - 1 - k, x = (i % W) + dx, y = ((i / W) | 0) + dy
-        hit[i] = dInk[i] <= 1.5 || (x >= 0 && x < W && y >= 0 && y < H && hit[i + o]) ? 1 : 0
-        count[i] += hit[i]
-      }
+  const enclose = (r) => {
+    let sp = 0
+    outside.fill(0)
+    const seed = (i) => { if (!outside[i] && dInk[i] > r) { outside[i] = 1; stack[sp++] = i } }
+    for (let x = 0; x < W; x++) { seed(x); seed((H - 1) * W + x) }
+    for (let y = 0; y < H; y++) { seed(y * W); seed(y * W + W - 1) }
+    while (sp) {
+      const i = stack[--sp], x = i % W
+      if (x > 0) seed(i - 1)
+      if (x < W - 1) seed(i + 1)
+      if (i >= W) seed(i - W)
+      if (i < n - W) seed(i + W)
     }
-    for (let i = 0; i < n; i++) if (count[i] >= 7) filled[i] = 1
+    const dOut = distanceTo(outside, W, H, 1), f = new Uint8Array(n)
+    let inside = 0
+    for (let i = 0; i < n; i++) if (dOut[i] > r + 0.5) { f[i] = 1; if (dInk[i] > 2.5) inside++ }
+    return { f, inside }
   }
+  let { f: filled, inside: inner } = enclose(3.5)
+  // How surrounded each pixel is: in how many of 8 directions ink lies ahead.
+  const count = new Uint8Array(n), hit = new Uint8Array(n)
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+    const o = dy * W + dx, up = o < 0
+    for (let k = 0; k < n; k++) {
+      const i = up ? k : n - 1 - k, x = (i % W) + dx, y = ((i / W) | 0) + dy
+      hit[i] = dInk[i] <= 1.5 || (x >= 0 && x < W && y >= 0 && y < H && hit[i + o]) ? 1 : 0
+      count[i] += hit[i]
+    }
+  }
+  let ringed = 0
+  for (let i = 0; i < n; i++) if (count[i] === 8 && dInk[i] > 2.5) ringed++
+  // An outline with gaps surrounds far more than it encloses: close wider gaps until the two agree.
+  const leaky = (inside) => ringed > 2.2 * inside + 0.04 * (W - 2 * pad) * (H - 2 * pad)
+  let open = false
+  if (leaky(inner)) {
+    open = true
+    for (const r of [7, 11]) {
+      const wider = enclose(r)
+      if (!leaky(wider.inside)) { filled = wider.f; inner = wider.inside; open = false; break }
+    }
+  }
+  if (inner < 0.12 * inkCount) open = true // nothing much enclosed: open lines or a scribble
+  // Still open: fill what the strokes nearly surround (ink ahead in at least 7 of the 8 directions).
+  if (open) for (let i = 0; i < n; i++) if (count[i] >= 7) filled[i] = 1
+  const core = new Uint8Array(n)
   inner = 0
   for (let i = 0; i < n; i++) if (filled[i] && dInk[i] > 2.5) { core[i] = 1; inner++ }
   // strokes that enclose something stay as drawn; loose strokes (stick legs, whiskers, scribbles) are thickened
@@ -212,6 +229,7 @@ function readDrawing(img) {
 
   // biggest piece plus the pieces that nearly touch it
   const label = new Int32Array(n), sizes = [0]
+  let sp = 0
   for (let i = 0; i < n; i++) {
     if (!shape[i] || label[i]) continue
     const id = sizes.length
@@ -271,12 +289,43 @@ function readDrawing(img) {
   const tex = canvas(TW, TH), tg = tex.getContext('2d', { willReadFrequently: true })
   tg.drawImage(img, src[0], src[1], src[2], src[3], 0, 0, TW, TH)
   const im = tg.getImageData(0, 0, TW, TH), p = im.data
-  for (let j = 0, i = 0; j < TH; j++) {
+  // Ink coverage per pixel. A soft stroke edge is ink mixed with paper: its coverage is its distance from the
+  // paper colour relative to the strongest ink nearby, and its true colour is found by taking the paper back out.
+  const TN = TW * TH, off = new Float32Array(TN), row = new Float32Array(TN), peak = new Float32Array(TN)
+  const paperRGB = [bg.r, bg.g, bg.b]
+  if (!bg.clear) {
+    for (let i = 0, j = 0; i < TN; i++, j += 4) off[i] = (p[j + 3] / 255) * Math.max(Math.abs(p[j] - bg.r), Math.abs(p[j + 1] - bg.g), Math.abs(p[j + 2] - bg.b)) / 255
+    for (let y = 0; y < TH; y++) for (let x = 0, i = y * TW; x < TW; x++, i++) {
+      let m = off[i]
+      if (x > 0 && off[i - 1] > m) m = off[i - 1]
+      if (x > 1 && off[i - 2] > m) m = off[i - 2]
+      if (x < TW - 1 && off[i + 1] > m) m = off[i + 1]
+      if (x < TW - 2 && off[i + 2] > m) m = off[i + 2]
+      row[i] = m
+    }
+    for (let y = 0; y < TH; y++) for (let x = 0, i = y * TW; x < TW; x++, i++) {
+      let m = row[i]
+      if (y > 0 && row[i - TW] > m) m = row[i - TW]
+      if (y > 1 && row[i - 2 * TW] > m) m = row[i - 2 * TW]
+      if (y < TH - 1 && row[i + TW] > m) m = row[i + TW]
+      if (y < TH - 2 && row[i + 2 * TW] > m) m = row[i + 2 * TW]
+      peak[i] = m
+    }
+  }
+  for (let j = 0, i = 0, t = 0; j < TH; j++) {
     const wy = (j + 0.5) / q
-    for (let k = 0; k < TW; k++, i += 4) {
-      const steep = sample(sideSoft, W, H, (k + 0.5) / q, wy)
-      const e = smooth((steep - 0.55) / 0.6), a = inkAt(p, i, bg) * (1 - smooth((steep - 0.85) / 0.6))
-      for (let c = 0; c < 3; c++) { const base = tint[c] + (edge[c] - tint[c]) * e; p[i + c] = base + (p[i + c] - base) * a }
+    for (let k = 0; k < TW; k++, i += 4, t++) {
+      const steep = sample(sideSoft, W, H, (k + 0.5) / q, wy), e = smooth((steep - 0.55) / 0.6)
+      let a, cover = 1
+      if (bg.clear) a = p[i + 3] / 255
+      else if (peak[t] < 0.06) a = 0
+      else { cover = Math.min(1, off[t] / peak[t]); a = cover * clamp((peak[t] - 0.05) / 0.17, 0, 1) }
+      a *= 1 - smooth((steep - 0.85) / 0.6)
+      for (let c = 0; c < 3; c++) {
+        const base = tint[c] + (edge[c] - tint[c]) * e
+        const ink = cover < 1 && cover > 0.12 ? clamp(paperRGB[c] + (p[i + c] - paperRGB[c]) / cover, 0, 255) : p[i + c]
+        p[i + c] = base + (ink - base) * a
+      }
       p[i + 3] = 255
     }
   }
@@ -532,13 +581,14 @@ function findLegs(art) {
   const at = (x, y) => (y - yHip - 1) * W + x
   for (let y0 = yHip + 1; y0 <= Math.min(yHip + 2, bb.y1); y0++) for (let x0 = bb.x0; x0 <= bb.x1; x0++) {
     if (!shape[y0 * W + x0] || seen[at(x0, y0)]) continue
-    const lo = new Int16Array(legH).fill(W), hi = new Int16Array(legH).fill(-1)
+    const lo = new Int16Array(legH).fill(W), hi = new Int16Array(legH).fill(-1), cnt = new Int16Array(legH)
     let area = 0, bottom = y0
     seen[at(x0, y0)] = 1
     stack.push(x0, y0)
     while (stack.length) {
       const py = stack.pop(), px = stack.pop(), r = py - yHip - 1
       area++
+      cnt[r]++
       if (px < lo[r]) lo[r] = px
       if (px > hi[r]) hi[r] = px
       if (py > bottom) bottom = py
@@ -553,7 +603,10 @@ function findLegs(art) {
     let sum = 0
     for (let r = 0; r < height; r++) sum += (lo[r] + hi[r] + 1) / 2
     const piece = { lo, hi, height, bottom, width, cx: sum / height }
-    if (height >= 0.45 * legH && bottom >= bb.y1 - 0.4 * legH && height >= 1.15 * width) out.legs.push(piece)
+    // a leg is one plain column: a piece that forks (a stick figure's arms and legs, a bird's toes) is not
+    let plain = 0
+    for (let r = 0; r < height; r++) if (cnt[r] >= 0.8 * (hi[r] - lo[r] + 1) && hi[r] - lo[r] + 1 <= 2.2 * width) plain++
+    if (height >= 0.45 * legH && bottom >= bb.y1 - 0.4 * legH && height >= 1.15 * width) { if (plain >= 0.75 * height) out.legs.push(piece) }
     else if (height >= 0.3 * legH && width >= 0.08 * dw && height < 1.15 * width) out.wheels.push(piece)
   }
   return out
@@ -571,13 +624,21 @@ function fitWheels(art, found) {
     if (est.length < 2) continue
     est.sort((a, b) => a - b)
     const r = est[est.length >> 1], cx = p.cx, cy = p.bottom + 1 - r
-    if (r < 0.04 * dw || r > 0.32 * dw) continue
+    if (r < 0.06 * dw || r > 0.32 * dw) continue
+    // round, not square: the piece must follow the circle's arc
+    let off = 0, rows = 0
+    for (let k = 0; k < p.height; k++) {
+      const t = p.height - k - 0.5
+      if (t < 0.15 * p.height || p.hi[k] < p.lo[k]) continue
+      off += Math.abs((p.hi[k] - p.lo[k] + 1) / 2 - Math.sqrt(Math.max(0, 2 * r * t - t * t))); rows++
+    }
+    if (!rows || off / rows > 0.13 * r) continue
     let on = 0
     for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2
       if (sample(art.dInk, art.W, art.H, cx + (r - 2) * Math.cos(a), cy + (r - 2) * Math.sin(a)) < 3.2) on++
     }
-    if (on >= 16) out.push({ cx, cy, r })
+    if (on >= 17) out.push({ cx, cy, r })
   }
   return out
 }
@@ -744,7 +805,7 @@ function bind(art, plan, racer) {
         if (leg) bound.push({ piece, leg, dx: stations[g].x - (cx + s * centre(grp)), side: Math.sign(leg.hip[1]) || (i ? -1 : 1), stretch: legLen / (piece.height * s) })
       }))
       debug.bound = bound.map((q) => [+q.stretch.toFixed(2), +q.dx.toFixed(2)]); debug.s = s
-      if (bound.some((q) => q.stretch > 3 || q.stretch < 0.4 || Math.abs(q.dx) > 0.7 * legLen)) legGroups = null
+      if (bound.some((q) => q.stretch > 2.8 || q.stretch < 0.55 || Math.abs(q.dx) > 0.7 * legLen)) legGroups = null
       else {
         mode = 'legs'
         const depth = thickness(s), band = Math.max(2, 0.14 * found.legH), tol = 2 * mesh.cell + 2
@@ -779,7 +840,7 @@ function bind(art, plan, racer) {
     if (!legGroups) {
       // the drawing rides the torso; clay legs run underneath. Wheels sit over the legs.
       mode = 'rigid'
-      const wheels = group(found.wheels)
+      const discs = fitWheels(art, found), wheels = group(discs)
       const stub = wheels ? clamp(0.3 * legLen, 0.07, 0.2) : clamp(0.45 * legLen, 0.1, 0.32)
       const a = (body.all.x1 - body.all.x0) / dw, b = (body.all.z1 - ground - stub) / dh
       s = Math.max(Math.min(Math.max(a, b), 1.6 * Math.min(a, b)), Math.min(mass, 2.2 * Math.min(a, b)))
@@ -793,7 +854,7 @@ function bind(art, plan, racer) {
         weigh(v, 1, 1)
       }
       // drawn wheels become fat discs on both sides of the body, and roll
-      if (wheels) rolling = fitWheels(art, found).map((d) => ({ ...d, x: cx + sgn * (d.cx - pcx) * s, z: zBottom + (pBottom - d.cy) * s, radius: d.r * s, out: 0.9 * mesh.T * depth + 0.03, angle: 0 }))
+      rolling = discs.map((d) => ({ ...d, x: cx + sgn * (d.cx - pcx) * s, z: zBottom + (pBottom - d.cy) * s, radius: d.r * s, out: 0.9 * mesh.T * depth + 0.03, angle: 0 }))
     }
   }
   for (let v = 0; v < nv; v++) { uv[2 * v] = vx[v] / art.W; uv[2 * v + 1] = 1 - vy[v] / art.H }

@@ -1,5 +1,11 @@
 # Messages for the QA agent (newest first)
 
+## 12:58 Your build is old. Test the live site now
+Use https://doodle-derby-six.vercel.app, which I update after each milestone, instead of your 4290 copy. Block its API calls with your mocks, except for your 6 real drawings.
+1. Retest QA-01 to QA-09 first: several were fixed at 12:41 to 12:55. Mark each one fixed or still open, and put the two lists at the top of BUGS.md.
+2. Then click every control (`COVERAGE.md`) and test what is new: clay reveal and clay racer, two roasts, sounds on hits and falls, recording your own sound, held keys at the start, one ribbon per surface.
+3. Then three full races in a row as a new player.
+
 ## 12:52 Test browsers must use the graphics card
 `swiftshader` draws 3D on the CPU and was the cause of the 100% load. I changed the launch line in your test scripts. Always start Chromium with `{ headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }`, never `swiftshader`. Still one browser at a time, and close it when the check ends.
 

@@ -41,14 +41,20 @@ out = make_skin.remote(doodle_data_url, plan, notes, colors)
 | warm, per creature | 4.3-4.9 s (FLUX 1.3 s, rembg + checks 1.1-1.4 s, SF3D 0.6-1.0 s, export 0.03 s) | 4.9-6.1 s |
 | cold, before the memory snapshot | 87-89 s (58 s of it was importing torch/diffusers from the image) | 94-109 s |
 | cold, the call that creates the snapshot (first call after each deploy) | 22.4-22.7 s (model load 17 s) | 81-161 s |
-| cold, restored from the snapshot | COLD_RESTORED | COLD_RESTORED_WALL |
+| cold, restored from the snapshot (1 sample, 12:59) | 16.4 s (model load 11 s) | 85 s |
+
+The memory snapshot moved the import time out of the function, but most of a cold start is now before my code
+runs: about 69 s of GPU scheduling plus snapshot restore in the one restored sample. So a cold call is only about 15% faster than
+without the snapshot (85 s vs 94-109 s). Plan on about 85 s for the first player after a quiet minute, and about 5 s
+when warm. If cold starts matter more than about $0.03 a minute, the fix is `min_containers=1` during events. I have
+not set that, because the brief says 0.
 
 ### Cost per creature
 
 L40S is $0.000553/s on Modal (memory adds about 5%).
 - Warm (another player within 60 s): about 4.5 s, so **about $0.003 per creature**.
 - Each burst of calls ends with 60 s of idle time before scale-down, about $0.033, shared by everyone in that burst.
-- A lone player on a cold container pays roughly 25-40 s of start-up plus the 60 s tail: **about $0.05-0.06**.
+- A lone player on a cold container pays for the start-up (about 85 s wall; GPU billing starts when the container starts) plus the 60 s tail: **about $0.06-0.08**.
 - My total spend for this work (all builds and roughly ten test runs) was about $2 by my estimate. I did not read Modal's billing page.
 
 ## 2. `clay-skin.js` (three.js, only `three`)
@@ -82,8 +88,9 @@ Binding modes, tried in this order:
    legless bodies, and for vehicles a suspension bounce, a lean out of turns and a squat when speeding up.
 
 Cost: `update()` is 0.01-0.06 ms per creature per frame (a few matrix writes; skinning runs on the GPU).
-Fitting runs once per creature: 12-60 ms warm, and 95-180 ms for the first creature fitted on a cold page (JIT
-warm-up). So fit at race load, not mid-race.
+Fitting runs once per creature: 12-60 ms once the page is warm, and about 150 ms for the first creature on a cold page
+(JIT warm-up). `makeClaySkinAsync` returns the same skin but yields a frame between phases (orient, weights, stretch
+test, build), so no block is longer than about 70 ms. Use it during the countdown.
 Obstacle bodies after `meta.bodies` are ignored, and the live racer is never touched (poses come from a scratch `MjData`).
 
 ## Which creatures look good (my own screenshots, `demo/shots/`)
@@ -98,7 +105,7 @@ Obstacle bodies after `meta.bodies` are ignored, and the live racer is never tou
 | Car (test, plan legs=4, on spider physics) | red clay car with blue wheels | ride / car | **Good.** Drives nose-first with its wheels on the ground, bounces and leans. The wheels do not spin. |
 | Bicycle (test, on penguin physics) | blue bike with a rider | ride / car | OK, reads as a bike being ridden. |
 | Snowman (test, on penguin physics) | two-ball snowman with hat | ride / waddle | Good. |
-| Fish (test, on snake physics) | first try: fish on a pedestal with stubby legs | ride / waddle | **Weak.** The prompt grew legs and a stand. Fixed in the prompt (no stand or pedestal): FISH_RESULT |
+| Fish (test, on snake physics) | first try: a fish on a pedestal with stubby legs; second try (no-pedestal prompt): no pedestal, but it stands on two leg-like fins | ride / waddle | **Weak.** It reads as a fish, but a walking one. This Quick Draw fish has strokes under its body that FLUX keeps turning into legs. A stronger wording ("marks under the body are fins") is written but not deployed, because the main app is already calling the function. |
 
 Known weak spots: facing relies on SF3D's axis convention plus a head-height guess, so a doodle whose tail is higher
 than its head can face backwards in legs mode (vehicles skip the head guess). Wheels do not spin. The fit thresholds

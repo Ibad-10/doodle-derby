@@ -331,7 +331,7 @@ function rideMaterial(src, uniforms, style) {
  * opts.guess: what the player drew (wheels -> car ride). opts.mode: force 'legs' | 'chain' | 'ride'.
  * opts.forwardAngle: override the auto facing (radians about y, GLB axes). opts.limits: override LIMITS.
  */
-export function fitClaySkin(gltfScene, racer, opts = {}) {
+function* fitSteps(gltfScene, racer, opts = {}) {
   const t0 = performance.now()
   const lim = { ...LIMITS, ...(opts.limits || {}) }
   const report = { ok: false, mode: '', style: '', reason: '', metrics: {}, ms: 0 }
@@ -347,6 +347,7 @@ export function fitClaySkin(gltfScene, racer, opts = {}) {
   for (const g of geoms) { P.set(g.attributes.position.array.subarray(0, 3 * g.attributes.position.count), off); off += 3 * g.attributes.position.count }
   for (let i = 0; i < P.length; i++) if (!Number.isFinite(P[i])) return broken('mesh has invalid vertex positions')
 
+  yield
   const nb = creatureBodies(racer)
   const { rest, poses } = physicsPoses(racer)
   const body = describeBody(racer, rest, nb)
@@ -383,7 +384,7 @@ export function fitClaySkin(gltfScene, racer, opts = {}) {
     }
     return edges
   }
-  const every = Math.max(1, Math.round(n / 3000)) // ~3k triangles is plenty for a 99th percentile
+  const every = Math.max(1, Math.round(n / 2500)) // ~2.5k triangles is plenty for a 99th percentile
 
   // 2. try to bend with the skeleton
   let bind = null, why = ''
@@ -394,7 +395,9 @@ export function fitClaySkin(gltfScene, racer, opts = {}) {
     const sz = clamp(ps.z / ms.z, 0.6 * Math.sqrt(sx * sy), 1.6 * Math.sqrt(sx * sy))
     const aspect = Math.max(sx, sy, sz) / Math.min(sx, sy, sz)
     const PM = placed(sx, sy, sz), Q = applyTo(PM), ground = body.box.min.y
+    yield
     const W = legWeights(Q, n, body, ground)
+    yield
     let low = 0, stray = 0
     const share = body.legs.map(() => 0)
     for (let v = 0; v < n; v++) {
@@ -417,13 +420,16 @@ export function fitClaySkin(gltfScene, racer, opts = {}) {
     // match length; a raised head may stand above the flat physics chain instead of being squashed
     const sx = ps.x / ms.x, sy = clamp(ps.y / ms.y, 0.6 * sx, sx), sz = clamp(ps.z / ms.z, 0.6 * Math.sqrt(sx * sy), 1.6 * Math.sqrt(sx * sy))
     const PM = placed(sx, sy, sz), Q = applyTo(PM)
+    yield
     const W = chainWeights(Q, n, body, rest)
+    yield
     const st = stretchMetric(Q, edgesOf(every), W.idx, W.w, restInv, poses.length ? poses : [rest], nb)
     report.metrics.stretch = st
     if (st.p99 > lim.stretchP99 || st.frac_gt_1_6 > lim.stretchFrac) why = `clay would stretch too much when the body bends (p99 ${st.p99}x)`
     else bind = { mode: 'chain', Q, W, M: PM }
   } else why = wheeled ? 'a vehicle rides on the torso' : body.legs.length ? 'skeleton binding not tried' : 'short legless body rides on the torso'
   report.reason = bind ? '' : why
+  yield
 
   // 3. build the scene objects. object3D is in MuJoCo axes; `inner` turns the race-space (y up) work into z up.
   const object3D = new THREE.Group()
@@ -547,10 +553,34 @@ export function fitClaySkin(gltfScene, racer, opts = {}) {
   return done({ object3D, update, dispose, report })
 }
 
+/** Fit and bind in one go. Returns { skin, report }; skin is null only for a broken mesh. */
+export function fitClaySkin(gltfScene, racer, opts) {
+  const it = fitSteps(gltfScene, racer, opts)
+  let r
+  while (!(r = it.next()).done);
+  return r.value
+}
+
 /** { object3D (MuJoCo axes), update(), dispose(), report } or null when the GLB has no usable mesh. */
 export function makeClaySkin(gltfScene, racer, opts) {
   try {
     return fitClaySkin(gltfScene, racer, opts).skin
+  } catch (e) {
+    console.warn('clay-skin: kept the plain body', e)
+    return null
+  }
+}
+
+/**
+ * Same as makeClaySkin, but gives the browser a frame between fitting phases (orient, weights, stretch test, build),
+ * so no single block of main-thread work is long even on a cold page.
+ */
+export async function makeClaySkinAsync(gltfScene, racer, opts) {
+  try {
+    const it = fitSteps(gltfScene, racer, opts)
+    let r
+    while (!(r = it.next()).done) await new Promise((res) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => res()) : setTimeout(res, 0)))
+    return r.value.skin
   } catch (e) {
     console.warn('clay-skin: kept the plain body', e)
     return null

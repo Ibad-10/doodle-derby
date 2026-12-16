@@ -129,6 +129,7 @@ function readDrawing(img) {
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height
   if (!iw || !ih) return null
 
+  const T = [], mark = (k) => T.push(k, +now().toFixed(1)); mark('start')
   // coarse pass: paper colour and where the ink is
   const A = 128
   let c = canvas(A, A), g = c.getContext('2d', { willReadFrequently: true })
@@ -171,38 +172,60 @@ function readDrawing(img) {
   const other = ranked.find((b) => far(b.c, main) > 110 && b.n > 0.05 * ranked[0].n)
   const second = other ? other.c : mix(main, [0, 0, 0], 0.35)
 
+  mark('ink')
   // close small gaps, fill what the strokes enclose (flood the outside, invert), keep the strokes themselves chunky
-  const rClose = 3.5, dInk = distanceTo(ink, W, H, 1)
+  const dInk = distanceTo(ink, W, H, 1)
   const outside = new Uint8Array(n), stack = new Int32Array(n)
-  let sp = 0
-  const seed = (i) => { if (!outside[i] && dInk[i] > rClose) { outside[i] = 1; stack[sp++] = i } }
-  for (let x = 0; x < W; x++) { seed(x); seed((H - 1) * W + x) }
-  for (let y = 0; y < H; y++) { seed(y * W); seed(y * W + W - 1) }
-  while (sp) {
-    const i = stack[--sp], x = i % W
-    if (x > 0) seed(i - 1)
-    if (x < W - 1) seed(i + 1)
-    if (i >= W) seed(i - W)
-    if (i < n - W) seed(i + W)
+  const enclose = (r) => {
+    let sp = 0
+    outside.fill(0)
+    const seed = (i) => { if (!outside[i] && dInk[i] > r) { outside[i] = 1; stack[sp++] = i } }
+    for (let x = 0; x < W; x++) { seed(x); seed((H - 1) * W + x) }
+    for (let y = 0; y < H; y++) { seed(y * W); seed(y * W + W - 1) }
+    while (sp) {
+      const i = stack[--sp], x = i % W
+      if (x > 0) seed(i - 1)
+      if (x < W - 1) seed(i + 1)
+      if (i >= W) seed(i - W)
+      if (i < n - W) seed(i + W)
+    }
+    const dOut = distanceTo(outside, W, H, 1), f = new Uint8Array(n)
+    let inside = 0
+    for (let i = 0; i < n; i++) if (dOut[i] > r + 0.5) { f[i] = 1; if (dInk[i] > 2.5) inside++ }
+    return { f, inside }
   }
-  const dOut = distanceTo(outside, W, H, 1)
-  const filled = new Uint8Array(n), core = new Uint8Array(n)
-  let inner = 0
-  for (let i = 0; i < n; i++) if (dOut[i] > rClose + 0.5) { filled[i] = 1; if (dInk[i] > 2.5) inner++ }
-  const open = inner < 0.12 * inkCount // nothing much enclosed: open lines or a scribble
-  if (open) {
-    // Open drawing: fill what the strokes nearly surround. A pixel is inside when ink lies ahead in at least 7 of 8 directions.
-    const count = new Uint8Array(n), hit = new Uint8Array(n)
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
-      const o = dy * W + dx, up = o < 0
-      for (let k = 0; k < n; k++) {
-        const i = up ? k : n - 1 - k, x = (i % W) + dx, y = ((i / W) | 0) + dy
-        hit[i] = dInk[i] <= 1.5 || (x >= 0 && x < W && y >= 0 && y < H && hit[i + o]) ? 1 : 0
-        count[i] += hit[i]
+  let { f: filled, inside: inner } = enclose(3.5)
+  // How surrounded each pixel is: in how many of 8 directions ink lies ahead.
+  const count = new Uint8Array(n), hit = new Uint8Array(n), onInk = new Uint8Array(n)
+  for (let i = 0; i < n; i++) if (dInk[i] <= 1.5) onInk[i] = 1
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+    // sweep against the direction, so the pixel ahead is already known
+    const o = dy * W + dx, ys = dy > 0 ? -1 : 1, xs = dx > 0 ? -1 : 1
+    for (let yy = 0, y = dy > 0 ? H - 1 : 0; yy < H; yy++, y += ys) {
+      const rowAhead = y + dy >= 0 && y + dy < H
+      for (let xx = 0, x = dx > 0 ? W - 1 : 0; xx < W; xx++, x += xs) {
+        const i = y * W + x, h = onInk[i] || (rowAhead && x + dx >= 0 && x + dx < W && hit[i + o]) ? 1 : 0
+        hit[i] = h
+        count[i] += h
       }
     }
-    for (let i = 0; i < n; i++) if (count[i] >= 7) filled[i] = 1
   }
+  let ringed = 0
+  for (let i = 0; i < n; i++) if (count[i] === 8 && dInk[i] > 2.5) ringed++
+  // An outline with gaps surrounds far more than it encloses: close wider gaps until the two agree.
+  const leaky = (inside) => ringed > 2.2 * inside + 0.04 * (W - 2 * pad) * (H - 2 * pad)
+  let open = false
+  if (leaky(inner)) {
+    open = true
+    for (const r of [7, 11]) {
+      const wider = enclose(r)
+      if (!leaky(wider.inside)) { filled = wider.f; inner = wider.inside; open = false; break }
+    }
+  }
+  if (inner < 0.12 * inkCount) open = true // nothing much enclosed: open lines or a scribble
+  // Still open: fill what the strokes nearly surround (ink ahead in at least 7 of the 8 directions).
+  if (open) for (let i = 0; i < n; i++) if (count[i] >= 7) filled[i] = 1
+  const core = new Uint8Array(n)
   inner = 0
   for (let i = 0; i < n; i++) if (filled[i] && dInk[i] > 2.5) { core[i] = 1; inner++ }
   // strokes that enclose something stay as drawn; loose strokes (stick legs, whiskers, scribbles) are thickened
@@ -211,8 +234,10 @@ function readDrawing(img) {
   const shape = new Uint8Array(n)
   for (let i = 0; i < n; i++) if (filled[i] || dInk[i] <= 1.3 || (dInk[i] <= thick && (!dCore || dCore[i] > thick + 3))) shape[i] = 1
 
+  mark('fill')
   // biggest piece plus the pieces that nearly touch it
   const label = new Int32Array(n), sizes = [0]
+  let sp = 0
   for (let i = 0; i < n; i++) {
     if (!shape[i] || label[i]) continue
     const id = sizes.length
@@ -246,10 +271,12 @@ function readDrawing(img) {
   }
   if (area < 40) return null
 
+  mark('pieces')
   // depth field: distance to the outline, lightly smoothed; and the plush body it implies
   const D = boxBlur(distanceTo(shape, W, H, 0), W, H, 1)
   const B = balloon(D, W, H)
 
+  mark('balloon')
   // colours: a clear tint of the main colour for the faces, the main colour itself for the sides
   const hi = Math.max(main[0], main[1], main[2]), lo = Math.min(main[0], main[1], main[2])
   const grey = hi < 80 && hi - lo < 0.35 * hi // black or grey ink has no colour of its own: use warm felt
@@ -267,6 +294,7 @@ function readDrawing(img) {
   }
   const sideSoft = boxBlur(side, W, H, 1)
 
+  mark('side')
   // texture: the player's strokes over those colours
   const q = Math.min(640 / Math.max(W, H), 4), TW = Math.round(W * q), TH = Math.round(H * q)
   const tex = canvas(TW, TH), tg = tex.getContext('2d', { willReadFrequently: true })
@@ -295,26 +323,35 @@ function readDrawing(img) {
       peak[i] = m
     }
   }
+  // steepness 0..2 in 256 steps: share of the side colour, and how much ink survives
+  const sideAt = new Float32Array(257), inkAt2 = new Float32Array(257)
+  for (let k = 0; k <= 256; k++) { sideAt[k] = smooth((k / 128 - 0.55) / 0.6); inkAt2[k] = 1 - smooth((k / 128 - 0.85) / 0.6) }
+  const xi = new Int32Array(TW), xf = new Float32Array(TW)
+  for (let k = 0; k < TW; k++) { const x = clamp((k + 0.5) / q - 0.5, 0, W - 1.001); xi[k] = x | 0; xf[k] = x - xi[k] }
+  const [t0, t1, t2] = tint, [e0, e1, e2] = edge, [p0, p1, p2] = paperRGB, S = sideSoft
   for (let j = 0, i = 0, t = 0; j < TH; j++) {
-    const wy = (j + 0.5) / q
+    const y = clamp((j + 0.5) / q - 0.5, 0, H - 1.001), yi = y | 0, fy = y - yi, r0 = yi * W, r1 = r0 + W
     for (let k = 0; k < TW; k++, i += 4, t++) {
-      const steep = sample(sideSoft, W, H, (k + 0.5) / q, wy), e = smooth((steep - 0.55) / 0.6)
-      let a, cover = 1
-      if (bg.clear) a = p[i + 3] / 255
-      else if (peak[t] < 0.06) a = 0
-      else { cover = Math.min(1, off[t] / peak[t]); a = cover * clamp((peak[t] - 0.05) / 0.17, 0, 1) }
-      a *= 1 - smooth((steep - 0.85) / 0.6)
-      for (let c = 0; c < 3; c++) {
-        const base = tint[c] + (edge[c] - tint[c]) * e
-        const ink = cover < 1 && cover > 0.12 ? clamp(paperRGB[c] + (p[i + c] - paperRGB[c]) / cover, 0, 255) : p[i + c]
-        p[i + c] = base + (ink - base) * a
-      }
+      const a0 = xi[k], fx = xf[k]
+      const steep = (S[r0 + a0] * (1 - fx) + S[r0 + a0 + 1] * fx) * (1 - fy) + (S[r1 + a0] * (1 - fx) + S[r1 + a0 + 1] * fx) * fy
+      const u = steep >= 2 ? 256 : (steep * 128) | 0, keep = inkAt2[u], alpha = p[i + 3]
       p[i + 3] = 255
+      if (keep === 0) { p[i] = e0; p[i + 1] = e1; p[i + 2] = e2; continue } // the side, or outside the shape
+      const e = sideAt[u], b0 = t0 + (e0 - t0) * e, b1 = t1 + (e1 - t1) * e, b2 = t2 + (e2 - t2) * e
+      let a = 0, cover = 1
+      if (bg.clear) a = alpha / 255
+      else if (peak[t] >= 0.06) { cover = Math.min(1, off[t] / peak[t]); a = cover * Math.min(1, (peak[t] - 0.05) / 0.17) }
+      a *= keep
+      if (a <= 0) { p[i] = b0; p[i + 1] = b1; p[i + 2] = b2; continue }
+      let r = p[i], g = p[i + 1], b = p[i + 2]
+      if (cover < 1 && cover > 0.12) { const v = 1 / cover; r = clamp(p0 + (r - p0) * v, 0, 255); g = clamp(p1 + (g - p1) * v, 0, 255); b = clamp(p2 + (b - p2) * v, 0, 255) }
+      p[i] = b0 + (r - b0) * a; p[i + 1] = b1 + (g - b1) * a; p[i + 2] = b2 + (b - b2) * a
     }
   }
   tg.putImageData(im, 0, 0)
 
-  return { W, H, L, shape, D, B, dInk, bb, area, open, grey, main, second, tint, edge, tex, img, src, bg }
+  mark('texture')
+  return { T, W, H, L, shape, D, B, dInk, bb, area, open, grey, main, second, tint, edge, tex, img, src, bg }
 }
 
 /**
@@ -564,13 +601,14 @@ function findLegs(art) {
   const at = (x, y) => (y - yHip - 1) * W + x
   for (let y0 = yHip + 1; y0 <= Math.min(yHip + 2, bb.y1); y0++) for (let x0 = bb.x0; x0 <= bb.x1; x0++) {
     if (!shape[y0 * W + x0] || seen[at(x0, y0)]) continue
-    const lo = new Int16Array(legH).fill(W), hi = new Int16Array(legH).fill(-1)
+    const lo = new Int16Array(legH).fill(W), hi = new Int16Array(legH).fill(-1), cnt = new Int16Array(legH)
     let area = 0, bottom = y0
     seen[at(x0, y0)] = 1
     stack.push(x0, y0)
     while (stack.length) {
       const py = stack.pop(), px = stack.pop(), r = py - yHip - 1
       area++
+      cnt[r]++
       if (px < lo[r]) lo[r] = px
       if (px > hi[r]) hi[r] = px
       if (py > bottom) bottom = py
@@ -585,7 +623,10 @@ function findLegs(art) {
     let sum = 0
     for (let r = 0; r < height; r++) sum += (lo[r] + hi[r] + 1) / 2
     const piece = { lo, hi, height, bottom, width, cx: sum / height }
-    if (height >= 0.45 * legH && bottom >= bb.y1 - 0.4 * legH && height >= 1.15 * width) out.legs.push(piece)
+    // a leg is one plain column: a piece that forks (a stick figure's arms and legs, a bird's toes) is not
+    let plain = 0
+    for (let r = 0; r < height; r++) if (cnt[r] >= 0.8 * (hi[r] - lo[r] + 1) && hi[r] - lo[r] + 1 <= 2.2 * width) plain++
+    if (height >= 0.45 * legH && bottom >= bb.y1 - 0.4 * legH && height >= 1.15 * width) { if (plain >= 0.75 * height) out.legs.push(piece) }
     else if (height >= 0.3 * legH && width >= 0.08 * dw && height < 1.15 * width) out.wheels.push(piece)
   }
   return out
@@ -603,13 +644,21 @@ function fitWheels(art, found) {
     if (est.length < 2) continue
     est.sort((a, b) => a - b)
     const r = est[est.length >> 1], cx = p.cx, cy = p.bottom + 1 - r
-    if (r < 0.04 * dw || r > 0.32 * dw) continue
+    if (r < 0.06 * dw || r > 0.32 * dw) continue
+    // round, not square: the piece must follow the circle's arc
+    let off = 0, rows = 0
+    for (let k = 0; k < p.height; k++) {
+      const t = p.height - k - 0.5
+      if (t < 0.15 * p.height || p.hi[k] < p.lo[k]) continue
+      off += Math.abs((p.hi[k] - p.lo[k] + 1) / 2 - Math.sqrt(Math.max(0, 2 * r * t - t * t))); rows++
+    }
+    if (!rows || off / rows > 0.13 * r) continue
     let on = 0
     for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2
       if (sample(art.dInk, art.W, art.H, cx + (r - 2) * Math.cos(a), cy + (r - 2) * Math.sin(a)) < 3.2) on++
     }
-    if (on >= 16) out.push({ cx, cy, r })
+    if (on >= 17) out.push({ cx, cy, r })
   }
   return out
 }
@@ -710,7 +759,7 @@ function bind(art, plan, racer) {
   }
   const mass = 1.05 / Math.sqrt(dw * dh) // metres per pixel that give every toy a similar visual size
   let mode, s, cx, clay = null, tuck = null, spine = null, rolling = []
-  const debug = { box: body.all, dw, dh }
+  const debug = { box: body.all, dw, dh, T: art.T }
 
   if (legless) {
     mode = 'chain'
@@ -776,7 +825,7 @@ function bind(art, plan, racer) {
         if (leg) bound.push({ piece, leg, dx: stations[g].x - (cx + s * centre(grp)), side: Math.sign(leg.hip[1]) || (i ? -1 : 1), stretch: legLen / (piece.height * s) })
       }))
       debug.bound = bound.map((q) => [+q.stretch.toFixed(2), +q.dx.toFixed(2)]); debug.s = s
-      if (bound.some((q) => q.stretch > 3 || q.stretch < 0.4 || Math.abs(q.dx) > 0.7 * legLen)) legGroups = null
+      if (bound.some((q) => q.stretch > 2.8 || q.stretch < 0.55 || Math.abs(q.dx) > 0.7 * legLen)) legGroups = null
       else {
         mode = 'legs'
         const depth = thickness(s), band = Math.max(2, 0.14 * found.legH), tol = 2 * mesh.cell + 2
@@ -811,7 +860,7 @@ function bind(art, plan, racer) {
     if (!legGroups) {
       // the drawing rides the torso; clay legs run underneath. Wheels sit over the legs.
       mode = 'rigid'
-      const wheels = group(found.wheels)
+      const discs = fitWheels(art, found), wheels = group(discs)
       const stub = wheels ? clamp(0.3 * legLen, 0.07, 0.2) : clamp(0.45 * legLen, 0.1, 0.32)
       const a = (body.all.x1 - body.all.x0) / dw, b = (body.all.z1 - ground - stub) / dh
       s = Math.max(Math.min(Math.max(a, b), 1.6 * Math.min(a, b)), Math.min(mass, 2.2 * Math.min(a, b)))
@@ -825,7 +874,7 @@ function bind(art, plan, racer) {
         weigh(v, 1, 1)
       }
       // drawn wheels become fat discs on both sides of the body, and roll
-      if (wheels) rolling = fitWheels(art, found).map((d) => ({ ...d, x: cx + sgn * (d.cx - pcx) * s, z: zBottom + (pBottom - d.cy) * s, radius: d.r * s, out: 0.9 * mesh.T * depth + 0.03, angle: 0 }))
+      rolling = discs.map((d) => ({ ...d, x: cx + sgn * (d.cx - pcx) * s, z: zBottom + (pBottom - d.cy) * s, radius: d.r * s, out: 0.9 * mesh.T * depth + 0.03, angle: 0 }))
     }
   }
   for (let v = 0; v < nv; v++) { uv[2 * v] = vx[v] / art.W; uv[2 * v + 1] = 1 - vy[v] / art.H }

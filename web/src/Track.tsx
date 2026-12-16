@@ -6,18 +6,26 @@ import type { Racer } from './sim.js'
 import type { Creature } from './game'
 import { Night } from './Night'
 import type { Model } from './Toy'
-import {useClay} from './Sculpture'
+import { useClay } from './Sculpture'
 import { lane } from './Snowplay'
 
 const half = Math.PI / 2
-export function preloadTrack(retry=false) {
-  for(const name of ['cabin-fence','snow-pile','tree-snow-a','tree-decorated-snow','snowman-hat','lantern','present-a-cube']){
-    const path=`/assets/${name}.glb`
-    if(retry)useGLTF.clear(path)
+export function preloadTrack(retry = false) {
+  for (const name of [
+    'cabin-fence',
+    'snow-pile',
+    'tree-snow-a',
+    'tree-decorated-snow',
+    'snowman-hat',
+    'lantern',
+    'present-a-cube',
+  ]) {
+    const path = `/assets/${name}.glb`
+    if (retry) useGLTF.clear(path)
     useGLTF.preload(path)
   }
-  const studio={files:'/assets/studio.hdr'}
-  if(retry)useEnvironment.clear(studio)
+  const studio = { files: '/assets/studio.hdr' }
+  if (retry) useEnvironment.clear(studio)
   useEnvironment.preload(studio)
 }
 const pose = new T.Matrix4()
@@ -117,7 +125,7 @@ function Bib({ url, radius, length }: { url: string; radius: number; length: num
 }
 export function Clay({
   r,
-  skin:doodle,
+  skin: doodle,
   c,
   index,
   still,
@@ -133,7 +141,15 @@ export function Clay({
   const root = useRef<T.Group>(null!),
     body = useRef<T.Group>(null!)
   const shapes = useMemo(() => r.shapes(), [r])
-  const skin=useClay(c,r)??doodle
+  const skin = useClay(c, r) ?? doodle
+  useEffect(() => {
+    if (!index)
+      console.info(
+        'Player body:',
+        !skin ? 'plain clay' : skin === doodle ? 'puffed drawing' : 'clay sculpture',
+        skin?.report.mode,
+      )
+  }, [skin, index, doodle])
   const normal = useMemo(clayPrint, [])
   useEffect(() => () => normal.dispose(), [normal])
   const scarf = useRef<T.Mesh>(null!)
@@ -155,7 +171,10 @@ export function Clay({
       landing.squash *= Math.exp(-14 * dt)
     }
     root.current.position.y = y - r.y
-    if(skin){skin.update();return}
+    if (skin) {
+      skin.update()
+      return
+    }
     shapes.forEach(({ geom }, i) => {
       const g = body.current.children[i],
         j = geom * 9
@@ -185,53 +204,56 @@ export function Clay({
     <>
       <group ref={root}>
         {/* Keep all poses in the simulator's z-up basis. */}
-        {skin ? <primitive object={skin.object3D} dispose={null}/> :
-        <group ref={body}>
-          {shapes.map((s, i) => {
-            const radius = Math.max(0.077, s.radius * (s === head ? 1.92 : s.body === 1 ? 1.62 : 1.83))
-            return (
-              <group key={s.geom}>
-                <mesh castShadow receiveShadow rotation-x={half}>
-                  {s.kind === 'sphere' ? (
-                    <sphereGeometry args={[radius, 20, 16]} />
-                  ) : (
-                    <capsuleGeometry args={[radius, s.halfLength * 2, 6, 14]} />
+        {skin ? (
+          <primitive object={skin.object3D} dispose={null} />
+        ) : (
+          <group ref={body}>
+            {shapes.map((s, i) => {
+              const radius = Math.max(0.077, s.radius * (s === head ? 1.92 : s.body === 1 ? 1.62 : 1.83))
+              return (
+                <group key={s.geom}>
+                  <mesh castShadow receiveShadow rotation-x={half}>
+                    {s.kind === 'sphere' ? (
+                      <sphereGeometry args={[radius, 20, 16]} />
+                    ) : (
+                      <capsuleGeometry args={[radius, s.halfLength * 2, 6, 14]} />
+                    )}
+                    <meshStandardMaterial
+                      normalMap={normal}
+                      normalScale={[0.54, 0.54]}
+                      color={c.colors[i % c.colors.length] || '#df7042'}
+                      roughness={0.84}
+                    />
+                  </mesh>
+                  {s === head && (
+                    <group scale={radius} rotation-y={s.kind === 'sphere' ? 0 : half}>
+                      <Face r={r} c={c} still={still} />
+                    </group>
                   )}
-                  <meshStandardMaterial
-                    normalMap={normal}
-                    normalScale={[0.54, 0.54]}
-                    color={c.colors[i % c.colors.length] || '#df7042'}
-                    roughness={0.84}
-                  />
-                </mesh>
-                {s === head && (
-                  <group scale={radius} rotation-y={s.kind === 'sphere' ? 0 : half}>
-                    <Face r={r} c={c} still={still} />
-                  </group>
-                )}
-                {i === 0 && !index && c.doodle && (
-                  <Bib url={c.doodle} radius={radius} length={s.halfLength} />
-                )}
-                {i === 0 && s.radius > 0.12 && (
-                  <group position-z={-s.halfLength * 0.7}>
-                    <mesh>
-                      <torusGeometry args={[radius, 0.052, 8, 24]} />
-                      <meshStandardMaterial color={index ? '#fed475' : '#df1f37'} />
-                    </mesh>
-                    <mesh position-z={0.045}>
-                      <torusGeometry args={[radius, 0.046, 8, 24]} />
-                      <meshStandardMaterial color="#ffefbd" />
-                    </mesh>
-                    <mesh ref={scarf} position={[-radius, -radius * 0.56, 0.19]}>
-                      <boxGeometry args={[0.05, 0.15, 0.45]} />
-                      <meshStandardMaterial color={index ? '#fed475' : '#df1f37'} />
-                    </mesh>
-                  </group>
-                )}
-              </group>
-            )
-          })}
-        </group>}
+                  {i === 0 && !index && c.doodle && (
+                    <Bib url={c.doodle} radius={radius} length={s.halfLength} />
+                  )}
+                  {i === 0 && s.radius > 0.12 && (
+                    <group position-z={-s.halfLength * 0.7}>
+                      <mesh>
+                        <torusGeometry args={[radius, 0.052, 8, 24]} />
+                        <meshStandardMaterial color={index ? '#fed475' : '#df1f37'} />
+                      </mesh>
+                      <mesh position-z={0.045}>
+                        <torusGeometry args={[radius, 0.046, 8, 24]} />
+                        <meshStandardMaterial color="#ffefbd" />
+                      </mesh>
+                      <mesh ref={scarf} position={[-radius, -radius * 0.56, 0.19]}>
+                        <boxGeometry args={[0.05, 0.15, 0.45]} />
+                        <meshStandardMaterial color={index ? '#fed475' : '#df1f37'} />
+                      </mesh>
+                    </group>
+                  )}
+                </group>
+              )
+            })}
+          </group>
+        )}
       </group>
     </>
   )
@@ -539,12 +561,23 @@ export function Track({ r }: { r: Racer }) {
           length={len + (i ? 0 : 8) + (r.edges[i] === end ? 6 : 0)}
         />
       ))}
-      <FinishGate end={end} />
+      <FinishGate end={end} r={r} />
     </>
   )
 }
-function FinishGate({ end }: { end: number }) {
+function FinishGate({ end, r }: { end: number; r: Racer }) {
   const ref = useRef<T.InstancedMesh>(null!)
+  const matrix = useMemo(() => new T.Matrix4(), [])
+  useFrame(() => {
+    // Leave the finish stripe and banner intact as the near post passes the lens.
+    const width = 0.23 * T.MathUtils.smoothstep(end - r.x, 0.6, 3)
+    for (let i = 0; i < 12; i++)
+      ref.current.setMatrixAt(
+        60 + i,
+        matrix.makeScale(width, width, 0.33).setPosition(end, -3.95, 0.165 + i * 0.33),
+      )
+    ref.current.instanceMatrix.needsUpdate = true
+  })
   useLayoutEffect(() => {
     const m = new T.Matrix4(),
       color = new T.Color(),

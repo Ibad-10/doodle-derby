@@ -50,6 +50,7 @@ The race runs in your browser with the same MuJoCo version that Modal trains wit
 - The three rivals are computer players, marked CPU. They were trained on Modal in the same way, from real Quick, Draw! doodles.
 - Legs swing to a learned rhythm. The creature does not see obstacles, so steering and jumping are up to you.
 - The simulator adds some balance help, or most doodles would fall over at once.
+- A racer that gets nowhere for over a second feels a growing tailwind, so a wrong gear is slow but never a dead end.
 - A car gets short legs. Wheels would make every track the same.
 - Race times come from the browser. The server rejects impossible ones, but it cannot prove the rest.
 - There are daily and hourly limits on training and voices, because the game is public.

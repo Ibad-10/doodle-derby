@@ -12,9 +12,12 @@ const server = await createServer({
   define: { 'import.meta.env.VITE_API_URL': JSON.stringify(mock ? '/mock' : '') },
 })
 await server.listen()
-const browser = await chromium.launch({ headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] })
+const browser = await chromium.launch({
+  headless: true,
+  args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'],
+})
 try {
-  const p = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor:1 })
+  const p = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 })
   const errors = []
   const submissions = []
   if (mock) {
@@ -23,7 +26,7 @@ try {
     await p.route('**/mock/**', (route) => {
       const req = route.request()
       const path = new URL(req.url()).pathname
-      if(path.startsWith('/mock/sound')||path==='/mock/speak')return route.fulfill({status:429})
+      if (path.startsWith('/mock/sound') || path === '/mock/speak') return route.fulfill({ status: 429 })
       if (path === '/mock/health') return route.fulfill({ json: { ok: true } })
       if (path === '/mock/riddle') return route.abort()
       if (path === '/mock/creatures') {
@@ -132,12 +135,15 @@ try {
     await p.waitForTimeout(6000)
     await shot('jobs')
     await p.getByText('Your gears').waitFor()
+    assert.equal(await p.locator('.ribbon').count(), 2)
+    await p.getByText(/1,344 attempts/).waitFor()
     await shot('gears')
     await click('Race')
     await p.locator('.surface').waitFor()
     await p.locator('.count').waitFor({ state: 'detached', timeout: 60000 })
+    await p.locator('.toss:enabled').waitFor()
     await p.keyboard.press('f')
-    await p.locator('.toss').filter({hasText:'x2'}).waitFor()
+    await p.locator('.toss').filter({ hasText: 'x2' }).waitFor()
     console.log('Threw a snowball')
     await p.keyboard.down('w')
     await shot('race')
@@ -155,7 +161,7 @@ try {
     await click("Coach's notebook")
     await click('Back to results')
     await click('Redraw and rematch')
-    await p.getByText('Draw your racer').waitFor()
+    await p.locator('.sheet canvas').waitFor()
     await p.setViewportSize({ width: 390, height: 844 })
     await shot('phone-draw')
     await p.reload()

@@ -20,8 +20,10 @@ const url = async (name) => {
   return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob) })
 }
 let list = [
-  ...rivals.map((c) => ({ name: c.guess, creature: c, doodle: c.doodle })),
-  ...(await Promise.all([['car', 'camel'], ['snowman', 'penguin'], ['fish', 'snake'], ['horse', 'camel'], ['table', 'camel'], ['scribble', 'spider']]
+  ...(qs.get('set') === 'b' ? [] : rivals.map((c) => ({ name: c.guess, creature: c, doodle: c.doodle }))),
+  ...(await Promise.all((qs.get('set') === 'b'
+    ? [['dog', 'camel'], ['cat', 'penguin'], ['person', 'penguin'], ['house', 'camel'], ['sofa', 'camel'], ['bird', 'penguin'], ['octopus', 'spider'], ['gapcar', 'camel'], ['blob', 'snake'], ['tiny', 'penguin'], ['rocket', 'snake']]
+    : [['car', 'camel'], ['snowman', 'penguin'], ['fish', 'snake'], ['horse', 'camel'], ['table', 'camel'], ['scribble', 'spider']])
     .map(async ([name, on]) => ({ name, creature: rival(on), doodle: await url(name) })))),
 ]
 if (only) list = list.filter((e) => only.includes(e.name))
