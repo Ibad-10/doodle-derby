@@ -88,8 +88,9 @@ export async function page(browser, opts = {}) {
 export const shot = (p, name) => p.screenshot({ path: fileURLToPath(new URL(name + '.png', shots)) })
 export const btn = (p, name) => p.getByRole('button', { name, exact: true })
 
+const sizeBtn = async (p, thick) => ((await p.getByRole('button', { name: 'Thick' }).count()) ? p.getByRole('button', { name: thick ? 'Thick' : 'Thin' }) : p.getByRole('button', { name: thick ? 'Size 4' : 'Size 2', exact: true }))
 export async function draw(p, kind = 'normal') {
-  const c = p.locator('.sheet canvas').first()
+  const c = p.locator('.board-sheet canvas, .sheet canvas').last()
   await c.waitFor()
   const b = await c.boundingBox()
   const at = (x, y) => [b.x + x * b.width, b.y + y * b.height]
@@ -104,7 +105,7 @@ export async function draw(p, kind = 'normal') {
     let cur = '', thick = false
     for (const s of doodles[kind]) {
       if (s.c !== cur) await p.getByRole('button', { name: (cur = s.c), exact: true }).click()
-      if (!!s.t !== thick) await p.getByRole('button', { name: (thick = !!s.t) ? 'Thick' : 'Thin' }).click()
+      if (!!s.t !== thick) await (await sizeBtn(p, (thick = !!s.t))).click()
       await line(s.p)
     }
     return
@@ -114,7 +115,7 @@ export async function draw(p, kind = 'normal') {
   for (let a = 0; a <= 6.4; a += 0.3) body.push([0.5 + 0.25 * Math.cos(a), 0.45 + 0.12 * Math.sin(a)])
   await line(body)
   for (const x of [0.32, 0.42, 0.58, 0.68]) await line([[x, 0.55], [x, 0.8]])
-  await p.getByRole('button', { name: 'Red' }).click()
+  await p.getByRole('button', { name: 'Red', exact: true }).click()
   await line([[0.75, 0.4], [0.85, 0.3], [0.8, 0.25]])
 }
 
@@ -145,7 +146,7 @@ export async function drive(p, { timeout = 90000, gearMatch = true, throttle = t
   while (Date.now() - start < timeout) {
     if (await p.locator('.results').count()) break
     if (gearMatch) {
-      const surface = await p.locator('.surface').textContent().catch(() => '')
+      const surface = await p.locator('.surface').textContent({ timeout: 1000 }).catch(() => '')
       const chips = await p.locator('.gears button').allTextContents().catch(() => [])
       const i = chips.findIndex((c) => c.includes(`(${surface})`))
       if (i >= 0) await p.keyboard.press(`Digit${i + 1}`)

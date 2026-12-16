@@ -4,10 +4,11 @@ import { api, fixtures, request, sound, speak, silence, RateLimit, type Creature
 import type { Art } from './Draw'
 import { HatchingToy } from './Toy'
 import { Recovery } from './Recovery'
-import { voiceFor, callOut, warmSpeech, type Voice } from './game'
+import { voiceFor, callOut, loadClips, type Voice } from './game'
 import { VoiceNote } from './VoiceNote'
 import { physics } from './engine'
 import { pollClay } from './Sculpture'
+import {saveCreature,addGlb} from './gallery-store'
 import {Ledger, training,sculptor} from './Ledger'
 import './notebook.css'
 
@@ -171,7 +172,7 @@ async function train(
     live ? [{ i: -1, t: 0, type: 'error', text: 'Coach offline. Switching to the recorded workshop.' }] : [],
   )
   const [sample, team] = await Promise.all([request<Batch>('/fixtures/workshop.json'), fixtures(course.id)])
-  const player = { ...(course.id === 'lake' ? sample.creature! : team[0]), ...art, skin_url:undefined,cpu: false }
+  const player = { ...(course.id === 'lake' ? sample.creature! : team[0]), ...art, id:`practice-${Date.now().toString(36)}`,cutout:undefined,skin_url:undefined,cpu: false }
   team[0] = player
   const start = performance.now()
   for (const e of sample.events) {
@@ -450,12 +451,21 @@ export function Workshop({
   const [legs, correct] = useState<number>()
   const [attempt, again] = useState(0)
   const hatched = book.team[0]?.call
-  const guess = book.team[0]?.name ?? book.events.find((e) => e.type === 'guess')?.data?.guesses?.[0]?.name
-  useEffect(() => (guess && !book.demo ? warmSpeech(guess) : undefined), [guess, book.demo])
+  useEffect(()=>{void loadClips('race')},[])
   useEffect(() => {
     const stops = book.team.map((c) => pollClay(c))
     return () => stops.forEach((stop) => stop?.())
   }, [book.team])
+  useEffect(()=>{
+    const me=book.team[0]
+    if(book.team.length!==4||!me)return
+    void saveCreature(me,{
+      riddle:course.id,
+      guesses:book.events.find(e=>e.type==='guess')?.data?.guesses,
+      roast:book.events.find(e=>e.type==='roast')?.text,
+    })
+    return pollClay(me,bytes=>void addGlb(me.id,new Blob([bytes],{type:'model/gltf-binary'})))
+  },[book.team,course.id])
   useEffect(() => {
     if (!hatched) return
     const handle = setTimeout(() => callOut(hatched), 800)
@@ -564,7 +574,7 @@ export function Workshop({
           <strong>Your gears</strong>
           {book.team[0].gears.map((g, i) => (
             <span key={i}>
-              {i + 1}. {g.world} / {g.label}
+              {i + 1}. <b className={g.world}>{g.world}</b> / {g.label}
             </span>
           ))}
           <button

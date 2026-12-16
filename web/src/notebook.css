@@ -65,6 +65,12 @@
 .sidelines .correction span,.sidelines .voice-note strong{width:100%}
 .sidelines .voice-note button,.notebook .sidelines .correction button{font-size:15px;min-width:44px;min-height:38px;padding:4px 10px}
 .sidelines .voice-note small{font:13px/1 Patrick}
+.sidelines .voice-note>div{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px}
+.sidelines .durations button{background:#fffbec;color:#164554;box-shadow:0 2px #b99c68;padding:4px}
+.sidelines .durations button[aria-pressed=true]{background:#185748;color:white}
+.taking meter{width:54px;height:22px}
+.take-ring{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:conic-gradient(#c7333c var(--remaining,360deg),#dfcea3 0)}
+.take-ring b{display:grid;place-items:center;background:#fffbe5;font:22px Lilita;border-radius:50%;width:34px;height:34px}
 .notice,.training-summary{color:#214f42;text-align:center;background:#dfedd0;padding:5px 10px;border-radius:10px;font:clamp(15px,1.45vw,22px)/1.05 Lilita}
 .notice{color:#823330;background:#ffe0a6}
 .coach-desk.opening .reveal{align-content:center;height:100%;margin:0;flex-wrap:wrap;gap:15px;text-align:center}

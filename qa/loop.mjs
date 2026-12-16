@@ -57,6 +57,11 @@ try {
   console.log('FAIL', e.message.split('\n')[0])
   await shot(p, `${tag}-fail`).catch(() => console.log('fail shot timed out'))
 }
-console.log('api log:', [...new Set(log)].slice(0, 20))
+const counts = {}
+for (const l of log) {
+  const k = l.replace(/\?.*/, '').replace(/creatures\/\w+/, 'creatures/ID')
+  counts[k] = (counts[k] ?? 0) + 1
+}
+console.log('api counts:', JSON.stringify(counts))
 console.log('errors:', errors.slice(0, 10))
 await b.close()

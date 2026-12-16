@@ -35,7 +35,7 @@ class Fake:
         plan, world, recipe, start = self.a
         d = {"hop": 5.0, "trot": 3.0}.get(recipe["style"], 1.0)
         return {"recipe": recipe, "world": world, "gait": {}, "params": [0] * 6, "curve": [d], "distance": d, "fall_rate": 0.1,
-                "fell_mostly": None, "still_falls": recipe["style"] == "bound", "wobble": 0, "slip": 0, "frames": [], "flop": []}
+                "fell_mostly": None, "still_falls": recipe["style"] == "bound", "wobble": 0, "lean": 0, "slip": 0, "frames": [], "flop": []}
 
 
 def go(plan, worlds, planner):
@@ -69,6 +69,19 @@ def test_drawings_are_checked():
     for bad in ("", "hello", "data:image/png;base64,AAAA", "data:image/png;base64," + "A" * 2_000_000):
         with pytest.raises(ValueError):
             coach.read_png(bad)
+
+
+def test_snow_around_the_creature_is_cut_away():
+    """A real drawing: snowflakes around a reindeer became body parts. Antlers, legs and marks on the body must stay."""
+    from pathlib import Path
+    im = coach.Image.open(Path(__file__).parent / "data" / "reindeer-in-snow.png").convert("RGB")
+    cut = coach.only_creature(im)
+    inked = lambda x, y: min(min(p) for p in cut.crop((x - 8, y - 8, x + 8, y + 8)).getdata()) < 200
+    for flake in ((122, 117), (203, 110), (145, 71), (450, 101), (432, 173)):
+        assert not inked(*flake), flake
+    for part in ((350, 40), (398, 55), (30, 240), (100, 310), (170, 316), (245, 325), (285, 318), (128, 214), (230, 203), (320, 150)):
+        assert inked(*part), part
+    assert coach.only_creature(cut).tobytes() == cut.tobytes()
 
 
 def test_physics_glitches_cannot_win():
@@ -163,3 +176,10 @@ def test_every_job_carries_the_coachs_reason(monkeypatch):
     coach.run(sim.clean_plan({"legs": 4}), ["ice"], lambda *a: Fake(log, *a), lambda k, t, **x: jobs.append(x["job"]) if k == "modal_job" else None)
     assert jobs[0]["why"] == "Short legs grip better" and jobs[1]["why"] == ""
     assert jobs[0]["round"] == 1 and jobs[0]["recipe"]["max_freq"] and jobs[0]["from"] is None
+
+
+def test_a_diving_gait_does_not_become_a_gear():
+    r = {"world": "sand", "still_falls": False}
+    runs = {"dive": {**r, "distance": 12.0, "lean": 54}, "walk": {**r, "distance": 9.0, "lean": 8}}
+    assert coach.best_gears(runs, ["sand"])[0][0] == "walk"
+    assert coach.best_gears({"dive": runs["dive"]}, ["sand"])[0][0] == "dive"

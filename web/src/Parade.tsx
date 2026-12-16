@@ -1,12 +1,109 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Vector3, type Group } from 'three'
+import { CanvasTexture, Euler, Matrix4, SRGBColorSpace, Vector3, type Group } from 'three'
 import { fixtures, impact, callOut, voiceFor, type Creature } from './game'
-import { Clay, Track, Surface } from './Track'
-import { Snowplay, snowplay, lane } from './Snowplay'
+import { Clay, Track, Playthings } from './Track'
+import { lane, lanes, Snowplay, snowplay } from './Snowplay'
 import { useModels, type Model } from './Toy'
 import './parade.css'
 import {colourPicture} from './Crayon'
+import { Countdown } from './Countdown'
+
+// Race furniture for the landing race, in the simulator's axes (x forward, y left, z up).
+function paint(text: string, w: number, h: number, bg: string, fg: string) {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const g = c.getContext('2d')!
+  g.fillStyle = bg
+  g.fillRect(0, 0, w, h)
+  g.font = `${Math.floor(h * 0.7)}px Lilita, sans-serif`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.lineWidth = h * 0.08
+  g.strokeStyle = '#5a3418'
+  if (bg === '#00000000') g.strokeText(text, w / 2, h * 0.54)
+  g.fillStyle = fg
+  g.fillText(text, w / 2, h * 0.54)
+  const t = new CanvasTexture(c)
+  t.colorSpace = SRGBColorSpace
+  return t
+}
+const basis = (x: number[], y: number[], z: number[]) =>
+  new Euler().setFromRotationMatrix(
+    new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)),
+  )
+const flat = basis([0, -1, 0], [1, 0, 0], [0, 0, 1]),
+  upright = basis([0, -1, 0], [0, 0, 1], [-1, 0, 0])
+const bulbColors = ['#ff4b55', '#ffd35a', '#3ad07f', '#55b4ff']
+function Furniture({ end }: { end: number }) {
+  const tex = useMemo(
+    () => ({
+      finish: paint('FINISH', 512, 96, '#bc2935', '#fff4da'),
+      numbers: [1, 2, 3, 4].map((n) => paint(String(n), 128, 128, '#00000000', '#fff4da')),
+    }),
+    [],
+  )
+  useEffect(
+    () => () => {
+      tex.finish.dispose()
+      tex.numbers.forEach((t) => t.dispose())
+    },
+    [tex],
+  )
+  const across = [...lanes].sort((a, b) => b - a)
+  const squares = Array.from({ length: 48 }, (_, k) => ({ x: (k % 2) * 0.26 - 0.13, y: -3.95 + Math.floor(k / 2) * 0.343 + 0.17, dark: (k + Math.floor(k / 2)) % 2 }))
+  const arch = (x: number, banner: CanvasTexture, bulbs: boolean) => (
+    <group position-x={x}>
+      {[-4.35, 4.35].map((y) => (
+        <mesh key={y} position={[0, y, 1.5]} rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[0.12, 0.14, 3, 12]} />
+          <meshStandardMaterial color="#f4ead8" />
+        </mesh>
+      ))}
+      <mesh position={[0, 0, 2.85]} rotation={upright}>
+        <planeGeometry args={[8.9, 0.85]} />
+        <meshBasicMaterial map={banner} side={2} />
+      </mesh>
+      {bulbs &&
+        Array.from({ length: 14 }, (_, k) => (
+          <mesh key={k} position={[-0.05, -4.1 + k * 0.63, 3.33]}>
+            <sphereGeometry args={[0.09, 10, 8]} />
+            <meshBasicMaterial color={bulbColors[k % 4]} toneMapped={false} />
+          </mesh>
+        ))}
+    </group>
+  )
+  return (
+    <group>
+      {squares.map((q, k) => (
+        <mesh key={k} position={[q.x, q.y, 0.015]}>
+          <planeGeometry args={[0.26, 0.343]} />
+          <meshBasicMaterial color={q.dark ? '#162b39' : '#ffffff'} />
+        </mesh>
+      ))}
+      {across.map((y, k) => (
+        <mesh key={k} position={[-0.85, y, 0.016]} rotation={flat}>
+          <planeGeometry args={[1.2, 1.2]} />
+          <meshBasicMaterial map={tex.numbers[k]} transparent depthWrite={false} />
+        </mesh>
+      ))}
+      {[-1.9, 0, 1.9].map((y) => (
+        <mesh key={y} position={[end / 2, y, 0.014]}>
+          <planeGeometry args={[end + 2, 0.05]} />
+          <meshBasicMaterial color="#fff4da" transparent opacity={0.55} />
+        </mesh>
+      ))}
+      {arch(end, tex.finish, true)}
+      {squares.map((q, k) => (
+        <mesh key={'f' + k} position={[end + q.x, q.y, 0.015]}>
+          <planeGeometry args={[0.26, 0.343]} />
+          <meshBasicMaterial color={q.dark ? '#162b39' : '#ffffff'} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
 
 const bubbles = ['I have legs?', 'Who drew me?', 'Eight feet. No socks.', 'Look, no hands!']
 type Props = {
@@ -16,15 +113,21 @@ type Props = {
   sheet: RefObject<HTMLDivElement | null>
   targets: RefObject<{ x: number; y: number; poke: () => void }[]>
   ready: () => void
+  count:(beat:number)=>void
 }
 
-function Runners({ team, models, bubble, sheet, targets, ready }: Props) {
+function Runners({ team, models, bubble, sheet, targets, ready, count }: Props) {
   const racers = useMemo(() => models.map((m) => m.r), [models])
-  const game = useMemo(() => snowplay(racers, () => {}), [racers])
+  // The same course, hazards, snowballs and computer drivers as a real race. A new game starts each round.
+  const [round, again] = useState(0)
+  const game = useMemo(() => snowplay(racers, () => {}, true), [racers, round])
   const state = useRef({
     started: false,
     time: 0,
-    track: 0,
+    track: -3,
+    beat:-1,
+    spread:0,
+    over:0,
     x: 0,
     y: 0,
     hover: -1,
@@ -50,28 +153,42 @@ function Runners({ team, models, bubble, sheet, targets, ready }: Props) {
     }
     const dt = Math.min(delta, 0.06)
     s.time += dt
-    if (racers.some((r) => r.finishedAt) || s.track > 34) {
+    if (racers.some((r) => r.finishedAt)) s.over += dt
+    if (s.over > 2.5 || s.track > 40) {
       racers.forEach((r) => r.reset())
-      game.hits.fill(-1)
-      s.x = s.track = 0
+      again((n) => n + 1)
+      s.over = 0
+      s.x = s.spread = 0
+      s.track=-3
     }
     s.track += dt
-    racers.forEach((r, i) => {
-      const control = r.autopilot(dt, 0.86 - i * 0.07)
-      for (const e of r.update(dt, control)) {
-        if (e.type === 'hit') game.hits[i] = r.time + 0.65
-      }
-    })
-    const focus = racers.reduce((a, r) => a + r.x, 0) / racers.length
+    const beat=s.track<1?Math.ceil(-s.track):-1
+    if(beat!==s.beat){s.beat=beat;count(beat)}
+    const back=Math.min(...racers.map(r=>r.x)),front=Math.max(...racers.map(r=>r.x))
+    const focus=(back+front)/2
+    if (s.track >= 0) {
+      game.step(dt)
+      racers.forEach((r, i) => {
+        if (r.finishedAt) return
+        const control = r.autopilot(dt, [0.92, 0.8, 0.7, 0.86][i])
+        // Leaders ease off a little, so the pack stays in the picture.
+        control.throttle = Math.max(0.35, Math.min(control.throttle, 1 - (r.x - back) * 0.14))
+        r.update(dt, control)
+      })
+    }
     s.x += (focus - s.x) * (1 - Math.exp(-3.5 * dt))
     s.y += (pointer.x - s.y) * (1 - Math.exp(-3 * dt))
-    const angle = 0.66 + 0.08 * Math.sin(s.time * 0.43) + s.y * 0.07
+    s.spread+=(front-back-s.spread)*(1-Math.exp(-4*dt))
+    const angle = 33*Math.PI/180 + s.y * 0.035
+    const distance=(9.6+.48*s.spread)*Math.max(1,1.63*size.height/size.width)
+    const shift=distance*.24
+    const aimX=s.x-shift*Math.sin(angle),aimZ=-shift*Math.cos(angle)
     camera.position.set(
-      s.x + 6.4 * Math.cos(angle),
-      2.1 + 0.24 * Math.cos(s.time * 0.62) + pointer.y * 0.2,
-      6.4 * Math.sin(angle),
+      aimX-distance*Math.cos(angle),
+      distance*.42+pointer.y*.12,
+      aimZ+distance*Math.sin(angle),
     )
-    camera.lookAt(s.x - .94, 1.85, 1.36)
+    camera.lookAt(aimX,1.65,aimZ)
     camera.updateMatrixWorld()
     function project(index: number, offset = 0.46) {
       const r = racers[index]
@@ -115,9 +232,10 @@ function Runners({ team, models, bubble, sheet, targets, ready }: Props) {
   }, -1)
   return (
     <group rotation-x={-Math.PI / 2}>
-      <Track r={racers[0]} />
-      <Surface racers={racers}/>
-      <Snowplay game={game} still={false} />
+      <Track racers={racers} exhibition/>
+      <Playthings racers={racers} />
+      <Snowplay key={round} game={game} still={false} lift />
+      <Furniture end={racers[0].finishX} />
       {models.map(({ r, skin }, i) => (
         <group
           key={i}
@@ -137,12 +255,12 @@ function Runners({ team, models, bubble, sheet, targets, ready }: Props) {
 }
 
 function Live({ team }: { team: Creature[] }) {
+  const [beat,count]=useState(-1)
   const models = useModels(team)
   const [shown, ready] = useState(false)
   const [paused, pause] = useState(document.hidden)
   const bubble = useRef<HTMLSpanElement>(null),
     sheet = useRef<HTMLDivElement>(null)
-  const snow = useRef<HTMLDivElement>(null)
   const targets = useRef<{ x: number; y: number; poke: () => void }[]>([])
   useEffect(() => {
     const visibility = () => pause(document.hidden)
@@ -150,7 +268,7 @@ function Live({ team }: { team: Creature[] }) {
     return () => document.removeEventListener('visibilitychange', visibility)
   }, [])
   if (!models) return null
-  function toss(e: MouseEvent) {
+  function tapNear(e: MouseEvent) {
     // A tap through a gap in a thin doodle still counts as a poke.
     const gap = (point: { x: number; y: number }) => Math.hypot(e.clientX - point.x, e.clientY - point.y)
     const near = targets.current.slice().sort((a, b) => gap(a) - gap(b))[0]
@@ -158,39 +276,23 @@ function Live({ team }: { team: Creature[] }) {
       near.poke()
       return
     }
-    const ball = snow.current
-    if (!ball) return
-    ball.style.left = e.clientX + 'px'
-    ball.style.top = e.clientY + 'px'
-    ball.animate(
-      [
-        {
-          transform: `translate(${innerWidth / 2 - e.clientX}px,${innerHeight - e.clientY}px) scale(2.4)`,
-          opacity: 1,
-        },
-        { transform: 'translate(-50%,-50%) scale(.6)', opacity: 1, offset: 0.68 },
-        { transform: 'translate(-50%,-50%) scale(2)', opacity: 0 },
-      ],
-      { duration: 490, easing: 'ease-out' },
-    )
-    setTimeout(() => {
-      if (ball.isConnected) impact('snowball', 0.65)
-    }, 225)
   }
   return (
     <div className={'parade' + (shown ? ' running' : '')}>
-      <Canvas dpr={1} camera={{ fov: 49 }} frameloop={paused ? 'never' : 'always'} onPointerMissed={toss}>
+      <Canvas dpr={1} camera={{ fov: 49 }} frameloop={paused ? 'never' : 'always'} onPointerMissed={tapNear}>
         <Suspense fallback={null}>
           <Runners
             team={team}
             models={models}
             ready={() => ready(true)}
+            count={count}
             bubble={bubble}
             sheet={sheet}
             targets={targets}
           />
         </Suspense>
       </Canvas>
+      <Countdown beat={beat} silent/>
       <div className="flipbook" ref={sheet}>
         <img alt="" />
         <i />
@@ -210,7 +312,6 @@ function Live({ team }: { team: Creature[] }) {
         </svg>
       </button>)}
       <span ref={bubble} className="quip" hidden />
-      <div className="snow-pitch" ref={snow} />
     </div>
   )
 }
@@ -218,7 +319,8 @@ export default function Parade() {
   const [team, set] = useState<Creature[]>()
   useEffect(() => {
     let active = true
-    void fixtures('lake')
+    const tracks = ['village', 'party', 'garden', 'ridge', 'lake', 'peak']
+    void fixtures(tracks[Math.floor(Math.random() * tracks.length)])
       .then(async(rivals) => {
         const racers=await Promise.all(rivals.slice(0,4).map(async c=>({...c,doodle:await colourPicture(c).catch(()=>c.doodle),skin_url:c.skin_url??`/fixtures/skins/${c.name.toLowerCase()}.glb`})))
         if (active) set(racers.map((c) => ({ ...c, call: voiceFor(c.name, true) })))

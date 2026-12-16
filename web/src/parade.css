@@ -51,12 +51,8 @@
   text-shadow: none;
   font-size: clamp(18px, 1.7cqw, 28px);
 }
-.page-title:has(.running) .pile {
-  opacity: 0.38;
-}
 .quip,
-.flipbook,
-.snow-pitch {
+.flipbook {
   position: absolute;
   pointer-events: none;
   z-index: 1;
@@ -78,14 +74,6 @@
   bottom: -10px;
   border: 7px solid transparent;
   border-top: 7px solid #fffbec;
-}
-.snow-pitch {
-  opacity: 0;
-  border-radius: 50%;
-  height: 32px;
-  width: 32px;
-  background: radial-gradient(at 33% 29%, white 26%, #aaccdd);
-  box-shadow: 0 0 22px white;
 }
 .flipbook {
   left: 44%;
@@ -193,4 +181,10 @@
     left: 94%;
     opacity: 0;
   }
+}
+/* How to play always sits centred under Play, before and after the 3D village loads. */
+.page-title .intro .help {
+  width: max-content;
+  margin: 10px auto 0;
+  position: static;
 }

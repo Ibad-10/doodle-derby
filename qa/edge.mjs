@@ -18,9 +18,9 @@ const tests = {
     await btn(p, 'Start drawing').click()
     await btn(p, 'Done').click()
     await sleep(500)
-    const msg = await p.locator('.sheet [role=alert]').innerText()
+    const msg = await p.locator('[role=alert]').first().innerText()
     await shot(p, `${tag}-empty`)
-    note('empty drawing blocked', !!msg && (await p.locator('.sheet canvas').count()) === 1, JSON.stringify(msg))
+    note('empty drawing blocked', !!msg && (await p.locator('.board-sheet canvas, .sheet canvas').count()) >= 1, JSON.stringify(msg))
     await p.context().close()
   },
   async drawings() {
@@ -129,6 +129,42 @@ const tests = {
         await shot(p, `${tag}-b2-${mode.replace(':', '-')}-fail`)
         note(`backend ${mode}`, false, e.message.split('\n')[0] + ' log ' + log.slice(0, 8).join(','))
       }
+      await ctx.close()
+    }
+  },
+  async back() {
+    const { p, ctx, errors } = await page(b)
+    const stage = () => p.evaluate(() => document.querySelector('.stage')?.className ?? document.body.innerText.slice(0, 60))
+    const res = []
+    await toWorkshop(p)
+    await sleep(1500)
+    await p.goBack().catch((e) => res.push('goBack err ' + e.message.slice(0, 40)))
+    await sleep(1500)
+    res.push(`workshop->back: ${p.url()} ${await stage()}`)
+    await shot(p, `${tag}-back-workshop`)
+    await p.goForward().catch(() => {})
+    await sleep(1500)
+    res.push(`forward: ${await stage()}`)
+    await p.reload()
+    await sleep(2500)
+    res.push(`reload: ${await stage()}`)
+    await shot(p, `${tag}-back-reload`)
+    note('back/forward/reload', true, res.join(' | ') + ' errors ' + errors.filter((e) => !/Failed to load/.test(e)).join(';').slice(0, 200))
+    await ctx.close()
+  },
+  async choices() {
+    for (const mode of ['create:429', 'poll:hang']) {
+      const { p, ctx, log } = await page(b, { mode })
+      await toWorkshop(p)
+      const t0 = Date.now()
+      const use = btn(p, 'Use recorded session')
+      const shown = await use.waitFor({ timeout: 60000 }).then(() => true, () => false)
+      const tShown = (Date.now() - t0) / 1000
+      const msg = (await p.locator('.notebook').innerText().catch(() => '')).replace(/\n+/g, ' / ').slice(0, 200)
+      await shot(p, `${tag}-choice-${mode.replace(':', '-')}`)
+      if (shown) await use.dblclick()
+      const race = await p.getByRole('button', { name: 'Race', exact: true }).waitFor({ timeout: 45000 }).then(() => true, () => false)
+      note(`choice ${mode}`, shown && race, `button after ${tShown.toFixed(1)}s; race reachable ${race}; creates ${log.filter((l) => l === 'POST /creatures').length}; text: ${msg}`)
       await ctx.close()
     }
   },
@@ -338,7 +374,7 @@ const tests = {
         await shot(p, `${tag}-phone-${name}-draw`)
         // touch drawing via CDP
         const cdp = await ctx.newCDPSession(p)
-        const box = await p.locator('.sheet canvas').boundingBox()
+        const box = await p.locator('.board-sheet canvas, .sheet canvas').last().boundingBox()
         const pts = Array.from({ length: 20 }, (_, i) => ({ x: box.x + box.width * (0.2 + i * 0.03), y: box.y + box.height * (0.5 + 0.2 * Math.sin(i / 3)) }))
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pts[0]] })
         for (const pt of pts) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [pt] })

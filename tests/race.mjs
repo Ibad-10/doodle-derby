@@ -4,7 +4,7 @@ import loadMujoco from '../web/node_modules/@mujoco/mujoco/mujoco.js';
 import { Racer } from '../web/src/sim.js';
 const mujoco = await loadMujoco();
 let bad = 0, hits = 0;
-for (const track of ['lake', 'ridge', 'peak', 'village']) for (const c of JSON.parse(readFileSync(new URL(`../web/public/fixtures/rivals-${track}.json`, import.meta.url)))) {
+for (const track of ['lake', 'ridge', 'peak', 'village', 'garden', 'party']) for (const c of JSON.parse(readFileSync(new URL(`../web/public/fixtures/rivals-${track}.json`, import.meta.url)))) {
   for (const careful of [false, true]) {
     const r = new Racer(mujoco, c), seen = {}, t0 = performance.now();
     while (r.finishedAt === null && r.time < 60) {

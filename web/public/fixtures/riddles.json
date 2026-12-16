@@ -86,5 +86,49 @@
     10
    ]
   ]
+ },
+ {
+  "id": "garden",
+  "text": "Green grass first, then sticky mud. Who loves a run in the park and does not mind a bath after?",
+  "texts": [
+   "Green grass first, then sticky mud. Who loves a run in the park and does not mind a bath after?",
+   "Somebody left the garden gate open! Over the lawn, through the mud. Draw the escape artist.",
+   "Rudolph dropped his red nose behind a lawn and a swamp. Who will bring it back, muddy feet and all?"
+  ],
+  "hint": "Grass, then mud. Grass is the fastest ground there is. Mud pulls at everybody, so strong legs help.",
+  "track": [
+   [
+    "grass",
+    14
+   ],
+   [
+    "mud",
+    12
+   ]
+  ]
+ },
+ {
+  "id": "party",
+  "text": "Wobbly jelly, then sand, then ice. It is the worst birthday cake ever. Who could cross it?",
+  "texts": [
+   "Wobbly jelly, then sand, then ice. It is the worst birthday cake ever. Who could cross it?",
+   "Bounce on the jelly, stomp on the sand, slide on the ice. Draw the life of the party!",
+   "Somebody spilled the pudding all the way to the beach and over the ice. Draw someone hungry enough to follow it."
+  ],
+  "hint": "Jelly, sand, then ice. Jelly is bouncy, so a low body falls over less.",
+  "track": [
+   [
+    "jelly",
+    10
+   ],
+   [
+    "sand",
+    10
+   ],
+   [
+    "ice",
+    10
+   ]
+  ]
  }
 ]

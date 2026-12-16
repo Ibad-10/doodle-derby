@@ -1,0 +1,37 @@
+<!doctype html>
+<html><body style="margin:0;background:#eef2f6"><script type="module">
+// Close-up contact sheet: ?glb=<url> renders the model from four sides (front 3/4 left/right, back 3/4, side) for checking holes and blobs.
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+
+const qs = new URLSearchParams(location.search), url = qs.get('glb')
+// fwd=a,b,c,d: camera placed ON each candidate forward direction (degrees, atan2(z, x) in GLB axes): the right one shows the face
+const fwd = qs.get('fwd')?.split(',').map(Number)
+const W = 960, H = 540
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+renderer.setSize(W, H)
+renderer.setScissorTest(true)
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+document.body.appendChild(renderer.domElement)
+const scene = new THREE.Scene()
+scene.add(new THREE.HemisphereLight('#ffffff', '#9a8a70', 1.7))
+const sun = new THREE.DirectionalLight('#ffffff', 2.0)
+sun.position.set(2, 4, 3)
+scene.add(sun)
+const gltf = await new GLTFLoader().loadAsync(url)
+const box = new THREE.Box3().setFromObject(gltf.scene), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2
+gltf.scene.position.sub(c)
+scene.add(gltf.scene)
+const cam = new THREE.PerspectiveCamera(30, (W / 2) / (H / 2), 0.01, 100)
+const views = fwd ? fwd.map((a) => [a, 'fwd ' + a]) : [[-135, 'front 3/4 (facing right in the doodle = -x)'], [-45, 'other front 3/4'], [45, 'back 3/4'], [180, 'side']]
+views.forEach(([az, label], i) => {
+  const a = (az * Math.PI) / 180, d = r / Math.sin((15 * Math.PI) / 180)
+  cam.position.set(Math.cos(a) * d * 0.95, d * 0.35, Math.sin(a) * d * 0.95)
+  cam.lookAt(0, 0, 0)
+  const x = (i % 2) * W / 2, y = (i < 2 ? 1 : 0) * H / 2
+  renderer.setViewport(x, y, W / 2, H / 2); renderer.setScissor(x, y, W / 2, H / 2)
+  renderer.setClearColor(i % 3 ? '#eef2f6' : '#e6ecf2')
+  renderer.render(scene, cam)
+})
+window.ready = true
+</script></body></html>

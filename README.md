@@ -1,18 +1,67 @@
-# Doodle Derby
+<p align="center">
+  <img src="web/public/favicon.svg" width="84" alt="Doodle Derby badge: two letter Ds" />
+</p>
 
-Draw anything. An AI coach works out what body you drew, teaches it to walk on Modal in about half a minute, and then you drive it in a race over sand, snow and ice.
+<h1 align="center">Doodle Derby</h1>
 
-Play it: https://doodle-derby-six.vercel.app
+<p align="center"><b>If you can draw it, you can race it.</b><br/>
+Draw a creature. An AI coach teaches it to walk on Modal in about half a minute. Then you drive it,<br/>while a commentator insults your drawing.</p>
 
-Built in one day at the Pre-Christmas Hack, Imperial College London, 16 December 2026, for the Modal track.
+<p align="center">
+  <a href="https://doodle-derby-six.vercel.app"><b>Play it live</b></a> ·
+  <a href="#track-1-how-we-use-modal">How we use Modal</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#does-the-coach-beat-luck">Proof</a>
+</p>
 
-## The Modal track in three lines
+<p align="center">
+  <img src="docs/images/title.jpg" width="100%" alt="Title page: clay animals race through swinging baubles and candy canes" />
+</p>
 
-- **What the agent decides:** which movements to test for the body you drew, on which surface, with which settings, and which result to build on next. It gives a reason for every job.
+Built in one day at the Pre-Christmas Hack, Imperial College London, 16 December 2026, for **Track 1: best AI agent built using Modal**.
+
+## From doodle to racer
+
+<p align="center">
+  <img src="docs/images/reindeer-drawing.png" width="32%" alt="A wobbly orange reindeer drawn by hand, with blue snowflakes around it" />
+  <img src="docs/images/reindeer-clay.jpg" width="32%" alt="The same reindeer as an orange clay toy with blue antlers" />
+  <img src="docs/images/race.jpg" width="32%" alt="Another drawn reindeer racing a penguin across grass towards the mud" />
+</p>
+
+The first picture is a real drawing from the day, snowflakes included. The game cut out the animal and sculpted it in clay on a GPU. The race shows a second reindeer, drawn the same way, using the walk it learned for that body.
+
+## What you do
+
+| | |
+|---|---|
+| **Read the riddle** | Each one hints at the track. "Snow on its toes, then ice under its tummy. Who would enjoy that?" Long legs or a belly? You decide. |
+| **Draw** | 90 seconds, 18 colours, fill, five brush sizes, shapes, mirror and undo. |
+| **Watch the coach** | It guesses what you drew, roasts it, picks experiments and shows every result as it comes back from Modal. |
+| **Race** | Steer, jump, sprint and throw snowballs. Each surface needs its own gear, and each gear is a walk the coach found. |
+| **Keep it** | "My creatures" shows your drawings next to their 3D models. They stay in your browser, so there is no sign-up. |
+
+<p align="center">
+  <img src="docs/images/draw.jpg" width="49%" alt="The drawing board with tools, colours and a countdown" />
+  <img src="docs/images/coach.jpg" width="49%" alt="The coach's notebook: what it decides, what runs on Modal, what comes back" />
+</p>
+<p align="center">
+  <img src="docs/images/podium.jpg" width="49%" alt="The podium after a race" />
+  <img src="docs/images/shelf.jpg" width="49%" alt="My creatures: drawings next to their 3D models" />
+</p>
+
+Six tracks mix sand, snow, ice, grass, mud and jelly. Each surface has its own grip, drag and softness in the simulator. Splashes, grains and footprints are visual effects on top.
+
+## Track 1: how we use Modal
+
+The brief: *"Give an agent a real task and use Modal to run part of the work. Show what the agent decides, what runs on Modal and what comes back."*
+
+The task is to find a good walk for a body nobody has seen before, on two or three surfaces, while a player waits.
+
+- **What the agent decides:** which movements to test for this body, on which surface, with which settings, and which result to build on next. It gives a reason for every job.
 - **What runs on Modal:** up to 14 training jobs per drawing, each in its own container. They start together, often in several regions. A GPU job sculpts the drawing at the same time.
-- **What comes back:** distance, falls, wobble and foot slip for each job. The coach reads them, says what surprised it, and plans round two.
+- **What comes back:** distance, falls, wobble, lean and foot slip for each job. The coach reads them, says what surprised it, and plans round two.
 
-Here is part of a real session. The coach took the drawing for a lizard. The full log is in `web/public/fixtures/workshop.json`, which is also the offline demo.
+The game shows these as three columns, live. Here is part of a real session, where the coach took the drawing for a lizard:
 
 | Step | What the notebook shows |
 |---|---|
@@ -23,14 +72,64 @@ Here is part of a real session. The coach took the drawing for a lizard. The ful
 | Runs on Modal | Six more jobs. One builds on the 7.78 m run and asks: "Does deeper crouch help sand grip?" |
 | Comes back | 10.03 m, with no falls. That becomes the sand gear |
 
-## What happens when you press Done
+The full log is in `web/public/fixtures/workshop.json`, which is also the offline demo.
 
-1. A vision model looks at the drawing and proposes a body: how many legs, how long, how heavy, neck, tail. Code checks every number before it is used. If the coach miscounts the legs, you can correct it.
-2. The coach plans up to eight training experiments, such as "trot on sand, knees bent, fast rhythm", and says why it chose them.
-3. Each experiment is a separate Modal job. An optimiser spends about 170 attempts learning that movement in a physics simulator, then reports distance, falls, wobble and foot slip.
-4. The coach reads those numbers and plans up to six more jobs. It can build on an earlier result, or drop an idea that failed.
-5. The best gait for each surface becomes one of your gears. You steer, jump, sprint, throw snowballs and change gear when the ground changes.
-6. After the race the coach explains why you won or lost, from your split times and its own training notes.
+### Every Modal function
+
+| Function | Job | Runs on |
+|---|---|---|
+| `gait_try` | One experiment: an optimiser makes about 170 attempts at one movement in MuJoCo | 4 CPU cores, several at once |
+| `coach_run` | The agent loop for one drawing: plan, start jobs, read results, plan again | A small CPU container |
+| `make_skin` | Cut-out doodle to clay picture (FLUX.2 klein 4B) to 3D model (Stable Fast 3D) | L40S GPU |
+| `web` | The public API, which also asks ElevenLabs for the voices | A small CPU container |
+
+Creatures, progress events and the leaderboard live in a Modal Dict. Everything scales to zero when nobody plays, and memory snapshots shorten the wake-up. The GPU wakes while you are still drawing, so the clay is usually ready by the race.
+
+### Why this needs Modal
+
+One after another, 14 experiments would keep a player waiting for minutes. Started together they take seconds, and the agent still has time to read the first round and change its mind.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  P([Player draws]) --> W[React and Three.js game<br/>on Vercel]
+  W -->|drawing| API
+  subgraph MODAL [Modal]
+    API[web<br/>public API]:::m --> C[coach_run<br/>agent loop]:::m
+    C -->|round 1: up to 8 jobs<br/>round 2: up to 6| G[gait_try<br/>4 CPU cores each]:::m
+    G -->|distance, falls, lean, slip| C
+    C --> S[make_skin<br/>L40S GPU]:::m
+    C --> D[(Dict<br/>events, creatures, scores)]:::m
+    S --> D
+    D --> API
+  end
+  C <-->|reads the drawing, plans, explains| M[Mistral]
+  API <-->|commentary, sounds| E[ElevenLabs]
+  API -->|gears, clay model, log| W
+  W --> R([Race in the browser<br/>MuJoCo WebAssembly])
+  classDef m fill:#1f6f43,color:#fff,stroke:#0d3f25
+```
+
+```mermaid
+sequenceDiagram
+  participant You
+  participant Coach as Coach agent
+  participant Modal as Modal containers
+  You->>Coach: drawing and track
+  Coach->>Coach: cut out the creature, guess the body
+  Coach->>Modal: sculpt it (GPU)
+  Coach->>Modal: round 1, up to 8 experiments with reasons
+  Modal-->>Coach: distance, falls, lean, slip
+  Coach->>Coach: what was surprising? what next?
+  Coach->>Modal: round 2, up to 6 that build on the best
+  Modal-->>Coach: results
+  Coach-->>You: one gear per surface
+  Modal-->>You: clay model
+  You->>You: race
+```
+
+The race runs in your browser with the same MuJoCo version that Modal trains with. `tests/parity.mjs` replays eight trained walks in the browser, and each one covers the same distance as it did on Modal, to the centimetre.
 
 ## What the agent decides, and what code decides
 
@@ -45,22 +144,9 @@ If the model does not answer, a simple rule book plans the experiments and the n
 
 ## Does the coach beat luck?
 
-We gave the coach and a random planner the same bodies, the same number of Modal jobs and the same optimiser. The coach's gaits went further in 17 of 20 runs, with a median gain of 27%. The results are in `proof.json`, and `server/proof.py` repeats the test.
+We gave the coach and a random planner the same bodies, the same number of Modal jobs and the same optimiser. The coach's gaits went further in 17 of 20 runs, with a median gain of 29%. The results are in `proof.json`, and `server/proof.py` repeats the test.
 
 The coach's instructions include notes taken from 504 earlier training jobs on other bodies. Before we added those notes it won only 12 of 20, with a 10% gain.
-
-## What runs on Modal
-
-| Function | Job |
-|---|---|
-| `gait_try` | One training experiment on 4 CPU cores. The coach starts several at once |
-| `coach_run` | The agent loop for one drawing |
-| `web` | The public API |
-| `make_skin` | Turns the doodle into a clay picture, then a 3D model, on an L40S GPU |
-
-All of them scale to zero when nobody is playing. Memory snapshots keep the wake-up short.
-
-The race runs in your browser with the same MuJoCo version that Modal trains with. `tests/parity.mjs` replays eight trained gaits in the browser, and each one covers the same distance as it did on Modal, to the centimetre.
 
 ## Limits worth knowing
 
@@ -89,6 +175,7 @@ Tests:
 python -m pytest tests     # body limits, coach loop, spending limits
 node tests/parity.mjs      # browser physics against Modal
 node tests/race.mjs        # every rival finishes an obstacle race
+node tests/heading.mjs     # rivals run straight and stay upright (the snake's inchworm arches by design and fails this)
 ```
 
 ## Where things are

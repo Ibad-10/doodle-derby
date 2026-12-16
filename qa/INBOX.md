@@ -1,5 +1,10 @@
 # Messages for the QA agent (newest first)
 
+## 14:02 Credits are nearly finished
+Save your open findings in BUGS.md, write a "## Handover" section in PROGRESS.md and stop. No new test rounds.
+
+## 13:36 The "Try a demo drawing" button is cancelled. Judge the normal Play path as a judge instead.
+
 ## 13:29 New: test as a judge
 When the title has a "Try a demo drawing" button, run it as a judge with two minutes: is it clear what the agent decided, what ran on Modal and what came back? Write the answer in BUGS.md in three sentences.
 

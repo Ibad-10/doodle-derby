@@ -12,17 +12,21 @@ import * as THREE from 'three'
 
 const LANES = [-0.95, 0.95, -2.85, 2.85]
 const defaultLane = (r, i) => LANES[i % 4] + 0.74 * Math.tanh(r.y) // same as the game's Snowplay lane()
-const SAND = 0, ICE = 1, SNOW = 2
-const surfaceOf = { sand: SAND, ice: ICE, snow: SNOW }
+const SAND = 0, ICE = 1, SNOW = 2, GRASS = 3, MUD = 4, JELLY = 5
+const surfaceOf = { sand: SAND, ice: ICE, snow: SNOW, grass: GRASS, mud: MUD, jelly: JELLY }
 // particle kinds
-const GRAIN = 0, DUST = 1, SHARD = 2, GLINT = 3, PUFF = 4, FLAKE = 5
+const GRAIN = 0, DUST = 1, SHARD = 2, GLINT = 3, PUFF = 4, FLAKE = 5, PETAL = 6, DROP = 7
+const SECOND = [0, 1, 0, 1, 0, 1, 1, 0] // kinds drawn in the surface's second colour
 // decal kinds (fragment shader shapes)
-const PRINT = 0, SCRATCH = 1, CRACK = 2, TRACK = 3, TRAIL = 4
+const PRINT = 0, SCRATCH = 1, CRACK = 2, TRACK = 3, TRAIL = 4, RING = 5
 
 const PCOL = [ // per surface and kind, linear-ish RGB
   [[0.80, 0.62, 0.36], [0.93, 0.84, 0.66]], // sand: grain, dust
   [[0.86, 0.97, 1.00], [1.00, 1.00, 1.00]], // ice: shard, glint
   [[0.97, 0.98, 1.00], [1.00, 1.00, 1.00]], // snow: puff, flake
+  [[0.30, 0.62, 0.20], [1.00, 0.72, 0.84]], // grass: blade, petal
+  [[0.30, 0.19, 0.09], [0.42, 0.28, 0.14]], // mud: heavy drop, splat
+  [[0.90, 0.08, 0.16], [1.00, 0.62, 0.68]], // jelly: shiny drop, highlight
 ]
 
 const pointsVS = `
@@ -75,6 +79,9 @@ void main() {
     float rim = smoothstep(0.7, 0.88, d) * smoothstep(1.0, 0.9, d);
     float hole = smoothstep(0.85, 0.55, d);
     col = mix(vColor * 0.78, vec3(1.0), rim); a = max(hole * 0.45, rim * 0.5);
+  } else if (kind > 4.5) {     // jelly wobble: a ring that runs outwards
+    float r = 0.15 + 0.8 * grow;
+    a = smoothstep(0.12, 0.0, abs(d - r)) * (1.0 - grow); col = mix(vColor, vec3(1.0), 0.65); // light, glossy ring on red
   } else {                     // ploughed trail: dark furrow, light ridges
     float e = abs(p.y);
     col = mix(vColor * 0.65, vColor * 1.15, smoothstep(0.35, 0.8, e)); a = smoothstep(1.0, 0.75, e) * 0.55;
@@ -93,7 +100,8 @@ export function makeSurfaceFx(racers, opts = {}) {
   const low = opts.quality === 'low'
   const NP = low ? 550 : 2200, ND = low ? 75 : 300, rate = low ? 0.4 : 1
   const lane = opts.lane || defaultLane
-  const ground = [opts.colors?.sand || '#e2c48a', opts.colors?.ice || '#cfe9f7', opts.colors?.snow || '#f4f6fa'].map((c) => new THREE.Color(c))
+  const ground = [opts.colors?.sand || '#e2c48a', opts.colors?.ice || '#cfe9f7', opts.colors?.snow || '#f4f6fa', opts.colors?.grass || '#5e9e3a',
+    opts.colors?.mud || '#5a3d24', opts.colors?.jelly || '#e0404a'].map((c) => new THREE.Color(c))
 
   // ---- particle pool (Points, 1 draw call)
   const pos = new Float32Array(3 * NP), col = new Float32Array(3 * NP), size = new Float32Array(NP), alpha = new Float32Array(NP)
@@ -160,7 +168,7 @@ export function makeSurfaceFx(racers, opts = {}) {
     pNext = (pNext + 1) % NP
     pos[3 * i] = x; pos[3 * i + 1] = y; pos[3 * i + 2] = z
     vel[3 * i] = vx; vel[3 * i + 1] = vy; vel[3 * i + 2] = vz
-    const c = PCOL[s][k === DUST || k === GLINT || k === FLAKE ? 1 : 0], j = 0.9 + 0.2 * rnd()
+    const c = PCOL[s][SECOND[k]], j = 0.9 + 0.2 * rnd()
     col[3 * i] = c[0] * j; col[3 * i + 1] = c[1] * j; col[3 * i + 2] = c[2] * j
     kind[i] = k; base[i] = sz; size[i] = sz; life[i] = lf; maxLife[i] = lf; grav[i] = g; drag[i] = dr
     grow[i] = k === PUFF ? 1.8 : k === DUST ? 0.8 : 0
@@ -174,8 +182,9 @@ export function makeSurfaceFx(racers, opts = {}) {
     decals.setMatrixAt(i, M)
     const g = ground[s]
     dCol[3 * i] = g.r; dCol[3 * i + 1] = g.g; dCol[3 * i + 2] = g.b
-    dData[4 * i] = k; dData[4 * i + 1] = 1; dData[4 * i + 2] = seed; dData[4 * i + 3] = k === CRACK ? 0 : 2
-    dAge[i] = 0; dLife[i] = lf; dGrow[i] = k === CRACK ? 1 : 0
+    const grows = k === CRACK || k === RING
+    dData[4 * i] = k; dData[4 * i + 1] = 1; dData[4 * i + 2] = seed; dData[4 * i + 3] = grows ? 0 : 2
+    dAge[i] = 0; dLife[i] = lf; dGrow[i] = k === RING ? 0.7 : grows ? 0.35 : 0 // seconds to grow fully
     decals.instanceMatrix.needsUpdate = true
   }
   // material-specific bursts, used for landings, falls, hits and surface changes
@@ -185,8 +194,13 @@ export function makeSurfaceFx(racers, opts = {}) {
       const a = rnd() * 6.2832, v = power * (0.4 + rnd())
       if (s === SAND) spawn(GRAIN, s, x, y, 0.03, Math.cos(a) * v, Math.sin(a) * v, 1.2 + 2.2 * rnd() * power, 0.03 + 0.02 * rnd(), 1.2, 9.8, 0.4)
       else if (s === ICE) spawn(k % 4 ? SHARD : GLINT, s, x, y, 0.03, Math.cos(a) * v * 1.6, Math.sin(a) * v * 1.6, 0.6 + 1.2 * rnd() * power, k % 4 ? 0.022 : 0.05, 0.7, 9.8, 0.2)
-      else spawn(k % 3 ? FLAKE : PUFF, s, x, y, 0.05, Math.cos(a) * v * 0.7, Math.sin(a) * v * 0.7, 0.8 + 1.6 * rnd() * power, k % 3 ? 0.03 : 0.16, k % 3 ? 1.6 : 1.0, k % 3 ? 2.5 : 0.6, k % 3 ? 1.5 : 3)
+      else if (s === SNOW) spawn(k % 3 ? FLAKE : PUFF, s, x, y, 0.05, Math.cos(a) * v * 0.7, Math.sin(a) * v * 0.7, 0.8 + 1.6 * rnd() * power, k % 3 ? 0.03 : 0.16, k % 3 ? 1.6 : 1.0, k % 3 ? 2.5 : 0.6, k % 3 ? 1.5 : 3)
+      else if (s === GRASS) spawn(k % 3 ? GRAIN : PETAL, s, x, y, 0.04, Math.cos(a) * v * 0.6, Math.sin(a) * v * 0.6, 1.0 + 1.8 * rnd() * power, k % 3 ? 0.028 : 0.04, 1.6, k % 3 ? 5 : 1.6, k % 3 ? 1.2 : 2.2)
+      else if (s === MUD) spawn(DROP, s, x, y, 0.03, Math.cos(a) * v * 0.8, Math.sin(a) * v * 0.8, 0.8 + 1.4 * rnd() * power, 0.045 + 0.03 * rnd(), 1.0, 12, 0.2)
+      else spawn(k % 4 ? DROP : GLINT, s, x, y, 0.04, Math.cos(a) * v * 0.7, Math.sin(a) * v * 0.7, 1.2 + 1.6 * rnd() * power, k % 4 ? 0.035 : 0.05, 0.9, 9.8, 0.3)
     }
+    if (s === MUD) decal(PRINT, MUD, x, y, rnd() * 6.28, 0.3 * power + 0.12, 0.24 * power + 0.1, 8) // a dark splat
+    if (s === JELLY) decal(RING, JELLY, x, y, 0, 0.9, 0.9, 0.9) // the jelly wobbles outwards
     if (s === SAND && rate > 0) for (let k = 0; k < 4; k++) spawn(DUST, s, x, y, 0.1, (rnd() - 0.5) * 0.6, (rnd() - 0.5) * 0.6, 0.3 + 0.3 * rnd(), 0.32, 2.2, 0.1, 1.2)
   }
 
@@ -237,7 +251,8 @@ export function makeSurfaceFx(racers, opts = {}) {
         if (!st.legless && !was && speed > 0.15) {
           if (surf === SAND) decal(PRINT, SAND, x, dy, yaw, 2.4 * s.radius + 0.05, 1.8 * s.radius + 0.04, 8)
           else if (surf === SNOW) decal(TRACK, SNOW, x, dy, yaw, 2.0 * s.radius + 0.05, 1.6 * s.radius + 0.04, 8)
-          if (surf !== ICE) burst(surf, x, dy, 4, 0.35)
+          else if (surf === GRASS) decal(PRINT, GRASS, x, dy, yaw, 2.2 * s.radius + 0.04, 1.6 * s.radius + 0.03, 6) // flattened grass
+          if (surf !== ICE) burst(surf, x, dy, 4, 0.35) // mud adds a dark splat print, jelly a wobble ring
         }
         st.travel[k] += footV * dt
         if (surf === ICE && st.travel[k] > 0.12 && footV > 0.25) { // skate scratches along the foot's path
@@ -250,12 +265,18 @@ export function makeSurfaceFx(racers, opts = {}) {
           else decal(SCRATCH, ICE, x, dy, yaw, 0.22, 0.05, 8)
         }
         // continuous spray, scaled by speed
-        st.acc[k] += rate * dt * (surf === ICE ? 0 : (st.legless ? 10 : 26)) * Math.min(push, 4) / Math.max(1, st.n / 4)
+        const kick = surf === ICE ? 0 : surf === MUD || surf === JELLY ? 0.5 : 1 // heavy stuff flies less often
+        st.acc[k] += rate * dt * kick * (st.legless ? 10 : 26) * Math.min(push, 4) / Math.max(1, st.n / 4)
         while (st.acc[k] >= 1) {
           st.acc[k] -= 1
           const back = -(0.6 + 0.9 * rnd()) * Math.min(push, 3), side = (rnd() - 0.5) * 1.6
           if (surf === SAND) spawn(GRAIN, SAND, x, dy, 0.02, back + vx * 0.2, side, 0.6 + 1.4 * rnd(), 0.022 + 0.018 * rnd(), 1.1, 9.8, 0.3)
-          else spawn(rnd() < 0.7 ? FLAKE : PUFF, SNOW, x, dy, 0.03, back * 0.6, side * 0.6, 0.5 + 1.1 * rnd(), rnd() < 0.7 ? 0.025 : 0.11, 1.0, 2.2, 1.6)
+          else if (surf === SNOW) spawn(rnd() < 0.7 ? FLAKE : PUFF, SNOW, x, dy, 0.03, back * 0.6, side * 0.6, 0.5 + 1.1 * rnd(), rnd() < 0.7 ? 0.025 : 0.11, 1.0, 2.2, 1.6)
+          else if (surf === GRASS) { // blades flick up and tumble down; now and then a petal floats
+            const petal = rnd() < 0.25
+            spawn(petal ? PETAL : GRAIN, GRASS, x, dy, 0.03, back * 0.5, side * 0.7, 0.9 + 1.4 * rnd(), petal ? 0.04 : 0.026, petal ? 1.8 : 1.0, petal ? 1.4 : 6, petal ? 2.4 : 1.0)
+          } else if (surf === MUD) spawn(DROP, MUD, x, dy, 0.02, back * 0.5, side * 0.5, 0.4 + 0.9 * rnd(), 0.04 + 0.03 * rnd(), 0.9, 12, 0.2) // heavy brown drops
+          else spawn(rnd() < 0.8 ? DROP : GLINT, JELLY, x, dy, 0.03, back * 0.5, side * 0.6, 0.8 + 1.3 * rnd(), 0.032, 0.8, 9.8, 0.4) // shiny red droplets
         }
         // ice: bright shards when a planted foot slips sideways, or the racer brakes hard
         const sideSlip = Math.abs(-vx * Math.sin(yaw) + vy * Math.cos(yaw))
@@ -301,7 +322,7 @@ export function makeSurfaceFx(racers, opts = {}) {
       dAge[i] += dt
       const t = dAge[i] / dLife[i]
       dData[4 * i + 1] = t >= 1 ? 0 : Math.min(1, (1 - t) * 3) // hold, then fade over the last third
-      if (dGrow[i]) dData[4 * i + 3] = Math.min(1, dAge[i] / 0.35) // cracks spread outwards
+      if (dGrow[i]) dData[4 * i + 3] = Math.min(1, dAge[i] / dGrow[i]) // cracks spread, jelly rings run outwards
       dirty = true
     }
     if (dirty) dgeo.attributes.aData.needsUpdate = true

@@ -1,14 +1,16 @@
 # Doodle Derby QA bugs
 
-**Summary (round 2, 13:30, local build of web/ at 13:00)**
-1. Yes, a stranger can play from title to rematch on desktop and phone (backend mocked). Three rematches in a row ran with no page errors.
-2. Worst open: QA-10 (new, major). If the poll request hangs, the player stares at "Let me see..." for 80 s before the recorded session takes over.
-3. Second: QA-05. The camera view is often blocked by arch pillars, baubles and the rival in the nearest lane, and once the YOU tag fades it is hard to tell which racer is yours.
-4. Third: QA-11 (new, minor). A drawing made of separate parts (the word "HI GO") becomes a racer with only one part; "HI" disappears.
-5. Fixed since round 1: QA-01, QA-02, QA-04, QA-06. Partly fixed: QA-03, QA-05. Next round moves to the live Vercel site.
+**Summary (final, 14:05, live site https://doodle-derby-six.vercel.app). QA stopped at 14:02 on request; see the Handover in PROGRESS.md.**
+1. Yes, a stranger can play from title to rematch. One real drawing on the live backend went title to leaderboard in about 2 minutes with no page errors.
+2. Worst open: QA-13 (new, major). The game sends 39-45 `POST /speak` requests per session, several in the same 100 ms; the brief allows about one every 5 s. This burns voice credit and risks rate limits during the demo.
+3. Second: QA-05. Your racer now has a yellow ring, but arch pillars, baubles and the near-lane rival still cover a lot of the view.
+4. Third: QA-11. Separate parts of a drawing (the word "HI GO") are dropped from the 3D racer.
+5. Fixed this round: QA-07 (Back), QA-10 (hung poll now offers the recorded session after 17 s), QA-12 (friendly 429 text).
 
-**Fixed (retested round 2):** QA-01 race never ends, QA-02 snowball with nobody ahead, QA-04 removeChild error on rematch, QA-06 rivals failure discards live creature.
-**Still open:** QA-03 (minor, pile columns), QA-05 (major, camera view), QA-07 (minor, Back leaves site), QA-08 (minor, both gears Hop; now explained in UI), QA-09 (minor, Restart placement), QA-10 (new major), QA-11 (new minor), QA-12 (new minor).
+**Judge view (real drawing, Play path):** It is clear: the notebook splits into "1. Coach decides", "2. Runs on Modal" and "3. Comes back", with the coach's round reasoning, eight parallel job cards with call ids, regions and timers, and results with distance, falls and a "Best" tag, plus a GPU clay sculpt. What weakens it is the end: both gears came back as the same gait ("1 Ripple (Sand) / 2 Ripple (Ice)"), so in the race the coach's choice does not visibly matter. The doodle reader also guessed my four-legged camel as a 95% "trampoline" with three legs, which is funny but makes the coach look less smart (leg correction is there to fix it).
+
+**Fixed (retested):** QA-01, QA-02, QA-04, QA-06 (round 2); QA-07, QA-10, QA-12 (round 3).
+**Still open:** QA-13 (new major), QA-05 (major, partly fixed), QA-11, QA-03, QA-08, QA-09 (minor).
 
 Severity: blocker (cannot finish the game), major (hurts play or the demo), minor (polish).
 Screenshots are in `qa/shots/`. Scripts: `node loop.mjs <tag> <0 lake|1 ridge>`, `node edge.mjs <tag> [tests]`, `node rematch.mjs <tag> <races>`, `node gallery.mjs <tag> [doodles]`, `node film.mjs <tag>`.
@@ -16,13 +18,12 @@ IDs are stable across rounds.
 
 ## Open
 
-### QA-10 major: a hanging poll leaves the player on "Let me see..." for 80 s
-- **Did**: `/riddle` and `POST /creatures` answer normally, `GET /creatures/{id}` never answers (twice, `MODES=poll:hang node edge.mjs r2 backend2`).
-- **Happened**: the notebook shows the doodle and "Let me see..." with no progress or message for 80 s, then "Coach offline. Switching to the recorded workshop." and the recorded session plays.
-- **Should**: after two or three failed polls (about 15 s), show a visible "The coach is slow..." note with "Use recorded session", the same way the 429 path already does.
-- **Where**: `web/src/Workshop.tsx` live polling loop (`train`, retry and 150 s slow-poll logic).
-- **Screenshot**: `shots/r2-b2-poll-hang-workshop.png`
-- **Status**: open (reproduced twice).
+### QA-13 major: `/speak` is called 39-45 times per session, in bursts
+- **Did**: one real drawing on the live site (`node real.mjs real1 camel`), and one fully mocked loop (`node loop.mjs r3 0`).
+- **Happened**: real run: 45 `POST /speak` calls; four at 27.6 s in the same instant, ten between 29.5 s and 33.0 s, eight between 47.1 s and 50.0 s, four at 97.2 s. Mocked run (speak returns 404): 39 calls. The brief says about one line every 5 s at most. If these are pre-generated cues, they are still paid ElevenLabs calls for lines that may never play.
+- **Should**: at most one `/speak` request in flight, at most one per 5 s, cache by text, and stop retrying after a failure (404/429/503) for the rest of the session.
+- **Where**: `web/src/game.ts` `speak()` and the new cue preparation (countdown, workshop roasts).
+- **Status**: open (reproduced twice: real and mocked).
 
 ### QA-05 major: the camera view is often blocked, and it is hard to find your racer
 - **Did**: lake course, held W, screenshots every few seconds (round 1 film and round 2 loop and gallery runs).
@@ -30,6 +31,7 @@ IDs are stable across rounds.
 - **Should**: keep a small permanent marker (ring on the ground or arrow) under the player, fade arch pillars and obstacles that come between the camera and the player, and nudge the camera off the near rival's lane.
 - **Where**: `web/src/Race.tsx` `Scene` camera; `web/src/Track.tsx` (arches, labels); `web/src/Snowplay.tsx` (`Hazard`).
 - **Screenshot**: `shots/r2-10-race.png`, `shots/r2-11-race2.png`, `shots/g2-car-4run.png`
+- **Round 3**: a yellow ring now marks the player (good). Pillars, baubles and the near-lane rival still block parts of the view (`shots/r3-10-race.png`).
 - **Status**: open, partly fixed.
 
 ### QA-11 minor: separate parts of a drawing are dropped from the 3D racer
@@ -40,27 +42,12 @@ IDs are stable across rounds.
 - **Screenshot**: `shots/g2-words-1draw.png`, `shots/g2-words-4run.png`
 - **Status**: open (seen once; will repeat).
 
-### QA-12 minor: raw server error text in the notebook
-- **Did**: `POST /creatures` returned 429 with body `err`.
-- **Happened**: the notebook shows "COACH UPDATE err". With a real server this would be whatever the body is (JSON or HTML).
-- **Should**: show a friendly line ("The workshop is busy. Try again in a minute, or use the recorded session.") and only use the server text if it is a short plain sentence.
-- **Where**: `web/src/Workshop.tsx` 429 handling.
-- **Screenshot**: `shots/r2-b2-create-429-fail.png`
-- **Status**: open (reproduced once with mocks; code path clear).
-
 ### QA-03 minor: results bauble pile stacks in stiff columns
 - **Round 2**: confetti and baubles now fall behind the paper card (fixed part). The pile at the bottom still forms rigid vertical columns that look like bar charts.
 - **Should**: add a little sideways jitter so the pile spreads into mounds.
 - **Where**: `web/src/Physical.tsx` `Pile` (party).
 - **Screenshot**: `shots/r2-12-results.png`, `shots/r2-idle-75s.png`
 - **Status**: open, partly fixed.
-
-### QA-07 minor: browser Back leaves the game
-- **Did**: Back during training and during a race (round 1).
-- **Happened**: left the site, losing the drawing and race.
-- **Should**: one history entry per screen, or confirm before leaving mid-race.
-- **Where**: `web/src/main.tsx` (`show(page)`).
-- **Status**: open (not retested in round 2).
 
 ### QA-08 minor: both lake gears are "Hop"
 - **Round 2**: the notebook now explains the same gait with surface tuning ("Evidence · Ice ... Coach picks: hop"). Race chips still read "1 Hop (Sand) / 2 Hop (Ice)", so shifting looks pointless during the race.
@@ -76,10 +63,19 @@ IDs are stable across rounds.
 
 ## Fixed
 
+- **QA-07** Back leaves the game: on the live site Back during the workshop keeps you on the workshop; reload returns to the title. Fixed (round 3).
+- **QA-10** hung poll: after 16.8 s the notebook says "The coach is slow to answer. I will keep checking, or you can use the recorded session." with working "Use recorded session" (double click safe) and "Try live again". Fixed (round 3). `shots/r3-choice-poll-hang.png`
+- **QA-12** raw 429 text: now "The workshop is busy. Try again in a minute or use the recorded session." Fixed (round 3). `shots/r3-choice-create-429.png`
 - **QA-01** race never ends: idle race now ends with "DNF / 4th 61.56s" and a fitting why card. `shots/r2-idle-75s.png`. Fixed (round 2).
 - **QA-02** snowball with nobody ahead: button disabled with "No rival ahead"; F with a rival ahead throws (x3 to x2). Fixed (round 2).
 - **QA-04** `removeChild` page error on rematch: two runs of three races, no page errors. Fixed (round 2).
 - **QA-06** `/rivals` failure: live creature kept, "Live rivals unavailable. Racing against practice rivals." Fixed (round 2, twice).
+
+## Notes from playing as a new player (round 3)
+- Holding W only, never shifting: "Press 2 for ice!" appears on the ice stretch and repeats, which is clear. But the W-only player still finished 1st (16.8 s) in one run and 3rd (21 s) in another; with shifting the same course took 12.7 s. Shifting helps but is not needed to win, so a new player may never learn the gear idea.
+- The controls card during the countdown is readable and goes away at GO.
+- Mid-race roasts read well ("Your lizard's tail is longer than its ambition to walk.").
+- Opening the race freezes the page for about 2.4 s (one long task, `node hang.mjs`). It happens behind the countdown, so it is only noticeable on slow machines.
 
 ## Cannot reproduce
 - Round 2: Chromium reported "Target crashed" once while screenshotting the results after a `/rivals`=503 race that followed an 80 s hung-poll test. Two reruns of the same sequence did not crash. Watching for it (could be related to the reported mid-race crash).

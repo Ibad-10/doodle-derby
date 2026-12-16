@@ -21,10 +21,16 @@ const url = async (name) => {
 }
 let list = [
   ...(qs.get('set') ? [] : rivals.map((c) => ({ name: c.guess, creature: c, doodle: c.doodle, own: true }))),
-  ...(await Promise.all((qs.get('set') === 'c'
+  ...(await Promise.all((qs.get('set') === 'r' // the reindeer in snow from ../tests/data, copied to doodles/reindeer.png
+    ? [['reindeer', 'camel'], ['myreindeer', 'camel'], ['reindeer-cutout', 'camel']]
+    : qs.get('set') === 'e' // pictures made with the board's tools and bucket (board-doodles.mjs writes them)
+    ? [['board-car', 'camel'], ['board-cat', 'penguin']]
+    : qs.get('set') === 'd' // drawings made by the drawing board's Surprise me (board-test.mjs writes them)
+    ? [['idea-camel', 'camel'], ['idea-penguin', 'penguin'], ['idea-car', 'camel'], ['idea-snake', 'snake'], ['idea-spider', 'spider'], ['idea-dinosaur', 'camel']]
+    : qs.get('set') === 'c'
     ? [['redcar', 'camel'], ['bluecar', 'camel'], ['greencat', 'penguin'], ['blackdog', 'camel'], ['blackcar', 'camel'], ['rightcar', 'camel'], ['leftcar', 'camel']]
     : qs.get('set') === 'b'
-    ? [['dog', 'camel'], ['cat', 'penguin'], ['person', 'penguin'], ['house', 'camel'], ['sofa', 'camel'], ['bird', 'penguin'], ['octopus', 'spider'], ['gapcar', 'camel'], ['blob', 'snake'], ['tiny', 'penguin'], ['rocket', 'snake']]
+    ? [['dog', 'camel'], ['cat', 'penguin'], ['person', 'penguin'], ['house', 'camel'], ['sofa', 'camel'], ['bird', 'penguin'], ['octopus', 'spider'], ['gapcar', 'camel'], ['blob', 'snake'], ['tiny', 'penguin'], ['rocket', 'snake'], ['higo', 'camel']]
     : [['car', 'camel'], ['snowman', 'penguin'], ['fish', 'snake'], ['horse', 'camel'], ['table', 'camel'], ['scribble', 'spider']])
     .map(async ([name, on]) => ({ name, creature: rival(on), doodle: await url(name) })))),
 ]
@@ -43,7 +49,7 @@ sun.position.set(-3, 8, 6)
 scene.add(sun)
 
 const cols = Math.min(list.length, +qs.get('cols') || 5), rows = Math.ceil(list.length / cols)
-const game = view === 'game' // the race camera: behind, above, 33 degrees to the side, one tile per toy
+const game = view === 'game' || view === 'stand' // the race camera: behind, above, 33 degrees to the side, one tile per toy
 const CW = game ? 60 : +qs.get('cw') || 3.3, CH = game ? 0 : +qs.get('ch') || 2.5
 const gameCam = new THREE.PerspectiveCamera(48, innerWidth / cols / (innerHeight / rows), 0.1, 100)
 gameCam.zoom = +qs.get('zoom') || 1.7
@@ -73,7 +79,9 @@ for (const [i, e] of list.entries()) {
   cell.add(zup)
   const t0 = performance.now()
   // ?colors=1 passes the creature's colours, as the game should for the CPU rivals
-  const skin = await makeDoodleSkin(e.doodle, e.creature.plan, racer, qs.get('colors') && e.own ? e.creature.colors : undefined)
+  // a test drawing rides a rival's physics but keeps its own name: wheels are for things named as vehicles
+  const plan = e.own ? e.creature.plan : { ...e.creature.plan, name: /car/.test(e.name) ? 'car' : e.name }
+  const skin = await makeDoodleSkin(e.doodle, plan, racer, qs.get('colors') && e.own ? e.creature.colors : undefined)
   const wall = performance.now() - t0
   if (skin) zup.add(skin.object3D)
   const plain = plainBody(racer)
@@ -137,8 +145,17 @@ function frame() {
     renderer.setScissorTest(true)
     entries.forEach((e, i) => {
       const x = i * CW, z0 = e.racer.data.qpos[2]
-      gameCam.position.set(x - Math.cos(side) * 5.15, 2.15, Math.sin(side) * 5.15)
-      gameCam.lookAt(x + 1.12, 0.92, -0.42)
+      if (view === 'stand') {
+        // the gallery stand: Toy.tsx looks from [1.55, 0.6, 3.5] at a toy lowered by 0.72 of its height
+        const lift = 0.72 * e.racer.meta.z0
+        gameCam.fov = 35
+        gameCam.position.set(x + 1.55, 0.6 + lift, 3.5)
+        gameCam.lookAt(x, lift, 0)
+        gameCam.updateProjectionMatrix()
+      } else {
+        gameCam.position.set(x - Math.cos(side) * 5.15, 2.15, Math.sin(side) * 5.15)
+        gameCam.lookAt(x + 1.12, 0.92, -0.42)
+      }
       const vx = (i % cols) * w, vy = innerHeight - (Math.floor(i / cols) + 1) * h
       renderer.setViewport(vx, vy, w, h); renderer.setScissor(vx, vy, w, h)
       renderer.render(scene, gameCam)

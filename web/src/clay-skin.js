@@ -121,7 +121,20 @@ function collectMeshes(root) {
   return out
 }
 
-/** Angle about y that turns the clay's long axis to +x. SF3D puts image-left at +x; the prompt asks for facing right. */
+const MARK = { '+x': 0, '-x': Math.PI, '+z': Math.PI / 2, '-z': -Math.PI / 2 }
+/** Facing marker baked by make_skin / the rival files: glTF extras {"facing": "+x"} on the scene or a node (GLTFLoader -> userData). */
+function facingMark(root) {
+  let f = null
+  root.traverse((o) => { if (f == null && typeof o.userData?.facing === 'string' && o.userData.facing in MARK) f = o.userData.facing })
+  return f
+}
+
+/**
+ * Angle about y that turns the clay's face to +x. With a marker there is no guessing. Without one, use what SF3D does with
+ * the prompt's picture: image-right is -x and the camera looks from -z, so a body drawn facing right faces somewhere
+ * between -x (side view) and -z (front 3/4). Elongated bodies take their long axis on that side; round or upright ones
+ * (penguin, spider, snowman), whose long axis says nothing about the face, take -135 degrees.
+ */
 function facing(P, n, opts) {
   if (opts.forwardAngle != null) return opts.forwardAngle
   const step = Math.max(1, Math.floor(n / 4000))
@@ -131,20 +144,14 @@ function facing(P, n, opts) {
   let sxx = 0, szz = 0, sxz = 0
   for (let i = 0; i < n; i += step) { const x = P[3 * i] - mx, z = P[3 * i + 2] - mz; sxx += x * x; szz += z * z; sxz += x * z }
   const t = 0.5 * Math.atan2(2 * sxz, sxx - szz)
+  const tr = sxx + szz, det = sxx * szz - sxz * sxz, disc = Math.sqrt(Math.max(0, (tr * tr) / 4 - det))
+  const ratio = (tr / 2 + disc) / Math.max(1e-12, tr / 2 - disc) // long/short variance in the ground plane
+  let ymin = Infinity, ymax = -Infinity
+  for (let i = 0; i < n; i += step) { const y = P[3 * i + 1]; if (y < ymin) ymin = y; if (y > ymax) ymax = y }
+  const length = 4 * Math.sqrt(tr / 2 + disc) / Math.sqrt(c) // about the extent along the long axis
+  if (ratio < 2.2 || length < ymax - ymin) return (-135 * Math.PI) / 180 // round or upright: the shape says nothing
   let dx = Math.cos(t), dz = Math.sin(t)
-  if (dx > 0) { dx = -dx; dz = -dz } // prior: facing right in the picture = -x in the GLB
-  let lo = Infinity, hi = -Infinity, ymin = Infinity, ymax = -Infinity
-  for (let i = 0; i < n; i += step) {
-    const s = (P[3 * i] - mx) * dx + (P[3 * i + 2] - mz) * dz
-    lo = Math.min(lo, s); hi = Math.max(hi, s); ymin = Math.min(ymin, P[3 * i + 1]); ymax = Math.max(ymax, P[3 * i + 1])
-  }
-  let topF = -Infinity, topB = -Infinity
-  for (let i = 0; i < n; i += step) {
-    const s = (P[3 * i] - mx) * dx + (P[3 * i + 2] - mz) * dz
-    if (s > hi - 0.2 * (hi - lo)) topF = Math.max(topF, P[3 * i + 1])
-    if (s < lo + 0.2 * (hi - lo)) topB = Math.max(topB, P[3 * i + 1])
-  }
-  if (!opts.wheeled && (topB - topF) / (ymax - ymin) > 0.12) { dx = -dx; dz = -dz } // the end that reaches higher is the head
+  if (dx > 0) { dx = -dx; dz = -dz } // facing right in the picture = the -x side
   return Math.atan2(dz, dx)
 }
 
@@ -354,8 +361,10 @@ function* fitSteps(gltfScene, racer, opts = {}) {
   const guess = String(opts.guess || racer?.meta?.guess || '')
   const wheeled = WHEELED.test(guess)
 
-  // 1. orient: long axis -> +x (forward)
-  const angle = facing(P, n, { ...opts, wheeled })
+  // 1. orient: face -> +x (forward)
+  const mark = facingMark(gltfScene)
+  report.metrics.facingFrom = opts.forwardAngle != null ? 'option' : mark ? 'marker ' + mark : 'guess'
+  const angle = mark && opts.forwardAngle == null ? MARK[mark] : facing(P, n, { ...opts, wheeled })
   const rot = new THREE.Matrix4().makeRotationY(angle)
   const tmp = new THREE.Vector3(), mbox = new THREE.Box3()
   for (let i = 0; i < n; i++) mbox.expandByPoint(tmp.set(P[3 * i], P[3 * i + 1], P[3 * i + 2]).applyMatrix4(rot))

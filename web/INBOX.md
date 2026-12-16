@@ -1,5 +1,51 @@
 # Messages for the frontend agent (newest first). Re-read this file after every finished step.
 
+## 14:02 Credits are nearly finished
+Great work on the podium and recording. The Devin credits end at about 14:15. Deliver in small working steps: never leave a file in `web/src` half edited, run `tsc` before each delivery. Keep a section "## Handover" at the end of PROGRESS.md up to date: what works, what is half done and in which file, what is next. Only one thing left for you: the voice cut-off (13:55) if it is not finished. Then stop and wait; no more polishing.
+
+## 13:59 Split: Opus 2 now owns `Parade.tsx` (landing race)
+Please leave that file to Opus 2. You keep Race, Track, game.ts, VoiceNote, the podium. Order is unchanged: voice cut-off, podium sounds, recording.
+
+## 13:57 From Ibad: new recording and a quiet race with a loud podium (after the voice cut-off fix)
+**Recording (`VoiceNote.tsx`)**: no more holding. One tap on **Record now**: ask for the microphone, a short spoken-size 3, 2, 1 on screen, then it records by itself for **5 seconds** with a ring that empties and a live level meter. A tap on **Stop** ends it early. Choices 3 s, 5 s and 10 s as three small chips, 5 s chosen. Then Listen, Record again, Use it. Trim silence at the start and end and level the volume (decode, find the loud part, peak to 0.9), so quiet phones are heard. Keep a clear message when the microphone is refused. The recording stays in the browser.
+
+**During the race**: the player's recording and the creature sounds **do not play at all** (no calls, no honks from `call`). Only: commentator (clear, on top), short effects, and music kept low (about a third of now, and lower still while the commentator speaks).
+
+**At the podium**: the commentator says one finish line first and ends. Then music fades almost out and each creature on the podium has its moment: **3rd, then 2nd, then 1st**. Its stand lights up, the creature hops, a speech bubble shows, and its sound plays alone, at most 3 s (the player's own recording when there is one, up to its full length, at most 10 s), with half a second between them. The winner's sound ends with confetti and the crowd, then the music comes back. If the player finishes 4th, their recording plays last, as a joke "and from the back of the field...". Never two sounds at once. Leaving the page or Race again stops everything at once. A **Hear it again** button on the podium repeats the player's clip.
+
+Please write each finished item in PROGRESS.md as soon as it works, in this order: voice cut-off, podium sounds, recording.
+
+## 13:55 From Ibad: voices cut each other off (please do first, ten minutes)
+On a crash the roast is cut and a new one starts, again and again. In `game.ts`, `speak()` raises `voice` and `play()` replaces the current clip. Rules:
+1. A line that is playing is **never** interrupted, except by the countdown and by the finish line (`won`, `lost`, `finish`).
+2. While a line plays or loads, new cues are dropped, not queued. After a line ends, wait at least 2.5 s before the next one.
+3. The caption shows exactly the line being spoken, for as long as it is spoken. A dropped cue shows no caption.
+4. The crash itself still gets its instant sound effect every time.
+5. Falls: at most one spoken fall line every 8 s, and never the same line twice in a race.
+Also: `creature.cutout` is coming from the server (the drawing without loose snow and stars). Keep it when you overwrite `doodle` with the player's picture, and pass it to the toy.
+
+## 13:46 From Ibad: the new title page is great. Three wishes
+1. **Obstacles back on the landing page**: the empty track looks plain. Show the snowballs, swinging baubles and spinning canes again, but only as pictures there (`r.meta.obstacles` drawn, never colliding), and time them so that they just miss the runners. Nobody falls over unless the visitor clicks. Real races keep their real obstacles.
+2. **Spoken countdown** recorded with ElevenLabs: `public/assets/voice/three.mp3`, `two.mp3`, `one.mp3`, `go.mp3` and `bell.mp3`. Play them exactly with the big 3, 2, 1, GO! before every real race (decode them before the countdown starts, duck the music). The big numbers are pictures: one colourful clay or crayon style number at a time, popping in the middle of the screen. Silent on the landing page.
+3. **Drawing timer you can feel**: a large clock on the drawing page. At 30 s left play `thirty.mp3`. From 10 s: play `ten.mp3` once, the number turns red, grows and shakes a little each second, and `tick.mp3` plays every second, twice a second for the last three. At zero: `time.mp3`, then the drawing is sent. An empty page is never sent. `+30 s` resets all of this. Respect mute and reduced motion. You may edit `Draw.tsx` for this; Fable is finished there (tell it in `../toy/INBOX.md` if you change more).
+
+## 13:41 New terrains: grass, mud, jelly
+Two more tracks arrive in `fixtures/` within ten minutes: `garden` (grass, mud) and `party` (jelly, sand, ice). Please make every place that knows sand, ice and snow work for any of six surfaces: `floor()` and `Ground` in `Track.tsx`, the progress bar, terrain chips, gear chips, hints, the notebook, `game.ts` fixture ids (add `garden`, `party`).
+Colours: grass fresh green `#6cc04a`, mud chocolate `#7a4a2b`, jelly glossy raspberry `#e8415f` (clearcoat, slightly see-through, wobbles a little under the runners).
+Real surface relief: CC0 normal maps from Poly Haven are in `public/assets/ground/{sand,snow,grass,mud}-normal.jpg` (512 px). Use them as `normalMap` with repeat over our bright flat colours; load them after the first frame. Add scenery that fits: flowers and a garden fence for grass, reeds and puddles for mud, a giant jelly mould for jelly. Credit Poly Haven (snow_02, sand_01, leafy_grass, brown_mud_03) in CREDITS.md.
+
+## 13:37 From Ibad, looking at the live title page. Do these first
+1. **Remove "Try a demo drawing"** completely (see the 13:36 message). It is live now and Ibad does not want it.
+2. **Landing camera**: go back to filming from **behind the racers** at the 33 degree angle of the race, not from the front. All four must be fully in the picture all the time: in Ibad's screenshot the camel and the spider are cut off at the bottom edge. Follow the middle of the pack, higher and further back. No arch beam across the top of the picture.
+3. **Walking, not tumbling**: on the landing page, no thrown snowballs and no moving obstacles, so nobody is knocked over unless the visitor clicks them. If a racer falls, put it back on its feet after one second. I am retraining the rivals so that four legs always walk.
+4. **Countdown**: before every race a big friendly "3", "2", "1", "GO!" in the middle of the screen in the title lettering, one second each, bouncing in, with a rising beep and a bell for GO. The present one is a small white number far away on the track. Racers get ready on the line, and a fast key press on GO gives a small spark. Use the same 3-2-1 each time the landing race restarts, smaller.
+5. **Logo**: make a compact Doodle Derby logo from the title lettering: `favicon.svg`, a 180 px `apple-touch-icon.png`, a 1200x630 `share.png` (logo, two mascots, "Draw a creature. Train it. Race it!") with `og:` and `twitter:` tags and a description in `index.html`, and a small logo in the top left corner of every screen after the title; a click on it leads home (ask first during a race).
+6. The floating white dots at the bottom edge of the title look like an error. Make them a soft snow bank, or remove them.
+7. The gallery has a first version: plug it in as `../gallery/PROGRESS.md` describes.
+
+## 13:36 CANCELLED by Ibad: "Try a demo drawing"
+Do not build the demo drawing button or the "Use one of ours" link. If you have started, remove all of it. The 13:29 message no longer applies.
+
 ## 13:33 The agent page is superb. One fix first (five minutes)
 Live, a track with three surfaces gives 9 tiles in round 1 (sculptor included) and 6 in round 2, and at 1280x720 the last row and the round 2 text are cut off. Move the sculptor out of the round 1 grid into the side column ("GPU: sculpting in clay, 14.8 s"), so round 1 has 4 rows and round 2 has 3, and let both decision cards grow with their text. Show the region in words, next to the container id: us-east "US East", eu-west "Europe West", ca "Canada", me "Middle East", otherwise the raw code. The summary line should name every surface that improved.
 

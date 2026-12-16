@@ -145,6 +145,15 @@ const out = await page.evaluate(() => {
       oval(522 - 150, 335, 42, 42, C.ink, 10); oval(522 - 380, 335, 42, 42, C.ink, 10)
       line(m([[165, 235], [180, 195], [262, 193], [285, 235]]), C.blue, 7, true)
     }),
+    // my own redrawing of the reindeer in snow: orange outline, antlers, four dark legs with round hooves, blue snowflakes
+    myreindeer: make(({ line, oval, dot }) => {
+      line([[40, 250], [70, 235], [85, 205], [110, 185], [270, 180], [290, 150], [330, 140], [372, 160], [378, 195], [345, 205], [318, 195], [312, 255], [95, 262], [85, 215]], C.orange, 9)
+      line([[300, 148], [296, 92], [272, 62]], C.orange, 8); line([[296, 105], [330, 80]], C.orange, 7); line([[296, 92], [318, 52]], C.orange, 7)
+      line([[335, 142], [352, 96], [338, 66]], C.orange, 8); line([[350, 104], [384, 86]], C.orange, 7); line([[352, 96], [372, 60]], C.orange, 7)
+      dot(338, 165, 7, C.ink)
+      for (const x of [120, 162, 236, 280]) { line([[x, 262], [x - 4, 330]], C.ink, 12); oval(x - 2, 338, 12, 10, C.ink, 9) }
+      for (const [x, y] of [[130, 220], [185, 215], [240, 212], [120, 110], [200, 115], [440, 100], [430, 190], [60, 150]]) { line([[x - 14, y], [x + 14, y]], C.blue, 8); line([[x, y - 14], [x, y + 14]], C.blue, 8) }
+    }),
     // ---- second set: harder cases ----
     // a dog facing right: closed body, stick legs, open tail, floppy ear
     dog: make(({ line, oval, dot }) => {
@@ -230,6 +239,13 @@ const out = await page.evaluate(() => {
       for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 22 : 52; pts.push([400 + r * Math.cos(a), 95 + r * Math.sin(a)]) }
       line(pts, C.yellow, 7, true)
     }),
+    // QA-11: a word written as separate letters must stay whole
+    higo: make(({ line, oval }) => {
+      line([[60, 150], [60, 300]], C.red, 12); line([[130, 150], [130, 300]], C.red, 12); line([[60, 225], [130, 225]], C.red, 12)
+      line([[190, 150], [190, 300]], C.red, 12)
+      oval(330, 225, 55, 75, C.blue, 12, 0.6, 5.6); line([[385, 240], [345, 240]], C.blue, 12)
+      oval(445, 225, 42, 75, C.blue, 12)
+    }),
     // a rocket standing upright
     rocket: make(({ line, oval }) => {
       line([[256, 60], [205, 150], [205, 340], [307, 340], [307, 150]], C.red, 9, true)
@@ -249,4 +265,24 @@ const out = await page.evaluate(() => {
 fs.mkdirSync('doodles', { recursive: true })
 for (const [name, url] of Object.entries(out)) fs.writeFileSync(`doodles/${name}.png`, Buffer.from(url.split(',')[1], 'base64'))
 console.log('drew', Object.keys(out).join(', '))
+// The reindeer in snow from ../tests/data, and a cutout of it like the one the server will send: the same picture
+// with the loose snowflakes around the animal painted out.
+if (fs.existsSync('../tests/data/reindeer-in-snow.png')) {
+  const png = fs.readFileSync('../tests/data/reindeer-in-snow.png')
+  fs.writeFileSync('doodles/reindeer.png', png)
+  const cut = await page.evaluate(async (src) => {
+    const im = new Image()
+    im.src = src
+    await im.decode()
+    const c = document.createElement('canvas')
+    c.width = c.height = 512
+    const g = c.getContext('2d')
+    g.drawImage(im, 0, 0)
+    g.fillStyle = 'white'
+    g.fillRect(90, 40, 185, 105)
+    g.fillRect(435, 60, 77, 160)
+    return c.toDataURL()
+  }, 'data:image/png;base64,' + png.toString('base64'))
+  fs.writeFileSync('doodles/reindeer-cutout.png', Buffer.from(cut.split(',')[1], 'base64'))
+}
 await browser.close()

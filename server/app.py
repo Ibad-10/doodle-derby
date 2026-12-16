@@ -26,7 +26,7 @@ base = modal.Image.debian_slim(python_version="3.12").pip_install("mujoco==4.1.0
 train_image = base.add_local_python_source("sim")
 web_image = base.pip_install("fastapi[standard]", "httpx", "pillow").add_local_python_source("sim", "coach")
 if modal.is_local():
-    for f in ["riddles.json"] + [f"rivals-{t}.json" for t in ("lake", "ridge", "peak", "village")]:
+    for f in ["riddles.json"] + [f.name for f in sorted(FIXTURES.glob("rivals-*.json"))]:
         web_image = web_image.add_local_file(FIXTURES / f, f"/data/{f}")
 # Imported in global scope so memory snapshots capture them. That keeps the first visit fast after a quiet hour.
 with train_image.imports():
@@ -71,7 +71,7 @@ def start_sculpture(cid, png, plan, notes, colors):
 
 
 @app.function(image=web_image, cpu=0.25, timeout=240, max_containers=15, scaledown_window=60, secrets=secrets, enable_memory_snapshot=True)
-def coach_run(cid, png, colors, riddle, legs=None):
+def coach_run(cid, png, colors, riddle, legs=None, cutout=None):
     build, clean_plan = sim.build, sim.clean_plan
     t0, count = time.time(), 0
 
@@ -101,7 +101,7 @@ def coach_run(cid, png, colors, riddle, legs=None):
     creature = None
     try:
         try:
-            seen = coach.read_doodle(png)
+            seen = coach.read_doodle(cutout or png)
         except Exception as e:
             emit("error", f"The drawing reader did not answer ({type(e).__name__}). Guessing a four-legged body.")
             seen = {"guesses": [{"name": "mystery beast", "confidence": 0.0}], "notes": "", "roasts": [], "plan": clean_plan({})}
@@ -112,7 +112,7 @@ def coach_run(cid, png, colors, riddle, legs=None):
         emit("guess", f"Is it... {top}?", data={"guesses": seen["guesses"], "legs": plan["legs"], "notes": seen["notes"]})
         for r in seen["roasts"][:2]:
             emit("roast", r)
-        clay = start_sculpture(cid, png, plan, seen["notes"], colors)
+        clay = start_sculpture(cid, cutout or png, plan, seen["notes"], colors)
         if clay:
             emit("modal_job", "Sculpt the doodle in clay on a GPU", job={"key": "sculpture", "style": "sculpt", "world": "clay", "call_id": clay.object_id})
 
@@ -142,7 +142,7 @@ def coach_run(cid, png, colors, riddle, legs=None):
         if not gears:
             raise RuntimeError("no gait finished")
         xml, meta = build(plan, riddle["track"], obstacles=True)
-        creature = {"id": cid, "name": plan["name"].title(), "guess": top, "cpu": False, "doodle": png, "colors": colors or ["#b9803f"],
+        creature = {"id": cid, "name": plan["name"].title(), "guess": top, "cpu": False, "doodle": png, "cutout": cutout or png, "colors": colors or ["#b9803f"],
                     "plan": plan, "race": {"xml": xml, "meta": meta}, "gears": gears, "roasts": seen["roasts"], "skin_url": f"/skins/{cid}.glb" if f"{cid}:skin" in store else None}
         store[f"{cid}:creature"] = creature
     except Exception as e:
@@ -150,7 +150,7 @@ def coach_run(cid, png, colors, riddle, legs=None):
         emit("error", "Training stopped early. Please try that drawing again.")
     store[f"{cid}:done"] = True
     try:
-        look(60)  # the race can start without it; the game keeps asking for /skins/<id>.glb
+        look(130)  # a cold sculptor needs about 85 s; the race can start without it; the game keeps asking for /skins/<id>.glb
     except Exception as e:
         print("sculpture late", repr(e))
     if store.get(f"{cid}:skin", {}).get("state") == "making":
@@ -213,13 +213,14 @@ def web():
             png, im = coach.read_png(doodle)
         except ValueError as e:
             raise HTTPException(400, str(e))
-        colors = coach.ink_colors(im)
+        cut = coach.only_creature(im)
+        colors = coach.ink_colors(cut)
         if not colors:
             raise HTTPException(400, "The paper is empty. Draw something first.")
         pay("creature", request)
         cid = uuid.uuid4().hex
         store[f"{cid}:n"] = 0
-        coach_run.spawn(cid, png, colors, riddles[riddle_id], legs)
+        coach_run.spawn(cid, png, colors, riddles[riddle_id], legs, coach.as_png(cut))
         return {"id": cid}
 
     @api.get("/creatures/{cid}")

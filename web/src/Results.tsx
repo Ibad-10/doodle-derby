@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
-import { api, ordinal, request, sound, effect, callOut, impact, speak, type Finish } from './game'
+import { api, ordinal, request, effect, hushMusic,narrating,silence,solo,speak, type Finish } from './game'
 import { Notebook, type Book } from './Workshop'
 import { Podium } from './Podium'
+import {addResult} from './gallery-store'
 import { Pile } from './Physical'
 import type { Art } from './Draw'
 
@@ -89,7 +90,7 @@ function localReview(f: Finish, book: Book): Review {
     ],
     tip: f.falls
       ? 'Draw shorter legs set farther apart for a steadier landing.'
-      : 'Try a lower belly with wide feet for more grip on the ice.',
+      : `Save a sprint for the ${slowest.world} stretch.`,
     roast:
       f.place === 1 ? 'Somebody put rocket fuel in the cocoa.' : 'An excellent audition for the sleigh team.',
   }
@@ -101,6 +102,7 @@ export function Results({
   again,
   next,
   riddleId,
+  gallery,browsing,
 }: {
   book: Book
   art: Art
@@ -108,12 +110,59 @@ export function Results({
   again: () => void
   next: () => void
   riddleId: string
+  gallery?:()=>void
+  browsing?:boolean
 }) {
   const [open, read] = useState(false),
     [review, set] = useState<Review>()
   const party = useRef<HTMLCanvasElement>(null!)
   const [board, setBoard] = useState<Board>()
   const [notes, seeNotes] = useState(false)
+  const [spotlight,light]=useState(-1)
+  const [replay,repeat]=useState(0)
+  const shown=useRef(-1)
+  const [busy,setBusy]=useState(true)
+  useEffect(()=>{
+    if(open||browsing||shown.current===replay)return
+    shown.current=replay
+    setBusy(true)
+    let stopped=false
+    const burst=confetti.create(party.current,{resize:true})
+    const delay=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms))
+    async function conduct(){
+      if(!replay){
+        speak(f.dnf?'The cocoa is still warm!':f.place===1?'First place! Art teachers everywhere are furious.':`The ${book.team[0].name} finishes ${ordinal[f.place-1]}!`,'win',true)
+        while(!stopped&&narrating())await delay(50)
+        await delay(500)
+      }
+      if(stopped)return
+      hushMusic(true)
+      const ranks=replay?[f.order.indexOf(0)]:[2,1,0]
+      if(!replay&&f.place===4&&book.team[0].call?.recorded)ranks.push(3)
+      for(const rank of ranks){
+        if(stopped)return
+        light(rank)
+        const start=performance.now()
+        await solo(book.team[f.order[rank]].call)
+        if(stopped)return
+        if(!rank&&!replay){
+          burst({particleCount:115,spread:115,origin:{y:.5},colors:['#e83740','#fcca53','#159e7b','#fff4da'],disableForReducedMotion:true})
+          effect('crowd')
+          await delay(1600)
+        }
+        await delay(Math.max(0,620-(performance.now()-start)))
+        if(stopped)return
+        light(-1)
+        await delay(500)
+      }
+      if(!stopped){hushMusic(false);setBusy(false)}
+    }
+    void conduct()
+    return ()=>{stopped=true;burst.reset();light(-1);setBusy(false);hushMusic(false);silence()}
+  },[book,f,open,browsing,replay])
+  useEffect(()=>{
+    if(!f.dnf)void addResult(book.team[0].id,{track:riddleId,time:f.time,place:f.place})
+  },[book,f,riddleId])
   useEffect(() => {
     if (!api || book.demo || f.dnf) return
     const ctrl = new AbortController()
@@ -124,21 +173,6 @@ export function Results({
   }, [book, f, riddleId])
   useEffect(() => {
     const ctrl = new AbortController()
-    impact('drum')
-    const cheer = setTimeout(() => {
-      sound('confirmation')
-      callOut(book.team[f.order[0]].call, false, true)
-      effect('crowd')
-    }, 720)
-    const burst = confetti.create(party.current, { resize: true })
-    burst({
-      particleCount: 115,
-      spread: 115,
-      origin: { y: 0.5 },
-      zIndex: 0,
-      colors: ['#e83740', '#fcca53', '#159e7b', '#fff4da'],
-      disableForReducedMotion: true,
-    })
     const fallback = () => {
       if (!ctrl.signal.aborted) {
         set(localReview(f, book))
@@ -153,15 +187,13 @@ export function Results({
         AbortSignal.any([ctrl.signal, AbortSignal.timeout(6000)]),
       ).then((value) => {
         set(value)
-        if (value.tip && !ctrl.signal.aborted) void speak(value.tip, 'coach')
       }, fallback)
     else fallback()
     return () => {
       ctrl.abort()
-      clearTimeout(cheer)
-      burst.reset()
     }
   }, [book, f])
+  if(browsing)return null
   if (open)
     return (
       <section className="paper notebook">
@@ -182,7 +214,7 @@ export function Results({
           {f.dnf ? 'DNF / 4th' : `You came ${ordinal[f.place - 1]}!`} &nbsp; {f.time.toFixed(2)}s
         </h1>
         <div className="report">
-          <Podium team={book.team} order={f.order} />
+          <Podium team={book.team} order={f.order} spotlight={spotlight} hear={busy?undefined:()=>repeat(n=>n+1)}/>
           <div className="why">
             {board && (
               <button className="switch-board" onClick={() => seeNotes((q) => !q)}>
@@ -213,7 +245,8 @@ export function Results({
         <footer>
           <button onClick={again}>Redraw and rematch</button>
           <button onClick={next}>New riddle</button>
-          <button onClick={() => read(true)}>Coach's notebook</button>
+          {!!book.events.length&&<button onClick={() => read(true)}>Coach's notebook</button>}
+          {gallery&&<button onClick={gallery}>My creatures</button>}
         </footer>
       </section>
     </>

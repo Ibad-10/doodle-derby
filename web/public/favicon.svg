@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<title>Doodle Derby</title>
+<rect width="100" height="100" rx="24" fill="#103e45"/>
+<rect x="5" y="5" width="90" height="90" rx="20" fill="none" stroke="#fbce7d" stroke-width="1.7" stroke-dasharray="5 3"/>
+<defs><path id="d" d="M50 46V646Q50 671 62.5 685.5Q75 700 95 700H262Q421 700 503.5 620.0Q586 540 586 368Q586 0 272 0H101Q50 0 50 46ZM242 510V211Q242 190 245.0 184.5Q248 179 263 179Q318 179 346.5 220.0Q375 261 375.0 356.5Q375 452 345.5 481.0Q316 510 252 510Z"/></defs>
+<g stroke-linejoin="round">
+<use href="#d" transform="translate(18 62) rotate(-10) scale(.068 -.068)" fill="#fff3d7" stroke="#d9a975" stroke-width="34"/>
+<use href="#d" transform="translate(41 81) rotate(6) scale(.068 -.068)" fill="#ec303d" stroke="#fff3dc" stroke-width="61"/>
+</g></svg>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html><body><script type="module">
+// Local GLB shrinker (no server GPU): simplify to ~6k triangles, 512 px JPEG base colour, plain glTF out.
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+import { SimplifyModifier } from 'three/examples/jsm/modifiers/SimplifyModifier.js'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+
+window.shrink = async (url, faces = 6000, size = 512, filter = 'none') => {
+  const gltf = await new GLTFLoader().loadAsync(url)
+  gltf.scene.updateMatrixWorld(true)
+  let src
+  gltf.scene.traverse((o) => { if (o.isMesh && !src) src = o })
+  let g = src.geometry.clone().applyMatrix4(src.matrixWorld)
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k)
+  g = mergeVertices(g)
+  const inFaces = g.index.count / 3
+  const remove = Math.max(0, Math.floor(g.attributes.position.count * (1 - faces / inFaces)))
+  const t = performance.now()
+  const s = await new SimplifyModifier().modify(g, remove)
+  s.computeVertexNormals()
+  const ms = performance.now() - t
+  const map = src.material.map
+  const cv = document.createElement('canvas')
+  const sc = Math.min(1, size / Math.max(map.image.width, map.image.height))
+  cv.width = Math.round(map.image.width * sc); cv.height = Math.round(map.image.height * sc)
+  const ctx = cv.getContext('2d')
+  ctx.filter = filter // e.g. darken an albedo that SF3D's de-lighting made too pale
+  ctx.drawImage(map.image, 0, 0, cv.width, cv.height)
+  const tex = new THREE.CanvasTexture(cv)
+  tex.flipY = false
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.userData.mimeType = 'image/jpeg'
+  const mesh = new THREE.Mesh(s, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0 }))
+  const buf = await new GLTFExporter().parseAsync(mesh, { binary: true })
+  const bytes = new Uint8Array(buf)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000))
+  return { b64: btoa(bin), inFaces, outFaces: (s.index ? s.index.count : s.attributes.position.count) / 3, ms: Math.round(ms) }
+}
+// rotate-only: turn the geometry so the face looks along +x and mark it (glTF extras facing: '+x') so nothing has to guess
+window.rotate = async (url, angleDeg) => {
+  const gltf = await new GLTFLoader().loadAsync(url)
+  gltf.scene.updateMatrixWorld(true)
+  let src
+  gltf.scene.traverse((o) => { if (o.isMesh && !src) src = o })
+  const g = src.geometry.clone().applyMatrix4(src.matrixWorld).applyMatrix4(new THREE.Matrix4().makeRotationY((angleDeg * Math.PI) / 180))
+  const map = src.material.map
+  if (map) map.userData.mimeType = 'image/jpeg'
+  const mesh = new THREE.Mesh(g, src.material)
+  mesh.userData.facing = '+x'
+  const scene = new THREE.Scene()
+  scene.userData.facing = '+x'
+  scene.add(mesh)
+  const buf = await new GLTFExporter().parseAsync(scene, { binary: true })
+  const bytes = new Uint8Array(buf)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000))
+  return { b64: btoa(bin), inFaces: g.index ? g.index.count / 3 : 0, outFaces: g.index ? g.index.count / 3 : 0, ms: 0 }
+}
+window.ready = true
+</script></body></html>

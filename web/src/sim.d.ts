@@ -42,5 +42,6 @@ export class Racer {
   autopilot(seconds: number, skill?: number): { throttle: number; gear: number }
   dazed: number
   ghost: number
+  hitsBy: Record<number, number>
   dispose(): void
 }

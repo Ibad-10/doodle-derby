@@ -68,8 +68,8 @@ try {
   await click('Start drawing')
   const rows = []
   for (let i = 0; i < 5; i++) {
-    await p.locator('.sheet canvas').waitFor()
-    const rect = await p.locator('.sheet canvas').boundingBox()
+    await p.locator('.board-sheet canvas[data-tool]').waitFor()
+    const rect = await p.locator('.board-sheet canvas[data-tool]').boundingBox()
     await p.mouse.move(rect.x + 30, rect.y + 40)
     await p.mouse.down()
     await p.mouse.move(rect.x + 90, rect.y + 80, { steps: 6 })
@@ -117,7 +117,8 @@ try {
     rows.push({ heat: i + 1, ...counts, heap, nodes, jsEventListeners })
     console.log(rows.at(-1))
     assert.equal(counts.created, counts.deleted)
-    assert.equal(await p.locator('canvas').count(), 1)
+    assert.equal(await p.locator('.board-sheet canvas').count(), 2)
+    assert.equal(await p.locator('.race canvas,.parade canvas').count(), 0)
   }
   assert.deepEqual(errors, [])
   assert.deepEqual(late, [])

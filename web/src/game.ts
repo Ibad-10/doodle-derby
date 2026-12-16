@@ -9,6 +9,7 @@ export type Creature = {
   name: string
   colors: string[]
   doodle: string
+  cutout?:string
   skin_url?: string
   plan?: { name: string; legs: number; tail: number }
   race: { xml: string; meta: { track: Course['track']; z0: number } }
@@ -49,14 +50,19 @@ export async function request<T>(path: string, body?: unknown, signal?: AbortSig
 }
 export const fixtures = (id: string) =>
   request<Creature[]>(
-    `/fixtures/rivals-${['lake', 'ridge', 'peak', 'village'].includes(id) ? id : 'lake'}.json`,
+    `/fixtures/rivals-${['lake', 'ridge', 'peak', 'village', 'garden', 'party'].includes(id) ? id : 'lake'}.json`,
   )
 let muted = false,
   voice = 0
 let audio: AudioContext | undefined
 let music: GainNode | undefined
+let stageQuiet=false
+export function hushMusic(quiet:boolean){
+  stageQuiet=quiet
+  duck(!!narrator)
+}
 function duck(talking: boolean) {
-  if (audio && music) music.gain.setTargetAtTime(talking ? 0.12 : 1, audio.currentTime, 0.08)
+  if (audio && music) music.gain.setTargetAtTime(stageQuiet?.035:talking||announcement ? 0.12 : 1, audio.currentTime, 0.08)
 }
 const buffers = new Map<string, Promise<AudioBuffer>>()
 let loop: { node: AudioBufferSourceNode; gain: GainNode; name: string } | undefined
@@ -90,7 +96,7 @@ export function soundtrack(page: string) {
     node.loop = true
     node.connect(gain).connect(music)
     gain.gain.setValueAtTime(0, t)
-    gain.gain.linearRampToValueAtTime(0.25, t + 1)
+    gain.gain.linearRampToValueAtTime(name==='race'?.083:.25, t + 1)
     if (loop) {
       loop.gain.gain.cancelScheduledValues(t)
       loop.gain.gain.setValueAtTime(loop.gain.gain.value, t)
@@ -117,6 +123,49 @@ export function soundtrack(page: string) {
     window.removeEventListener('keydown', unlock)
     document.removeEventListener('visibilitychange', visible)
   }
+}
+export const countdownClips=['go','one','two','three','bell'] as const
+const clockClips=['thirty','ten','tick','time'] as const
+type Clip=typeof countdownClips[number]|typeof clockClips[number]
+const decoded=new Map<Clip,AudioBuffer>()
+let announcement:AudioBufferSourceNode|undefined
+const localSounds=new Set<AudioBufferSourceNode>()
+export async function loadClips(kind:'race'|'draw'){
+  if(!window.AudioContext)return
+  const ctx=(audio??=new AudioContext())
+  await Promise.all((kind==='race'?countdownClips:clockClips).map(async name=>{
+    if(decoded.has(name))return
+    try{
+      const response=await fetch(`/assets/voice/${name}.mp3`,{signal:AbortSignal.timeout(3000)})
+      if(response.ok)decoded.set(name,await ctx.decodeAudioData(await response.arrayBuffer()))
+    }catch{ /* The visible timer still works offline. */ }
+  }))
+}
+export function cue(name:Clip){
+  const buffer=decoded.get(name)
+  if(!buffer||muted||!audio||document.hidden)return
+  const source=audio.createBufferSource(),gain=audio.createGain()
+  source.buffer=buffer
+  gain.gain.value=name==='tick'?.22:name==='bell'?.35:.85
+  if(name!=='tick'&&name!=='bell'){
+    cancelSpeech()
+    announcement?.stop()
+    announcement=source
+    duck(true)
+  }
+  source.connect(gain).connect(audio.destination)
+  localSounds.add(source)
+  source.onended=()=>{
+    localSounds.delete(source)
+    if(announcement===source){announcement=undefined;duck(!!narrator)}
+  }
+  source.start()
+}
+export function stopCues(){
+  for(const node of localSounds)node.stop()
+  localSounds.clear()
+  announcement=undefined
+  duck(!!narrator)
 }
 export function effect(kind: 'bells' | 'scratch' | 'crowd') {
   if (muted || !window.AudioContext) return
@@ -152,10 +201,33 @@ export function effect(kind: 'bells' | 'scratch' | 'crowd') {
   filter.frequency.linearRampToValueAtTime(crowd ? 1100 : 900, t + duration)
   gain.gain.value = crowd ? 0.24 : 0.11
   source.connect(filter).connect(gain).connect(ctx.destination)
+  if(crowd){
+    localSounds.add(source)
+    source.onended=()=>localSounds.delete(source)
+  }
   source.start()
 }
 const playing = new Set<HTMLAudioElement>()
 let narrator: HTMLAudioElement | undefined
+let loadingVoice=false,quietUntil=0,caption=''
+const changes=new Set<()=>void>()
+export const spokenLine=()=>caption
+export function watchSpeech(notify:()=>void){
+  changes.add(notify)
+  return ()=>{changes.delete(notify)}
+}
+function showCaption(text:string){
+  caption=text
+  changes.forEach(notify=>notify())
+}
+function cancelSpeech(){
+  voice++
+  loadingVoice=false
+  narrator?.pause()
+  narrator=undefined
+  quietUntil=0
+  showCaption('')
+}
 export function mute(value: boolean) {
   muted = value
   if (value) {
@@ -164,13 +236,12 @@ export function mute(value: boolean) {
   } else void audio?.resume()
 }
 export function silence() {
-  voice++
-  narrator = undefined
-  duck(false)
+  cancelSpeech()
+  stopCues()
   playing.forEach((a) => a.pause())
   playing.clear()
 }
-async function play(source: string | Blob, spoken = false, rate = 1, volume = 1) {
+async function play(source: string | Blob, spoken:string|false = false, rate = 1, volume = 1,limit?:number) {
   if (muted) return
   const url = typeof source === 'string' ? source : URL.createObjectURL(source)
   const a = new Audio(url)
@@ -178,22 +249,37 @@ async function play(source: string | Blob, spoken = false, rate = 1, volume = 1)
   a.preservesPitch = rate === 1
   a.playbackRate = rate
   if (spoken) {
-    narrator?.pause()
     narrator = a
+    a.onplaying=()=>{if(narrator===a)showCaption(spoken)}
     duck(true)
   }
   playing.add(a)
+  let resolve!:()=>void
+  const ended=new Promise<void>(done=>{resolve=done})
+  const timer=limit?setTimeout(()=>a.pause(),limit):undefined
   const complete = () => {
+    clearTimeout(timer)
+    resolve()
     playing.delete(a)
     if (narrator === a) {
       narrator = undefined
+      quietUntil=Date.now()+2500
+      showCaption('')
       duck(false)
     }
-    a.onended = a.onpause = a.onerror = null
+    a.onended = a.onpause = a.onerror = a.onplaying = null
     if (typeof source !== 'string') URL.revokeObjectURL(url)
   }
   a.onended = a.onpause = a.onerror = complete
   await a.play().catch(complete)
+  return ended
+}
+export function narrating(){return !!(loadingVoice||narrator||caption)}
+export async function solo(call?:Voice){
+  if(muted)return
+  const clip=call?.recorded??call?.generated
+  if(clip)await play(clip,false,1,.93,call?.recorded?10000:3000)
+  else await play('/assets/bong_001.ogg',false,1,.5,1500)
 }
 export const sound = (name: string) => play(`/assets/${name}_001.ogg`)
 export type Voice = { generated?: Blob; recorded?: Blob; last?: number }
@@ -299,7 +385,7 @@ export function voiceFor(id: string, cpu = false) {
   return call
 }
 const clips = new Map<string, Promise<Blob | undefined>>()
-let backoff = 0
+let nextSpeech=0,rendering=false
 type Mood = 'start' | 'roast' | 'hit' | 'fall' | 'win' | 'last' | 'stretch' | 'coach'
 const moods: Record<Cue, Mood> = {
   start: 'start',
@@ -324,25 +410,53 @@ async function renderSpeech(text: string, mood: Mood) {
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(12000),
     })
-    if (res.status === 429) backoff = Date.now() + 60000
     if (res.ok) return await res.blob()
   } catch {
     /* Captions are always available. */
+  } finally {
+    rendering=false
   }
+  nextSpeech=Infinity
 }
 function prepare(text: string, mood: Mood) {
-  if (!api || muted || Date.now() < backoff) return
-  const id = mood + ':' + text
-  if (!clips.has(id)) {
-    if (clips.size >= 48) clips.delete(clips.keys().next().value!)
-    clips.set(id, renderSpeech(text, mood))
-  }
-  return clips.get(id)
+  if(!api||muted||document.hidden||announcement)return
+  if(clips.has(text))return clips.get(text)
+  if(rendering||Date.now()<nextSpeech)return
+  rendering=true
+  nextSpeech=Date.now()+5000
+  if(clips.size>=48)clips.delete(clips.keys().next().value!)
+  const result=renderSpeech(text,mood)
+  clips.set(text,result)
+  return result
 }
-export async function speak(text: string, mood: Mood) {
+export function speak(text:string,mood:Mood,finish=false){
+  if(document.hidden||announcement)return false
+  if(!finish&&(loadingVoice||narrator||Date.now()<quietUntil))return false
+  if(finish)cancelSpeech()
+  const fallback=()=>{
+    showCaption(text)
+    const token=++voice
+    quietUntil=Date.now()+2500
+    setTimeout(()=>{if(token===voice)showCaption('')},2500)
+  }
+  if(!api||muted||nextSpeech===Infinity&&!clips.has(text)){
+    fallback()
+    return true
+  }
+  const request=prepare(text,mood)
+  if(!request){
+    if(finish)fallback()
+    return finish
+  }
   const token = ++voice
-  const clip = await prepare(text, mood)
-  if (clip && token === voice && !muted) await play(clip, true)
+  loadingVoice=true
+  void request.then(clip=>{
+    if(token!==voice)return
+    loadingVoice=false
+    if(!clip||muted)fallback()
+    else void play(clip,text)
+  })
+  return true
 }
 const lines = {
   won: ['First place! Art teachers everywhere are furious.', 'Ugly, but quick!'],
@@ -413,62 +527,22 @@ function deck(name: string) {
   }
   return script
 }
-export function warmSpeech(name: string) {
-  const script = deck(name)
-  const cues: Cue[] = [
-    'start',
-    'hit',
-    'pass',
-    'fall',
-    'snow',
-    'last',
-    'terrain',
-    'stretch',
-    'finish',
-    'won',
-    'lost',
-    'wrong',
-    'pace',
-  ]
-  const queue = cues.flatMap((key) =>
-    script
-      .get(key)!
-      .slice(0, key === 'start' ? 2 : 1)
-      .map((text) => ({ text, mood: moods[key] })),
-  )
-  let next = 0,
-    stopped = false
-  async function prime() {
-    while (!stopped && next < queue.length) {
-      const { text, mood } = queue[next++]
-      await prepare(text, mood)
-    }
-  }
-  void prime()
-  void prime()
-  return () => {
-    stopped = true
-  }
-}
 export function commentary(c: Creature) {
   const script = deck(c.name)
   const original = [...new Set(c.roasts ?? [])].filter((text) => !c.heard?.includes(text))
-  const stop = warmSpeech(c.name)
   const custom = new Set(original)
-  for (const text of original.slice(0, 2)) void prepare(text, 'roast')
+  const heard=new Set<string>()
+  let nextFall=0
   return {
-    stop,
+    stop:silence,
     say(key: Cue) {
-      const text =
-        (key === 'pace'
-          ? original.shift()
-          : key === 'fall' && original.length > 1
-            ? original.pop()
-            : undefined) ??
-        script.get(key)?.shift() ??
-        script.get('pace')?.shift()
-      if (!text) return
-      void speak(text, custom.has(text) ? 'roast' : moods[key])
+      if(key==='fall'&&Date.now()<nextFall)return
+      const fresh=(line:string)=>!heard.has(line)
+      const text=((key==='pace'||key==='fall')?original.find(fresh):undefined)
+        ??script.get(key)?.find(fresh)??script.get('pace')?.find(fresh)
+      if(!text||!speak(text,custom.has(text)?'roast':moods[key],key==='won'||key==='finish'))return
+      heard.add(text)
+      if(key==='fall')nextFall=Date.now()+8000
       return text
     },
   }

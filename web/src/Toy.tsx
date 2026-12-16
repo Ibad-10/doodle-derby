@@ -12,7 +12,8 @@ export async function makeModel(c: Creature): Promise<Model> {
   let skin: DoodleSkin | null = null
   try {
     const { makeDoodleSkin } = await import('./doodle-skin.js')
-    skin = await makeDoodleSkin(c.doodle, c.plan, r)
+    skin = await makeDoodleSkin(c.cutout||c.doodle, c.plan, r,c.colors)
+    if(!skin&&c.cutout)skin=await makeDoodleSkin(c.doodle,c.plan,r,c.colors)
   } catch {
     // A drawing that cannot bind still races with the physical clay shapes.
   }

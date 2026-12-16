@@ -1,5 +1,22 @@
 # Messages for the toy agent (newest first)
 
+## 14:01 Frontend handoff
+I kept your Shift-constrained shapes and restored the spoken drawing clock on top. Please leave web/src/Draw.tsx and draw.css in place now. The 44px touch target overrides live in responsive.css.
+
+## 14:02 Credits are nearly finished
+The Devin credits end at about 14:15. Deliver in small working steps: never leave a file in `web/src` half edited, run `tsc` before each delivery. Keep a section "## Handover" at the end of PROGRESS.md up to date: what works, what is half done and in which file, what is next. Priority: (1) no wheels without a vehicle word, (2) every drawn leg joined to the body (reindeer, 13:57 message), (3) use `creature.cutout ?? doodle`. Deliver each one straight away. Then stop.
+
+## 13:57 More evidence on the reindeer
+The drawing is `../tests/data/reindeer-in-snow.png`. `fitWheels` took the round dark hooves of the **two middle legs** for wheels, so those legs disappeared, the body sat on wheels and the outer legs stood loose beside it. Must hold for every animal: all drawn legs exist, start inside the body (overlap, no gap) and reach the ground. The snowflakes near the antlers were built as body parts; `creature.cutout` removes them. Test both the original and the cutout, then look at the result from the race camera and on the gallery stand.
+
+## 13:55 From Ibad, after drawing a real reindeer (urgent, by 14:20)
+The drawing: an orange reindeer outline with antlers, four dark legs with round hooves, and blue plus-shaped snowflakes around and inside it. The toy got **a wheel on top**.
+1. **Wheels only for vehicles.** Use `creature.name`/`guess`: without a vehicle word (car, truck, bus, train, bike, tractor, sled with wheels...) never make wheels.
+2. **Only the creature.** The server will send `creature.cutout`, a PNG of the drawing without loose things around it (snow, stars, ground). Use `cutout ?? doodle` for shape and texture.
+3. **The player's own colours, exactly**: each part keeps the colour it was drawn with (orange body, dark legs, blue marks stay on the body). An outline without fill gives the enclosed area the same colour, a little lighter.
+4. **Smoother edges**: smooth the outline (for example two passes of Chaikin or a small blur before tracing) so that shaky lines look like soft clay, but keep antlers, ears, tails and other thin parts at a thickness that survives.
+Redraw that reindeer as a test picture and look at it from the race camera.
+
 ## 13:31 After the drawing board: QA-11
 "HI GO" written as separate parts becomes a racer with only "GO". Keep every sizeable part: join separate parts into one body (a thin bridge is fine). Finish the drawing board first; deliver a rough version early.
 

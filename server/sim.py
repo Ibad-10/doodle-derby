@@ -10,11 +10,14 @@ import cma
 import mujoco
 import numpy as np
 
-# drag: 1/s pull on the body. Sand grips a little and drags; ice barely grips.
+# drag: 1/s pull on the body. Sand grips a little and drags; ice barely grips; mud holds you back; jelly bounces.
 WORLDS = {
     "sand": {"friction": 0.6, "drag": 0.6, "solref": "0.05 1"},
     "ice": {"friction": 0.12, "drag": 0.0, "solref": "0.02 1"},
     "snow": {"friction": 0.35, "drag": 0.3, "solref": "0.04 1"},
+    "grass": {"friction": 0.9, "drag": 0.05, "solref": "0.03 1"},
+    "mud": {"friction": 0.45, "drag": 1.2, "solref": "0.08 1"},
+    "jelly": {"friction": 0.7, "drag": 0.8, "solref": "0.09 0.15"},
 }
 LEGGED = ("trot", "hop", "bound", "ripple")
 LEGLESS = ("inchworm", "slither")
@@ -315,6 +318,12 @@ def train(plan, world, recipe, gens=14, pop=12, seed=1, start=None, seconds=4.0,
     return _train(plan, world, recipe, gens, pop, seed, start, seconds, lambda jobs: list(map(_attempt, jobs)))
 
 
+def lean(frames):
+    """How far the body tips over while it runs, in degrees (90th percentile). frames hold qpos; 3 to 6 is the torso's turn."""
+    up = sorted(math.degrees(math.acos(max(-1.0, min(1.0, 1 - 2 * (q[4] ** 2 + q[5] ** 2))))) for q in frames)
+    return round(up[int(len(up) * 0.9)]) if up else 0
+
+
 def _train(plan, world, recipe, gens, pop, seed, start, seconds, attempt_all):
     sim = Sim(plan, [(world, 40.0)])
     x0 = list(start) if start and len(start) == N_PARAMS else [0.3, -0.6, 0.0, -0.6, 0.0, 0.5]
@@ -341,4 +350,4 @@ def _train(plan, world, recipe, gens, pop, seed, start, seconds, attempt_all):
     return {"recipe": recipe, "world": world, "gait": g, "params": best[1], "curve": curve, "tries": gens * pop,
             "distance": round(r["distance"], 2), "falls": falls, "fall_rate": round(falls / (gens * pop), 2),
             "fell_mostly": max(dirs, key=dirs.get) if dirs else None, "still_falls": r["fell_at"] is not None,
-            "wobble": round(r["wobble"], 3), "slip": round(r["slip"], 2), "frames": frames, "flop": flop}
+            "lean": lean(frames) if plan["legs"] else 0, "wobble": round(r["wobble"], 3), "slip": round(r["slip"], 2), "frames": frames, "flop": flop}

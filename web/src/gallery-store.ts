@@ -29,7 +29,8 @@ function open() {
     try {
       const req = indexedDB.open(NAME, 1)
       req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'id' })
+        if (!req.result.objectStoreNames.contains(STORE))
+          req.result.createObjectStore(STORE, { keyPath: 'id' })
       }
       req.onsuccess = () => {
         const db = req.result
@@ -102,6 +103,10 @@ function plain(c: Creature): Creature {
 // Demo and practice creatures share ids, so a different drawing under a known id gets its own shelf slot.
 const aliases = new Map<string, string>()
 const key = (id: string) => aliases.get(id) ?? id
+// The gallery calls this before "Race again", so the new result lands on this shelf slot.
+export function racing(item: Saved) {
+  aliases.set(item.creature.id, item.id)
+}
 
 export function saveCreature(creature: Creature, extra: Extra = {}) {
   return serial(async () => {

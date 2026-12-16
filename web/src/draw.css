@@ -1,0 +1,424 @@
+/* Drawing board. This sheet loads before style.css, so every rule here is more specific than the general ones there. */
+.stage:not(.page-title) > .paper.board,
+.paper.board {
+  --side: 216px;
+  --cell: 40px;
+  --sheet: min(100dvh - 150px, 100vw - 2 * var(--side) - 96px, 560px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  padding: 16px 18px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.paper.board .board-left,
+.paper.board .board-right {
+  width: var(--side);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.paper.board .board-head h1 {
+  font-size: 23px;
+  margin: 0;
+}
+.paper.board .board-head p {
+  font: 15px/1.15 Patrick, sans-serif;
+  margin: 4px 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.paper.board .terrain-hint {
+  font-size: 13px;
+  margin: 2px auto;
+}
+
+/* every button on the board: a white paper key, at least 40 px to touch */
+.paper.board button {
+  min-width: var(--cell);
+  min-height: var(--cell);
+  width: var(--cell);
+  height: var(--cell);
+  padding: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  font: 15px Lilita, sans-serif;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 3px #392c2540;
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+.paper.board button:hover {
+  transform: translateY(-1px);
+}
+.paper.board button:active {
+  transform: translateY(2px);
+}
+.paper.board button[aria-pressed='true'] {
+  background: var(--gold);
+  box-shadow:
+    inset 0 2px #fff8,
+    0 3px #a8741f;
+}
+.paper.board button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+.paper.board button svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.paper.board .board-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.paper.board .board-tools {
+  display: grid;
+  grid-template-columns: repeat(4, var(--cell));
+  gap: 6px;
+}
+.paper.board .board-sizes {
+  display: flex;
+  gap: 4px;
+}
+.paper.board .board-sizes i,
+.paper.board .board-now i {
+  display: block;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  box-shadow: 0 0 0 1px #233b4350;
+}
+.paper.board .board-edits {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+.paper.board .board-edits .board-clear {
+  width: auto;
+  flex: 1;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+/* the page */
+.paper.board .board-sheet {
+  position: relative;
+  flex: none;
+  width: var(--sheet);
+  height: var(--sheet);
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 1px 5px 10px #6a432e40;
+}
+.paper.board .board-sheet canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 4px;
+  touch-action: none;
+  cursor: crosshair;
+}
+.paper.board .board-sheet canvas[data-tool='fill'] {
+  cursor: cell;
+}
+.paper.board .board-sheet .board-guide {
+  pointer-events: none;
+  opacity: 0.4;
+}
+.paper.board .board-ring {
+  position: absolute;
+  display: none;
+  box-sizing: border-box;
+  border: 1.5px solid #233b43;
+  outline: 1.5px solid #fffc;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.paper.board .board-sheet > b {
+  position: absolute;
+  left: 0;
+  bottom: 4%;
+  width: 100%;
+  color: var(--red);
+  pointer-events: none;
+}
+.paper.board .board-ideas {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  z-index: 2;
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff4daf5;
+  box-shadow: 0 4px 12px #0003;
+}
+.paper.board .board-ideas span {
+  display: block;
+  font: 14px/1.1 Patrick, sans-serif;
+  margin-bottom: 6px;
+}
+.paper.board .board-ideas div {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.paper.board .board-ideas button {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 60px;
+  padding: 2px 0;
+  font-size: 11px;
+  gap: 0;
+}
+.paper.board .board-ideas canvas {
+  position: static;
+  width: 100%;
+  max-width: 52px;
+  height: auto;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+/* clock, colours, help */
+.paper.board .board-clock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.paper.board .board-now {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 3px #fff,
+    0 0 0 2px #233b43,
+    0 4px #392c2540;
+}
+.paper.board .board-now i {
+  background: #fff9;
+}
+.paper.board .board-clock strong {
+  font: clamp(29px, 5dvh, 42px)/1 Lilita;
+  min-width: 58px;
+}
+.paper.board .board-clock strong.urgent {
+  color: #b3232e;
+  transform: scale(1.12);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .board-clock strong.urgent {
+    animation: clock-jolt .35s ease-out;
+  }
+  @keyframes clock-jolt {
+    15% { transform: scale(1.28) rotate(6deg) }
+    48% { transform: scale(1.2) rotate(-5deg) }
+  }
+}
+.paper.board .board-clock button {
+  width: auto;
+  padding: 0 10px;
+}
+.paper.board .board-colours {
+  display: grid;
+  grid-template-columns: repeat(5, var(--cell));
+  justify-content: center;
+  gap: 4px;
+}
+.paper.board .board-colours button,
+.paper.board .board-custom {
+  width: var(--cell);
+  height: var(--cell);
+  flex: none;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 -4px #0002,
+    inset 0 3px #fff5,
+    0 2px #392c2550;
+}
+.paper.board .board-colours button[aria-pressed='true'] {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+  box-shadow: inset 0 0 0 3px #fff;
+}
+.paper.board .board-custom {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  cursor: pointer;
+  background: conic-gradient(#df3c39, #e9b72f, #13916e, #2482cd, #8a56c2, #df3c39);
+}
+.paper.board .board-custom input {
+  position: absolute;
+  inset: -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.paper.board .board-end {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.paper.board .board-end button {
+  width: auto;
+  padding: 0 6px;
+}
+.paper.board .board-end .board-done {
+  grid-column: 1 / -1;
+  height: 44px;
+  font-size: 21px;
+  color: var(--cream);
+  background: var(--red);
+  box-shadow:
+    inset 0 3px #ffffff48,
+    0 4px #762232;
+}
+
+/* short landscape screens: laptops at 960x540 and phones on their side */
+@media (min-aspect-ratio: 1/1) and (max-height: 680px) {
+  .stage:not(.page-title) > .paper.board,
+  .paper.board {
+    --sheet: min(100dvh - 48px, 100vw - 2 * var(--side) - 70px);
+    gap: 10px;
+    padding: 12px;
+  }
+  .paper.board .board-head p {
+    -webkit-line-clamp: 3;
+    font-size: 14px;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 460px) {
+  .paper.board .board-head h1 {
+    font-size: 19px;
+  }
+  .paper.board .board-head p {
+    display: none;
+  }
+  .paper.board .board-left,
+  .paper.board .board-right,
+  .paper.board .board-strip {
+    gap: 6px;
+  }
+  .paper.board .board-end .board-done {
+    height: 40px;
+  }
+  .paper.board .board-now {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* upright phones: the page on top, the tools in one scrolling row under it, the crayons in another */
+@media (max-aspect-ratio: 1/1) {
+  .stage:not(.page-title) > .paper.board,
+  .paper.board {
+    --sheet: min(100vw - 36px, 100dvh - 424px, 560px);
+    flex-direction: column;
+    gap: 6px;
+    width: calc(var(--sheet) + 24px);
+    padding: 12px;
+  }
+  .paper.board .board-left,
+  .paper.board .board-right {
+    display: contents;
+  }
+  .paper.board .board-head {
+    order: 1;
+  }
+  .paper.board .board-head h1 {
+    font-size: 21px;
+  }
+  .paper.board .board-head p {
+    -webkit-line-clamp: 2;
+    font-size: 14px;
+    margin: 2px 0;
+  }
+  .paper.board .board-clock {
+    order: 2;
+    width: 100%;
+    justify-content: center;
+    gap: 14px;
+  }
+  .paper.board .board-sheet {
+    order: 3;
+  }
+  .paper.board .board-strip,
+  .paper.board .board-colours {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    width: 100%;
+    box-sizing: border-box;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    padding: 3px 3px 7px;
+  }
+  .paper.board .board-strip {
+    order: 4;
+    gap: 12px;
+  }
+  .paper.board .board-tools {
+    display: flex;
+    gap: 4px;
+  }
+  .paper.board .board-tools,
+  .paper.board .board-sizes,
+  .paper.board .board-edits,
+  .paper.board .board-strip button {
+    flex: none;
+  }
+  .paper.board .board-edits {
+    width: auto;
+  }
+  .paper.board .board-colours {
+    order: 5;
+    gap: 5px;
+  }
+  .paper.board .board-end {
+    order: 6;
+    width: 100%;
+    grid-template-columns: 1fr 1.3fr 1.5fr;
+  }
+  .paper.board .board-end .board-done {
+    grid-column: auto;
+    height: 44px;
+  }
+  .paper.board .board-end button {
+    height: 44px;
+  }
+}

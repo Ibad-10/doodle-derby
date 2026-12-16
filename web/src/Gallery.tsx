@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { Racer } from './sim.js'
 import { physics } from './engine'
 import { api, title, ordinal, request, type Creature } from './game'
-import { listCreatures, removeCreature, keepStill, addGlb, bestTimes, type Saved } from './gallery-store'
+import {
+  listCreatures,
+  removeCreature,
+  keepStill,
+  addGlb,
+  bestTimes,
+  racing,
+  type Saved,
+} from './gallery-store'
 import './gallery.css'
 
 type Item = Saved & { guest?: boolean }
@@ -18,7 +26,9 @@ const trackName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1)
 const guessOf = (item: Item) => {
   const top = item.extra.guesses?.[0]
   if (top?.name) return `${top.name} (${Math.round(top.confidence * 100)}%)`
-  return item.extra.guess ?? (item.creature as Creature & { guess?: string }).guess ?? item.creature.plan?.name
+  return (
+    item.extra.guess ?? (item.creature as Creature & { guess?: string }).guess ?? item.creature.plan?.name
+  )
 }
 const route = (c: Creature) => {
   const worlds = (c.race.meta.track ?? []).map(([world]) => world)
@@ -80,7 +90,24 @@ function plainBody(r: Racer, c: Creature) {
     const j = s.geom * 9
     mesh.position.fromArray(p, s.geom * 3)
     mesh.quaternion.setFromRotationMatrix(
-      new T.Matrix4().set(m[j], m[j + 1], m[j + 2], 0, m[j + 3], m[j + 4], m[j + 5], 0, m[j + 6], m[j + 7], m[j + 8], 0, 0, 0, 0, 1),
+      new T.Matrix4().set(
+        m[j],
+        m[j + 1],
+        m[j + 2],
+        0,
+        m[j + 3],
+        m[j + 4],
+        m[j + 5],
+        0,
+        m[j + 6],
+        m[j + 7],
+        m[j + 8],
+        0,
+        0,
+        0,
+        0,
+        1,
+      ),
     )
     group.add(mesh)
   })
@@ -246,6 +273,9 @@ class Studio {
   draw(target: T.WebGLRenderTarget | null, aspect: number, model?: Built) {
     this.spinner.updateMatrixWorld(true)
     model?.update()
+    // Narrow views keep the whole turntable in frame by widening the lens.
+    this.camera.fov =
+      aspect < 1 ? (2 * Math.atan(Math.tan(T.MathUtils.degToRad(13.5)) / aspect) * 180) / Math.PI : 27
     this.camera.aspect = aspect
     this.camera.updateProjectionMatrix()
     this.renderer.setRenderTarget(target)
@@ -307,7 +337,7 @@ class Studio {
       built.dispose()
     }
   }
-  show(host: HTMLElement, item: Item, ready: (kind: Built['kind']) => void) {
+  show(host: HTMLElement, item: Item, ready: (kind?: Built['kind']) => void) {
     this.hide()
     const token = ++this.token
     const observer = new ResizeObserver(() => this.resize())
@@ -316,6 +346,7 @@ class Studio {
     this.live = { host, observer, token }
     this.angle = FACE
     this.velocity = 0
+    this.dragging = false
     this.resize()
     void build(item).then(
       (built) => {
@@ -324,7 +355,11 @@ class Studio {
         this.spinner.add(built.object)
         ready(built.kind)
       },
-      () => {},
+      () => {
+        if (this.live?.token !== token) return
+        this.hide(token)
+        ready()
+      },
     )
     let last = performance.now()
     const still = matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -336,19 +371,22 @@ class Studio {
         this.angle += this.velocity * dt + (still || Math.abs(this.velocity) > 0.3 ? 0 : 0.35 * dt)
       }
       this.spinner.rotation.y = this.angle
-      if (!document.hidden) this.draw(null, host.clientWidth / Math.max(1, host.clientHeight), this.live?.built)
+      if (!document.hidden)
+        this.draw(null, host.clientWidth / Math.max(1, host.clientHeight), this.live?.built)
       this.frame = requestAnimationFrame(tick)
     }
     this.frame = requestAnimationFrame(tick)
+    return token
   }
   resize() {
     const host = this.live?.host
     if (host) this.renderer.setSize(Math.max(1, host.clientWidth), Math.max(1, host.clientHeight))
   }
-  hide() {
-    cancelAnimationFrame(this.frame)
+  // A token makes sure a view only takes down itself, never the one that replaced it.
+  hide(token?: number) {
     const live = this.live
-    if (!live) return
+    if (!live || (token !== undefined && token !== live.token)) return
+    cancelAnimationFrame(this.frame)
     live.observer.disconnect()
     if (live.built) {
       this.spinner.remove(live.built.object)
@@ -377,13 +415,17 @@ function useStill(item: Item, studio?: Studio) {
   useEffect(() => {
     if (url || !studio) return
     let active = true
-    void studio.still(item).then((made) => {
-      if (!made) return
-      const key = item.id + ':' + made.kind
-      stills.set(item.id + ':' + (wanted ?? 'any'), made.url)
-      if (!item.guest) void keepStill(item.id, key, made.url)
-      if (active) set(made.url)
-    })
+    studio.still(item).then(
+      (made) => {
+        if (!made) return
+        const key = item.id + ':' + made.kind
+        stills.set(item.id + ':' + (wanted ?? 'any'), made.url)
+        if (!item.guest) void keepStill(item.id, key, made.url)
+        if (active) set(made.url)
+      },
+      // A body the simulator cannot build still shows its drawing on the turntable.
+      () => active && set(item.creature.doodle),
+    )
     return () => {
       active = false
     }
@@ -391,22 +433,52 @@ function useStill(item: Item, studio?: Studio) {
   return url
 }
 
-function Times({ item }: { item: Item }) {
+// Inside a card (a button) everything must be phrasing content, so the compact form uses spans.
+function Times({ item, compact }: { item: Item; compact?: boolean }) {
   const best = bestTimes(item.results)
-  if (!best.length) return <p className="g-times none">{item.guest ? 'Practice rival' : 'Not raced yet'}</p>
+    .sort((a, b) => a.time - b.time)
+    .slice(0, compact ? 2 : 9)
+  const List = compact ? 'span' : 'ul',
+    Row = compact ? 'span' : 'li'
+  if (!best.length)
+    return <span className="g-times none">{item.guest ? 'Practice rival' : 'Not raced yet'}</span>
   return (
-    <ul className="g-times" aria-label="Best time per track">
+    <List className="g-times" role={compact ? 'list' : undefined} aria-label="Best time per track">
       {best.map((r) => (
-        <li key={r.track}>
+        <Row key={r.track} role={compact ? 'listitem' : undefined}>
           <b>{trackName(r.track)}</b> {r.time.toFixed(2)}s <i>{ordinal[r.place - 1] ?? ''}</i>
-        </li>
+        </Row>
       ))}
-    </ul>
+    </List>
   )
 }
 
-function Card({ item, studio, open, index }: { item: Item; studio?: Studio; open: () => void; index: number }) {
+function Card({
+  item,
+  studio,
+  open,
+  index,
+  live,
+  hover,
+}: {
+  item: Item
+  studio?: Studio
+  open: () => void
+  index: number
+  live: boolean
+  hover: (on: boolean) => void
+}) {
   const url = useStill(item, studio)
+  const host = useRef<HTMLSpanElement>(null)
+  const [spinning, spin] = useState(false)
+  useEffect(() => {
+    if (!live || !studio || !host.current) return
+    const token = studio.show(host.current, item, (made) => made && spin(true))
+    return () => {
+      studio.hide(token)
+      spin(false)
+    }
+  }, [live, studio, item])
   const reduced = useReducedMotion()
   const roast = roastOf(item),
     guess = guessOf(item)
@@ -414,17 +486,41 @@ function Card({ item, studio, open, index }: { item: Item; studio?: Studio; open
     <motion.li
       className="g-slot"
       data-id={item.id}
+      layout={!reduced}
       initial={reduced ? false : { y: -40, rotate: index % 2 ? 4 : -4, opacity: 0 }}
       animate={{ y: 0, rotate: 0, opacity: 1 }}
+      exit={
+        reduced
+          ? { opacity: 0, transition: { duration: 0 } }
+          : {
+              y: 160,
+              rotate: index % 2 ? 28 : -28,
+              opacity: 0,
+              transition: { duration: 0.45, ease: 'easeIn' },
+            }
+      }
       transition={{ type: 'spring', stiffness: 260, damping: 17, delay: Math.min(index, 8) * 0.05 }}
     >
-      <button className="g-card" onClick={open} aria-label={`${item.creature.name}. Open the large view`}>
+      <button
+        className="g-card"
+        onClick={open}
+        aria-haspopup="dialog"
+        onPointerEnter={(e) => e.pointerType === 'mouse' && hover(true)}
+        onPointerLeave={() => hover(false)}
+        onFocus={() => hover(true)}
+        onBlur={() => hover(false)}
+      >
         <span className="g-pair">
           <span className="g-drawing">
             <img src={item.creature.doodle} alt="" />
           </span>
-          <span className="g-stage">
-            {url ? <img src={url} alt="" /> : <span className="g-clay-wait" />}
+          <span className={'g-stage' + (spinning ? ' spinning' : '')}>
+            {url ? (
+              <img src={url} alt="" className={url === item.creature.doodle ? 'flat' : undefined} />
+            ) : (
+              <span className="g-clay-wait" />
+            )}
+            {live && <span className="g-mini" ref={host} />}
           </span>
         </span>
         <strong className="g-name">{item.creature.name}</strong>
@@ -434,7 +530,7 @@ function Card({ item, studio, open, index }: { item: Item; studio?: Studio; open
           </span>
         )}
         {roast && <q className="g-roast">{roast}</q>}
-        <Times item={item} />
+        <Times item={item} compact />
       </button>
     </motion.li>
   )
@@ -446,15 +542,17 @@ function Viewer({
   close,
   raceAgain,
   remove,
+  draw,
 }: {
   item: Item
   studio?: Studio
   close: () => void
   raceAgain: (c: Creature) => void
   remove: () => void
+  draw: () => void
 }) {
   const host = useRef<HTMLDivElement>(null!)
-  const [kind, setKind] = useState<Built['kind']>()
+  const [kind, setKind] = useState<Built['kind'] | 'none'>()
   const [asking, ask] = useState(false)
   const [saving, setSaving] = useState(false)
   const reduced = useReducedMotion()
@@ -462,8 +560,8 @@ function Viewer({
   const c = item.creature
   useEffect(() => {
     if (!studio) return
-    studio.show(host.current, item, setKind)
-    return () => studio.hide()
+    const token = studio.show(host.current, item, (made) => setKind(made ?? 'none'))
+    return () => studio.hide(token)
   }, [studio, item])
   function down(e: PointerEvent) {
     if (!studio) return
@@ -521,10 +619,16 @@ function Viewer({
         aria-labelledby="g-viewer-name"
         initial={reduced ? false : { rotate: -7, y: -60, opacity: 0 }}
         animate={{ rotate: 0, y: 0, opacity: 1 }}
+        exit={
+          reduced
+            ? { opacity: 0, transition: { duration: 0 } }
+            : { rotate: 6, y: 50, opacity: 0, transition: { duration: 0.18 } }
+        }
         transition={{ type: 'spring', stiffness: 210, damping: 13 }}
         style={{ transformOrigin: '50% -20px' }}
       >
         <i className="g-pin" aria-hidden />
+        <Holly className="g-holly" />
         <button className="g-close" onClick={close} aria-label="Back to the shelf">
           &times;
         </button>
@@ -555,9 +659,18 @@ function Viewer({
               onPointerCancel={up}
               onKeyDown={key}
             >
-              {!studio && <img src={c.doodle} alt="" />}
+              {(!studio || kind === 'none') && <img src={c.doodle} alt="" className="flat" />}
             </div>
-            <figcaption>{kind === 'clay' ? 'The clay' : kind ? 'The toy' : 'Shaping the clay...'} &middot; drag to spin</figcaption>
+            <figcaption>
+              {kind === 'clay'
+                ? 'The clay'
+                : kind === 'none'
+                  ? 'The paper cut-out'
+                  : kind
+                    ? 'The toy'
+                    : 'Shaping the clay...'}
+              {kind !== 'none' && studio && <> &middot; drag to spin</>}
+            </figcaption>
           </figure>
         </div>
         {roast && <q className="g-roast">{roast}</q>}
@@ -579,8 +692,19 @@ function Viewer({
           </div>
         </div>
         <footer className="g-actions">
-          {!item.guest && (
-            <button className="g-race" onClick={() => raceAgain(c)}>
+          {item.guest && (
+            <button className="g-race" onClick={draw}>
+              Draw a rival
+            </button>
+          )}
+          {!item.guest && kind !== 'none' && (
+            <button
+              className="g-race"
+              onClick={() => {
+                racing(item)
+                raceAgain(c)
+              }}
+            >
               Race again{route(c) && <small>: {route(c)}</small>}
             </button>
           )}
@@ -618,6 +742,44 @@ function image(src: string) {
   })
 }
 
+function paintHolly(g: CanvasRenderingContext2D, x: number, y: number, size: number, turn: number) {
+  const leaf = new Path2D(HOLLY)
+  g.save()
+  g.translate(x, y)
+  g.rotate(turn)
+  g.scale(size, size)
+  for (const [dx, angle, color] of [
+    [-2, -150, '#1f7a4d'],
+    [2, -20, '#2a8f5a'],
+  ] as const) {
+    g.save()
+    g.translate(dx, 4)
+    g.rotate((angle * Math.PI) / 180)
+    g.scale(1.15, 1.15)
+    g.fillStyle = color
+    g.fill(leaf)
+    g.strokeStyle = '#0e4a2e'
+    g.lineWidth = 2
+    g.stroke(leaf)
+    g.restore()
+  }
+  for (const [bx, by] of [
+    [-5, 2],
+    [5, 3],
+    [0, -5],
+  ]) {
+    g.fillStyle = '#c8202e'
+    g.beginPath()
+    g.arc(bx, by, 6.5, 0, Math.PI * 2)
+    g.fill()
+    g.fillStyle = '#ffffff99'
+    g.beginPath()
+    g.arc(bx - 2, by - 2, 1.8, 0, Math.PI * 2)
+    g.fill()
+  }
+  g.restore()
+}
+
 async function compose(item: Item, model?: HTMLCanvasElement) {
   const W = 1200,
     H = 675,
@@ -641,6 +803,14 @@ async function compose(item: Item, model?: HTMLCanvasElement) {
   g.font = '64px Lilita, sans-serif'
   g.textAlign = 'center'
   g.fillText(title, W / 2, 98)
+  paintHolly(g, 70, 66, 1.7, -0.25)
+  paintHolly(g, W - 70, H - 64, 1.7, 2.9)
+  const guess = guessOf(item)
+  if (guess) {
+    g.font = '28px Patrick, sans-serif'
+    g.fillStyle = '#5b6a6a'
+    g.fillText(`Coach guessed: ${guess}`, W / 2, 138)
+  }
   const drawing = await image(item.creature.doodle)
   g.save()
   g.translate(320, 370)
@@ -669,19 +839,88 @@ async function compose(item: Item, model?: HTMLCanvasElement) {
   g.font = '28px Patrick, sans-serif'
   g.fillStyle = '#105247'
   const best = bestTimes(item.results).sort((a, b) => a.time - b.time)[0]
-  g.fillText(best ? `${trackName(best.track)} in ${best.time.toFixed(2)}s` : 'Drawn, trained and raced', 320, 628)
+  g.fillText(
+    best ? `${trackName(best.track)} in ${best.time.toFixed(2)}s` : 'Drawn, trained and raced',
+    320,
+    628,
+  )
   return new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png'))
 }
 
+const HOLLY =
+  'M0 0c8-6 10-18 22-18-2 6 2 10 8 10-4 4-2 10 4 12-8 2-10 8-8 14-6-4-12-2-14 4-2-8-8-10-12-8 4-6 2-12-4-14Z'
+function Holly({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="-40 -40 80 60" aria-hidden>
+      <path
+        d={HOLLY}
+        transform="translate(-2 4) rotate(-150) scale(1.15)"
+        fill="#1f7a4d"
+        stroke="#0e4a2e"
+        strokeWidth="2"
+      />
+      <path
+        d={HOLLY}
+        transform="translate(2 4) rotate(-20) scale(1.15)"
+        fill="#2a8f5a"
+        stroke="#0e4a2e"
+        strokeWidth="2"
+      />
+      {[
+        [-5, 2],
+        [5, 3],
+        [0, -5],
+      ].map(([x, y], i) => (
+        <g key={i}>
+          <circle cx={x} cy={y} r="6.5" fill="#c8202e" stroke="#7a1420" strokeWidth="1.5" />
+          <circle cx={x - 2} cy={y - 2} r="1.8" fill="#fff9" />
+        </g>
+      ))}
+    </svg>
+  )
+}
+
+const GREETINGS: Record<string, string> = {
+  camel: 'Brought my own sand. Catch me if you can.',
+  penguin: 'I trained on ice. Literally all of it.',
+  spider: 'Eight legs, zero excuses. Your move.',
+  snake: 'No legs, no problem. Draw me a rival.',
+}
+
 function Lights() {
-  const bulbs = ['#e83740', '#ffcd54', '#2fae6f', '#4aa3e8', '#ff8a3d']
+  // Seven sagging spans between nails; each bulb hangs from the wire at its own height.
+  const colors = ['#e83740', '#ffcd54', '#2fae6f', '#4aa3e8', '#ff8a3d'],
+    spans = 7
+  const sag = (t: number) => (1 - t) ** 2 * 3 + 2 * (1 - t) * t * 46 + t * t * 3
+  const bulbs = Array.from({ length: spans * 2 }, (_, i) => {
+    const t = i % 2 ? 0.7 : 0.3
+    return { left: ((Math.floor(i / 2) + t) / spans) * 100, top: sag(t) - 4, tilt: i % 2 ? -10 : 10 }
+  })
   return (
     <div className="g-lights" aria-hidden>
-      <svg viewBox="0 0 1000 60" preserveAspectRatio="none">
-        <path d="M0 6 Q62 46 125 10 T250 10 T375 10 T500 10 T625 10 T750 10 T875 10 T1000 6" />
+      <svg viewBox={`0 0 ${spans * 100} 40`} preserveAspectRatio="none">
+        <path
+          d={Array.from(
+            { length: spans },
+            (_, i) => `${i ? '' : 'M0 3 '}Q${i * 100 + 50} 46 ${i * 100 + 100} 3`,
+          ).join(' ')}
+        />
       </svg>
-      {Array.from({ length: 16 }, (_, i) => (
-        <i key={i} style={{ left: `${3 + i * 6.25}%`, background: bulbs[i % bulbs.length], animationDelay: `${(i * 0.37) % 2.2}s` }} />
+      {Array.from({ length: spans + 1 }, (_, i) => (
+        <b key={'n' + i} style={{ left: `${(i / spans) * 100}%` }} />
+      ))}
+      {bulbs.map((b, i) => (
+        <i
+          key={i}
+          style={{
+            left: `${b.left}%`,
+            top: b.top,
+            rotate: `${b.tilt}deg`,
+            color: colors[i % colors.length],
+            background: colors[i % colors.length],
+            animationDelay: `${(i * 0.37) % 2.2}s`,
+          }}
+        />
       ))}
     </div>
   )
@@ -700,6 +939,15 @@ export function Gallery({
   const [guests, setGuests] = useState<Item[]>([])
   const [studio, setStudio] = useState<Studio>()
   const [openId, setOpen] = useState<string>()
+  // The one live turntable follows the pointer or keyboard focus across the shelf, after a short pause.
+  const [hovered, setHovered] = useState<string>()
+  const pause = useRef(0)
+  function hover(id: string, on: boolean) {
+    clearTimeout(pause.current)
+    if (on) pause.current = window.setTimeout(() => setHovered(id), 260)
+    else setHovered((h) => (h === id ? undefined : h))
+  }
+  useEffect(() => () => clearTimeout(pause.current), [])
   const [notice, setNotice] = useState('')
   const root = useRef<HTMLDivElement>(null!)
   const opener = useRef<HTMLElement | null>(null)
@@ -732,7 +980,7 @@ export function Gallery({
           rivals.slice(0, 4).map((c) => ({
             id: 'guest-' + c.id,
             creature: { ...c, skin_url: c.skin_url ?? `/fixtures/skins/${c.name.toLowerCase()}.glb` },
-            extra: {},
+            extra: { roast: GREETINGS[c.name.toLowerCase()] ?? 'Draw a racer and come and beat me.' },
             saved: 0,
             results: [],
             guest: true,
@@ -793,11 +1041,23 @@ export function Gallery({
   const empty = items && !items.length
   return (
     <div className="gallery-room" ref={root} onKeyDown={trap}>
-      <section className="g-cabinet" role="dialog" aria-modal={!open} aria-labelledby="g-title" aria-hidden={!!open}>
+      <section
+        className="g-cabinet"
+        role="dialog"
+        aria-modal={!open}
+        aria-labelledby="g-title"
+        aria-hidden={!!open}
+      >
         <Lights />
         <header className="g-head">
           <h1 id="g-title">My creatures</h1>
-          <p>{empty ? 'Guests on the shelf' : items ? `${items.length} on the shelf, kept in this browser` : 'Dusting the shelf...'}</p>
+          <p>
+            {empty
+              ? 'Guests on the shelf'
+              : items
+                ? `${items.length} on the shelf, kept in this browser`
+                : 'Dusting the shelf...'}
+          </p>
           <button className="g-shut" onClick={close} aria-label="Close the gallery">
             &times;
           </button>
@@ -814,24 +1074,37 @@ export function Gallery({
           </b>
         )}
         <ul className="g-shelf" aria-label={empty ? 'Guests' : 'Your creatures'}>
-          {list.map((item, i) => (
-            <Card key={item.id} item={item} studio={studio} index={i} open={() => setOpen(item.id)} />
-          ))}
+          <AnimatePresence>
+            {list.map((item, i) => (
+              <Card
+                key={item.id}
+                item={item}
+                studio={studio}
+                index={i}
+                open={() => setOpen(item.id)}
+                live={!openId && hovered === item.id}
+                hover={(on) => hover(item.id, on)}
+              />
+            ))}
+          </AnimatePresence>
         </ul>
         <p className="g-notice" role="status" aria-live="polite">
           {notice}
         </p>
       </section>
-      {open && (
-        <Viewer
-          key={open.id}
-          item={open}
-          studio={studio}
-          close={() => setOpen(undefined)}
-          raceAgain={raceAgain}
-          remove={() => void remove(open)}
-        />
-      )}
+      <AnimatePresence>
+        {open && (
+          <Viewer
+            key={open.id}
+            item={open}
+            studio={studio}
+            close={() => setOpen(undefined)}
+            raceAgain={raceAgain}
+            remove={() => void remove(open)}
+            draw={draw ?? close}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }

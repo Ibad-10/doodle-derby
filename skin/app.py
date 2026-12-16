@@ -183,16 +183,15 @@ def build_prompt(plan, notes, colors):
         leg_txt = ("It has NO legs and NO feet at all. Its long body lies stretched out in a nearly straight line "
                    "along the ground from head to tail, not coiled, with only the head slightly raised.")
     elif legs == 0:
-        leg_txt = ("It has NO legs, NO feet and NO stand or pedestal; its own body rests directly on the ground "
-                   "(a fish lies on its belly, a snowman sits on its bottom ball).")
+        leg_txt = "It has NO legs, NO feet and NO stand or pedestal; its own body rests directly on the ground."
     elif legs % 2 == 0:
         leg_txt = f"It has exactly {legs} legs ({legs // 2} on each side), every leg separate and clearly visible, and no other legs."
     else:
         leg_txt = f"It has exactly {legs} legs, every leg separate and clearly visible, and no other legs."
-    names = [n for n in (colour_name(c) for c in (colors or [])[:3]) if n]
-    col_txt = ""
-    if names:
-        col_txt = f"Its main clay colour is {names[0]}" + (f", with {' and '.join(names[1:])} details." if names[1:] else ".")
+    names = list(dict.fromkeys(n for n in (colour_name(c) for c in (colors or [])[:3]) if n))
+    col_txt = ("Colour each part as in the doodle: keep every colour exactly where the child put it"
+               + (f" (the colours are {', '.join(names[:-1]) + ' and ' + names[-1] if len(names) > 1 else names[0]})" if names else "")
+               + ", and do not add any other colour.")
     notes = " ".join(str(notes or "").split())[:200]
     return " ".join(p for p in [
         f"Turn this child's doodle of a {name} into a real 3D soft clay toy figure, fully volumetric and solid (not flat, not a line drawing).",
@@ -200,10 +199,21 @@ def build_prompt(plan, notes, colors):
         "even if they look wrong; do not make it realistic. The child must recognise their own drawing.",
         leg_txt,
         col_txt,
-        notes and f"Notes: {notes}.",
-        "Side view or 3/4 view, facing right, the whole body in frame, standing on the ground.",
-        "Plain white background, soft even studio light, nothing else in the picture.",
+        "Make only the creature itself: add nothing that is not in the doodle, no extra wheels, hats, snow, stars, ground or base.",
+        notes and f"Notes about the creature (leave out anything in them that is not part of its body): {notes}.",
+        "Seen exactly from the side, a profile view: it faces the right edge of the picture, the whole body in frame, standing on the ground.",
+        f"Plain {'light blue' if is_pale(colors) else 'white'} background, soft even studio light, nothing else in the picture.",
     ] if p)
+
+
+def is_pale(colors):
+    """White or very pale main colour: a white background would be cut away with the creature, so use light blue."""
+    try:
+        h = str((colors or [])[0]).strip().lstrip("#")
+        r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    except Exception:
+        return False
+    return 0.299 * r + 0.587 * g + 0.114 * b > 0.78 and max(r, g, b) - min(r, g, b) < 0.25
 
 
 # ---------------------------------------------------------------- checks
@@ -296,6 +306,59 @@ def _triposr():
     return _M["tsr"]
 
 
+def smooth_clay(mesh, passes=2):
+    """Two light Taubin passes so edges look like soft clay. Taubin does not shrink, so thin antlers, ears and tails
+    survive. It runs on a welded copy, so UV-seam duplicates move together and no cracks open."""
+    import trimesh
+
+    v = np.asarray(mesh.vertices)
+    _, first, inv = np.unique(np.round(v / 1e-6).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    inv = inv.reshape(-1)
+    welded = trimesh.Trimesh(vertices=v[first], faces=inv[np.asarray(mesh.faces)], process=False)
+    trimesh.smoothing.filter_taubin(welded, lamb=0.5, nu=0.53, iterations=passes)
+    mesh.vertices = np.asarray(welded.vertices)[inv]
+
+
+def face_plus_x(mesh):
+    """Turn the mesh so its face looks along +x. SF3D keeps the picture's axes: image-right is -x (camera on -z), and the
+    prompt draws the body in profile facing right, so the face is -x. An elongated body may sit a little turned (a 3/4
+    picture), so its long axis refines that within 50 degrees; round or upright bodies keep the rule. Returns degrees."""
+    import trimesh
+
+    v = np.asarray(mesh.vertices)
+    x, z = v[:, 0] - v[:, 0].mean(), v[:, 2] - v[:, 2].mean()
+    c = np.cov(np.stack([x, z]))
+    w, e = np.linalg.eigh(c)
+    a = np.pi
+    length = 4 * np.sqrt(max(w[1], 0)) # about the extent along the long axis
+    height = np.ptp(v[:, 1])
+    if w[1] / max(w[0], 1e-12) >= 3.0 and length > 1.3 * height:  # only clearly long, low bodies (camel, snake, car)
+        dx, dz = e[:, 1]
+        if dx > 0:
+            dx, dz = -dx, -dz
+        t = np.arctan2(dz, dx)
+        if abs(np.arctan2(np.sin(t - np.pi), np.cos(t - np.pi))) <= np.radians(50):
+            a = t
+    mesh.apply_transform(trimesh.transformations.rotation_matrix(a, [0, 1, 0]))
+    return float(np.degrees(a))
+
+
+def mark_glb(glb, facing="+x"):
+    """Write {"facing": "+x"} into the glTF extras of the scene and every node (GLTFLoader puts them in userData)."""
+    import struct
+
+    jl = struct.unpack_from("<I", glb, 12)[0]
+    gj = json.loads(glb[20:20 + jl])
+    for s in gj.get("scenes", []):
+        s.setdefault("extras", {})["facing"] = facing
+    for n in gj.get("nodes", []):
+        n.setdefault("extras", {})["facing"] = facing
+    js = json.dumps(gj, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    rest = glb[20 + jl:]
+    return struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + len(rest)) + struct.pack("<II", len(js), 0x4E4F534A) + js + rest
+
+
 def to_glb(mesh):
     """Export, shrinking textures until the GLB is under the size limit."""
     data = mesh.export(file_type="glb", include_normals=True)
@@ -312,11 +375,12 @@ def to_glb(mesh):
     return data
 
 
-def decode_doodle(doodle):
+def decode_doodle(doodle, pale=False):
+    """The doodle arrives cut out (transparent around the creature); lay it on the same background the prompt asks for."""
     raw = doodle.split(",", 1)[1] if doodle.startswith("data:") else doodle
     im = Image.open(io.BytesIO(base64.b64decode(raw)))
     im = im.convert("RGBA")
-    bg = Image.new("RGBA", im.size, (255, 255, 255, 255))
+    bg = Image.new("RGBA", im.size, (200, 225, 250, 255) if pale else (255, 255, 255, 255))
     return Image.alpha_composite(bg, im).convert("RGB").resize((768, 768), Image.LANCZOS)
 
 
@@ -330,7 +394,8 @@ def _run(doodle, plan, notes, colors, seconds, checks):
     cold = "flux" not in _M
     seconds["load"] = round(_load(), 2)
     checks["cold"] = cold
-    src = decode_doodle(doodle)
+    checks["pale"] = is_pale(colors)
+    src = decode_doodle(doodle, checks["pale"])
     prompt = build_prompt(plan or {}, notes, colors)
     checks["prompt"] = prompt
 
@@ -387,7 +452,9 @@ def _run(doodle, plan, notes, colors, seconds, checks):
     checks.update(mesh_checks(mesh))
 
     t0 = time.time()
-    glb = to_glb(mesh)
+    smooth_clay(mesh)
+    checks["facing_deg"] = face_plus_x(mesh)
+    glb = mark_glb(to_glb(mesh))
     seconds["export"] = round(time.time() - t0, 2)
     checks["glb_bytes"] = len(glb)
     checks["peak_gpu_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 2)
@@ -412,6 +479,14 @@ def _run(doodle, plan, notes, colors, seconds, checks):
 def make_skin(doodle: str, plan: dict, notes: str = "", colors: list = None) -> dict:
     t = time.time()
     seconds, checks = {}, {}
+    if not doodle:  # warm-up: make_skin.spawn("", {}, "", []) when the drawing screen opens hides most of a cold start
+        try:
+            checks["cold"] = "flux" not in _M
+            seconds["load"] = round(_load(), 2)
+        except Exception as e:
+            checks["error"] = f"{type(e).__name__}: {e}"[:400]
+        seconds["total"] = round(time.time() - t, 2)
+        return {"ok": False, "glb": None, "clay_png": None, "checks": checks, "seconds": seconds, "reason": "warm-up only"}
     try:
         out = _run(doodle, plan, notes, colors, seconds, checks)
     except Exception as e:

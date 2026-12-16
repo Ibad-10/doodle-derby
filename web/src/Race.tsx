@@ -5,17 +5,19 @@ import { Clay, Track, Playthings } from './Track'
 import { Racer } from './sim.js'
 import {
   commentary,
-  callOut,
   impact,
   ordinal,
   silence,
   effect,
+  loadClips,
+  spokenLine,
   type Creature,
   type Finish,
   type Cue,
 } from './game'
 import { useModels, type Model } from './Toy'
 import { Snowplay, snowplay, lane } from './Snowplay'
+import { Countdown } from './Countdown'
 
 type Props = { team: Creature[]; finish: (f: Finish) => void; recover: () => void }
 type Input = { keys: Set<string>; gear: number }
@@ -30,7 +32,7 @@ function setup(models: Model[], team: Creature[]) {
   const skills = [0.92, 0.7, 0.54]
   let clock = -3,
     previous = 0,
-    caption = '',
+    started = false,
     last = -5,
     rank = 1,
     world = player.world,
@@ -42,28 +44,28 @@ function setup(models: Model[], team: Creature[]) {
   const distance = (i: number) => Math.abs(racers[i].x - player.x)
   const volume = (i: number) => (i ? 0.35 / (1 + distance(i) * 0.25) : 1)
   const snow = snowplay(racers, (target, thrower) => {
-    callOut(team[target].call, target !== 0, false, distance(target))
     if (thrower !== undefined) impact('snowball', volume(target))
     if (thrower === 0) say('snow')
     else if (!target) say('hit')
   })
   let stretch = false,
     joke = false,
-    announced = false,
     mismatch = 0
   function say(key: Cue) {
     if (!['finish', 'won', 'fall', 'terrain', 'stretch', 'snow'].includes(key) && clock - last < 0.85) return
     const next = mic.say(key)
     if (!next) return
-    caption = next
     last = clock
   }
   function step(dt: number, { keys, gear }: Input) {
     clock += Math.min(dt, 0.1)
     const down = (...codes: string[]) => codes.some((c) => keys.has(c))
     if (clock >= 0 && !player.finishedAt) {
-      if (!caption) {
+      if (!started&&clock>=1) {
+        started=true
         say('start')
+      }
+      if(clock<dt){
         effect('crowd')
       }
       snow.step(dt)
@@ -87,8 +89,6 @@ function setup(models: Model[], team: Creature[]) {
           r.data.qvel[1] = 0
         }
         if (events.some((e) => e.type === 'hit')) snow.hit(i)
-        if (events.some((e) => e.type === 'jump' || e.type === 'fall'))
-          callOut(team[i].call, i !== 0, false, distance(i))
         for (const e of events) {
           if (e.type === 'hit') impact(e.kind ?? 'bauble', volume(i))
           if (e.type === 'fall' || e.type === 'up' || e.type === 'gear') impact(e.type, volume(i))
@@ -122,12 +122,7 @@ function setup(models: Model[], team: Creature[]) {
           : r.x - l.x
       })
     const place = order.indexOf(0) + 1
-    if (player.finishedAt && !announced) {
-      announced = true
-      say(place === 1 ? 'won' : 'finish')
-    }
     if (clock > 0 && place < rank) {
-      callOut(team[0].call)
       impact('pass')
     }
     if (clock > 0 && !player.finishedAt) {
@@ -176,14 +171,13 @@ function setup(models: Model[], team: Creature[]) {
       target: racers.slice(1).some((r) => !r.finishedAt && r.x > player.x),
       remaining: Math.ceil(cutoff - time),
       progress: player.progress,
+      spoken:spokenLine(),
       caption:
         hazard && !hazard.clear && clock - last > 0.85
           ? hazard.kind === 'cane'
             ? 'Jump the cane!'
             : `Dodge the ${hazard.kind}!`
-          : clock - last < 2.5
-            ? caption
-            : !down('KeyW', 'ArrowUp')
+          : !down('KeyW', 'ArrowUp')
               ? 'Hold GO or W to run!'
               : '',
       result,
@@ -289,7 +283,7 @@ const Scene = memo(function Scene({
   }, -1)
   return (
     <group rotation-x={-Math.PI / 2}>
-      <Track r={session.player} />
+      <Track racers={session.racers} />
       <Snowplay game={session.snow} still={still} />
       {!still && <Playthings racers={session.racers} />}
       {session.racers.map((r, i) => (
@@ -311,10 +305,13 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
   const stage = useRef<HTMLDivElement>(null!)
   const [session, setSession] = useState<Session>()
   const [hud, set] = useState<HUD>()
+  const [spark,flash]=useState(false)
+  const goTime=useRef(0)
   const running = useRef(false),
     complete = useRef(false)
   const report = useCallback(
     (h: HUD) => {
+      if(h.clock>=0&&!goTime.current)goTime.current=performance.now()
       running.current = true
       if (h.result) {
         complete.current = true
@@ -324,6 +321,10 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
     [finish],
   )
   const input = useRef<Input>({ keys: new Set(), gear: 0 }).current
+  function press(code:string){
+    if((code==='KeyW'||code==='ArrowUp')&&goTime.current&&performance.now()-goTime.current<350)flash(true)
+    input.keys.add(code)
+  }
   useLayoutEffect(() => {
     const root = stage.current
     let active = true
@@ -351,16 +352,18 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
     }
   }, [recover])
   const current = useRef<Session | undefined>(undefined)
+  const [soundsReady,loaded]=useState(false)
+  useLayoutEffect(()=>{void loadClips('race').then(()=>loaded(true))},[])
   useLayoutEffect(() => {
-    if (!models) return
+    if (!models||!soundsReady) return
     const s = setup(models, team)
     current.current = s
     input.gear = best(s.player)
     setSession(s)
     return () => {
-      s.mic.stop()
+      if(!complete.current)s.mic.stop()
     }
-  }, [models, input, team])
+  }, [models, input, team,soundsReady])
   useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.code === 'KeyF' && e.type === 'keydown' && !e.repeat) return current.current?.snow.toss(0)
@@ -385,7 +388,7 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
       e.preventDefault()
       if (e.type === 'keyup') input.keys.delete(e.code)
       else if (e.code.startsWith('Digit')) input.gear = Number(e.code.at(-1)) - 1
-      else input.keys.add(e.code)
+      else if(!e.repeat)press(e.code)
     }
     const clear = () => input.keys.clear()
     window.addEventListener('keydown', key)
@@ -442,9 +445,10 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
             </div>
             <span className="surface">{hud.world}</span>
           </div>
-          {hud.clock < 0.5 ? (
+          {hud.clock<1&&<Countdown beat={Math.ceil(-hud.clock)}/>}
+          {spark&&hud.clock<1&&<div aria-hidden className="start-spark"/>}
+          {hud.clock < 0 ? (
             <>
-              <b className="count">{hud.clock < 0 ? Math.ceil(-hud.clock) : 'GO!'}</b>
               <div className="caption instructions">
                 Hold W / Up to run &middot; A/D steer &middot; Space jumps
                 <br />
@@ -454,11 +458,11 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
             </>
           ) : (
             <div className="caption">
-              {hud.remaining <= 15
+              {hud.spoken|| (hud.remaining <= 15
                 ? `Course closes in ${hud.remaining}s`
                 : hud.hint >= 0
                   ? `Press ${hud.hint + 1} for ${hud.world}!`
-                  : hud.caption}
+                  : hud.caption)}
             </div>
           )}
           <div className="gears">
@@ -468,7 +472,7 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
                 className={hud.gear === i ? 'active' : hud.hint === i ? 'suggested' : ''}
                 onClick={() => (input.gear = i)}
               >
-                {i + 1} {g.label} <small>({g.world})</small>
+                {i + 1} {g.label} <small className={g.world}>{g.world}</small>
               </button>
             ))}
             <label>
@@ -487,7 +491,7 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
                 key={k}
                 onPointerDown={(e) => {
                   e.currentTarget.setPointerCapture(e.pointerId)
-                  input.keys.add(k)
+                  press(k)
                 }}
                 onLostPointerCapture={() => input.keys.delete(k)}
               >

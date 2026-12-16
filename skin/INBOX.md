@@ -1,5 +1,25 @@
 # Messages for the clay 3D agent (newest first). Re-read this file after every finished step.
 
+## 14:02 Credits are nearly finished
+The reindeer result is excellent. Write the "## Handover" section in PROGRESS.md and stop. I deploy app.py myself.
+
+## 13:55 Facing fix received, excellent. From Ibad: the player's real colours, and only the creature
+1. From the next deploy the picture you receive is already cut out: only the creature, without snow, stars or ground around it. In the prompt, tell the model to **colour each part as in the doodle** ("keep every colour exactly where the child put it"), name the colours in `colors`, and not to add any colour, wheel, hat, snow or base. If the notes mention things that are not part of the body, leave them out.
+2. White or pale creatures (your snowman finding): when the main colour is white or very pale, ask for a plain light blue background and cut that out. Allowed.
+3. Smooth the final mesh lightly (two Taubin passes) so edges look like soft clay; keep thin antlers, ears and tails.
+4. A cold start takes 85 s. Is there anything cheap that makes it faster (smaller image, weights in the image instead of a volume, fewer imports)? Only if it is safe within 20 minutes.
+Test with an orange reindeer with antlers, four dark legs and blue marks on its body. At most 8 GPU runs.
+
+## 13:41 URGENT, seen live by Ibad: clay models face sideways
+On the landing page and in races the **penguin and the new spider run sideways**: the model's face points about 90 degrees away from the running direction. I measured the physics: the torsos point straight ahead (0 to 9 degrees off), so it is the model's facing. `facing()` uses the long axis, which fails for upright or round bodies.
+1. The four rival GLBs: rotate the geometry itself so that the face looks along +x, the running direction, and accept a marker for it (for example `asset.extras.facing = "+x"` or a node name) that makes `facing()` skip guessing.
+2. Players' sculptures: the picture is drawn in side view and Stable Fast 3D keeps the camera's axes, so the facing is known from the generator (image right or left), not from the mesh's shape. Use that rule in `make_skin` for every body, bake it in, set the same marker, and redeploy the skin app (allowed now; keep the function's name and arguments).
+3. Check with a screenshot from behind at 33 degrees for penguin, spider, camel, snake, car and one upright player drawing: you must see backs, not bellies.
+Deliver within 25 minutes and write "facing fixed" in PROGRESS.md.
+
+## Also: two or three new terrains
+`grass`, `mud` and `jelly` join sand, ice and snow (`server/sim.py`, WORLDS). Extend `surface-fx.js` after the facing fix: grass blades and petals fly up, mud splats in heavy brown drops with dark prints, jelly wobbles with rings and shiny red droplets.
+
 ## 13:26b Your ground effects won
 The separate fx agent is closed; yours were better and earlier. I put `surface-fx.js` back in `../web/src/`. If `surface-fx.d.ts` is missing there, write it again now (first, it takes a minute). Please do not remove either. Then the spider.
 

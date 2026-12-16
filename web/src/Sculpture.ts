@@ -7,6 +7,8 @@ import type { Racer } from './sim.js'
 
 type Source = { end: number; bytes?: ArrayBuffer; pending?: Promise<void>; next: number }
 const sources = new Map<string, Source>()
+const saved=new WeakMap<Creature,ArrayBuffer>()
+export function restoreClay(c:Creature,bytes:ArrayBuffer){saved.set(c,bytes)}
 function source(c: Creature) {
   const path = c.skin_url
   if (!path || !/^\/(?:fixtures\/)?skins\/[\w-]+\.glb$/.test(path)) return
@@ -23,6 +25,8 @@ function source(c: Creature) {
 
 // The workshop and countdown share a deadline and bytes, never a live rig or material.
 export function pollClay(c: Creature, ready?: (bytes: ArrayBuffer) => void, r?: Racer) {
+  const local=saved.get(c)
+  if(local){ready?.(local);return}
   const item = source(c)
   if (!item) return
   const { url, entry } = item

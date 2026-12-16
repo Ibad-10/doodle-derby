@@ -1,11 +1,11 @@
 import { createRoot } from 'react-dom/client'
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { api, title, request, sound, mute, effect, soundtrack, type Course, type Finish } from './game'
+import { lazy, Suspense, useEffect, useState,useSyncExternalStore } from 'react'
+import {spokenLine,watchSpeech,silence} from './game'
+import { api, title, request, sound, mute, effect, soundtrack, fixtures,voiceFor,type Creature,type Course, type Finish } from './game'
 import type { Book } from './Workshop'
 import { Recovery } from './Recovery'
 import { Draw, Riddle, type Art } from './Draw'
 import { Valley, Logo } from './Valley'
-import { Pile } from './Physical'
 import './style.css'
 import './physical.css'
 import './responsive.css'
@@ -19,10 +19,15 @@ const Notebook = lazy(async () => ({ default: (await loadDerby()).Notebook }))
 const Race = lazy(async () => ({ default: (await loadDerby()).Race }))
 const Results = lazy(async () => ({ default: (await loadDerby()).Results }))
 const Parade = lazy(() => import('./Parade'))
+const Gallery=lazy(async()=>({default:(await import('./Gallery')).Gallery}))
 function preloadTrack(retry = false) {
   void loadDerby()
     .then((m) => m.preloadTrack(retry))
     .catch(() => {})
+}
+function FinishCaption(){
+  const line=useSyncExternalStore(watchSpeech,spokenLine)
+  return line?<div className="finish-caption">{line}</div>:null
 }
 function App() {
   const [page, show] = useState('title'),
@@ -33,6 +38,29 @@ function App() {
     [book, setBook] = useState<Book>()
   const [art, setArt] = useState<Art>()
   const [result, setResult] = useState<Finish>()
+  const [shelf,openShelf]=useState(false)
+  const [shelfError,report]=useState('')
+  function closeShelf(){openShelf(false);report('')}
+  async function raceAgain(c:Creature){
+    try{
+      const [{listCreatures},all,{restoreClay}]=await Promise.all([import('./gallery-store'),routes,import('./Sculpture')])
+      const entry=(await listCreatures()).find(item=>item.creature.id===c.id&&item.creature.doodle===c.doodle)
+      const where=all.find(r=>r.id===entry?.extra.riddle)??all.find(r=>JSON.stringify(r.track)===JSON.stringify(c.race.meta.track))??all[0]
+      const rivals=await fixtures(where.id)
+      const recorded=!api||!entry||c.id==='demo'||c.id.startsWith('practice-')
+      const player={...c,call:recorded?undefined:voiceFor(c.id)}
+      if(entry?.glb)restoreClay(player,await entry.glb.arrayBuffer())
+      const team=[player,...rivals.filter(r=>r.name!==player.name).concat(rivals.filter(r=>r.name===player.name)).slice(0,3)]
+      if(!recorded)for(const rival of team.slice(1))rival.call=voiceFor(rival.name,true)
+      setCourse(where)
+      setArt({doodle:c.doodle,colors:c.colors})
+      setBook({events:[],team,id:c.id,demo:recorded})
+      preloadTrack()
+      fallback(recorded)
+      closeShelf()
+      show('race')
+    }catch{report('Could not load this track. Try again in a moment.')}
+  }
   useEffect(() => {
     if (!['draw', 'workshop', 'race'].includes(page)) return
     if (!history.state?.derby) history.pushState({ derby: true }, '')
@@ -80,20 +108,7 @@ function App() {
     setArt(a)
     show('workshop')
   }
-  async function example(){
-    show('loading')
-    try{
-      const {sampleDrawing}=await import('./Crayon')
-      setArt(await sampleDrawing())
-      show('sketch')
-    }catch{show('draw')}
-  }
-  useEffect(()=>{
-    if(page!=='sketch'||!art)return
-    const timeout=setTimeout(()=>submit(art),2050)
-    return ()=>clearTimeout(timeout)
-  },[page,art])
-  async function play(sample=false) {
+  async function play() {
     effect('bells')
     void loadDerby().catch(() => {})
     show('loading')
@@ -113,8 +128,7 @@ function App() {
       text: lines?.length ? lines[Math.floor(Math.random() * lines.length)] : choice.text,
     })
     fallback(!api)
-    if(sample)void example()
-    else show('riddle')
+    show('riddle')
   }
   return (
     <div
@@ -124,7 +138,12 @@ function App() {
       }}
     >
       <Valley />
-      {demo && (
+      {page!=='title'&&!shelf&&<button className="home-button" aria-label="Doodle Derby home" onClick={()=>{
+        if(['draw','workshop','race'].includes(page)&&!confirm('Go home and leave this game?'))return
+        silence()
+        show('title')
+      }}><img src="/favicon.svg" alt="" /></button>}
+      {demo && !shelf && (
         <div className="demo">
           <i /> Demo data
         </div>
@@ -143,24 +162,23 @@ function App() {
           <path d={quiet ? 'M19 11l6 6m0-6l-6 6' : 'M18 10q4 4 0 8M22 6q8 8 0 16'} />
         </svg>
       </button>
-      {page === 'title' && <Pile />}
-      {page === 'title' && showcase && (
+      {page === 'title' && !shelf && <button className="shelf-button" onClick={()=>openShelf(true)}>My creatures</button>}
+      {page === 'title' && showcase && !shelf && (
         <Recovery fallback={null}>
           <Suspense fallback={null}>
             <Parade />
           </Suspense>
         </Recovery>
       )}
-      {page === 'title' && (
+      {page === 'title' && !shelf && (
         <main>
           <Logo />
           <div className="intro">
             <p>Draw a creature. Train it. Race it!</p>
-            <button className="play" onClick={()=>play()}>
+            <button className="play" onClick={play}>
               <i />
               Play
             </button>
-            <button className="demo-drawing" onClick={()=>play(true)}>Try a demo drawing</button>
             <button className="help" onClick={() => explain(true)}>
               <i>?</i> How to play
             </button>
@@ -171,7 +189,7 @@ function App() {
         <div className="veil">
           <section className="paper">
             <h1>How to play</h1>
-            <p>Read the clue and draw a racer in 45 seconds.</p>
+            <p>Draw a racer in 90 seconds. Tap +30 s if you need more time.</p>
             <p>
               Your coach tests different ways to move.
               <br />
@@ -187,14 +205,9 @@ function App() {
         </div>
       )}
       {page === 'loading' && <b className="paper">Opening the mail...</b>}
+      {page==='results'&&!shelf&&<FinishCaption/>}
       {page === 'riddle' && <Riddle course={course!} go={() => show('draw')} />}
-      {page==='sketch'&&<section className="paper sketch-sample">
-        <h1>{course!.text}</h1><div><img src={art!.doodle} alt="Example drawing"/><i/></div>
-      </section>}
-      {page === 'draw' && <>
-        <Draw course={course!} done={submit}/>
-        <button className="use-example" onClick={example}>Cannot draw? Use one of ours</button>
-      </>}
+      {page === 'draw' && <Draw course={course!} done={submit}/>}
       <Recovery
         fallback={
           <section className="paper">
@@ -252,16 +265,24 @@ function App() {
           )}
           {page === 'results' && (
             <Results
+              gallery={()=>openShelf(true)}
+              browsing={shelf}
               riddleId={course!.id}
               book={book!}
               art={art!}
               f={result!}
               again={() => show('draw')}
-              next={()=>play()}
+              next={play}
             />
           )}
         </Suspense>
       </Recovery>
+      {shelf&&<Recovery fallback={<button onClick={closeShelf}>Gallery unavailable. Go back</button>}>
+        <Suspense fallback={<b className="paper">Opening your shelf...</b>}>
+          <Gallery close={closeShelf} draw={()=>{closeShelf();void play()}} raceAgain={raceAgain}/>
+          {shelfError&&<button className="shelf-error" onClick={()=>report('')}>{shelfError}</button>}
+        </Suspense>
+      </Recovery>}
     </div>
   )
 }

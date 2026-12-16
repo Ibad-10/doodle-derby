@@ -7,7 +7,7 @@ import base64, io, json, math, os, re, time
 from collections import Counter
 
 import httpx
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 from sim import WORLDS, clean_plan, clean_recipe, styles_for
 
@@ -56,6 +56,34 @@ def read_png(data_url):
     out = io.BytesIO()
     flat.save(out, "PNG", optimize=True)
     return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode(), flat
+
+
+def only_creature(im, n=256):
+    """The drawing without loose things around it: snow, stars, a sun, the ground. Marks on the body stay."""
+    ink = im.convert("L").resize((n, n), Image.BOX).point(lambda v: 255 if v < 235 else 0)
+    near = ink.filter(ImageFilter.MaxFilter(9))  # strokes up to about 16 px apart (of 512) belong together
+    sizes, label = {}, 1
+    for y in range(n):
+        for x in range(n):
+            if near.getpixel((x, y)) == 255 and label < 250:
+                ImageDraw.floodfill(near, (x, y), label)
+                sizes[label] = sum(Image.composite(ink, Image.new("L", (n, n)), near.point(lambda v, k=label: 255 if v == k else 0)).histogram()[128:])
+                label += 1
+    if len(sizes) < 2:
+        return im
+    top = max(sizes.values())
+    body = near.point(lambda v: 255 if sizes.get(v, 0) >= 0.25 * top else 0)  # a head drawn apart from the body is big, so it stays
+    outside = Image.new("L", (n + 2, n + 2))
+    outside.paste(body, (1, 1))
+    ImageDraw.floodfill(outside, (0, 0), 128)
+    keep = outside.crop((1, 1, n + 1, n + 1)).point(lambda v: 0 if v == 128 else 255)
+    return Image.composite(im, Image.new("RGB", im.size, "white"), keep.resize(im.size, Image.NEAREST))
+
+
+def as_png(im):
+    out = io.BytesIO()
+    im.save(out, "PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
 
 
 def small_jpeg(png):
@@ -117,7 +145,7 @@ def read_doodle(png):
 
 RULES = """You are the coach. A player drew a creature; it must cross a track. You decide how it trains.
 Each try is one separate job on Modal: an optimiser spends about 170 attempts learning one movement style on one surface, then reports back.
-Surfaces: sand (grips, drags), snow (some grip, some drag), ice (almost no grip).
+Surfaces: sand (grips, drags), snow (some grip, some drag), ice (almost no grip), grass (best grip, no drag), mud (some grip, pulls hard at the body), jelly (grips, but soft and bouncy: easy to tip over).
 Styles: trot = diagonal legs alternate. hop = all legs push together. bound = front pair then back pair. ripple = a wave along many legs.
 inchworm = body waves up and down. slither = body waves side to side, pushing against belly scales.
 Recipe knobs: stance 0-0.5 (legs spread sideways), crouch 0-0.6 (knees bent, lower body), max_freq 1-3.5 (fastest leg rhythm, Hz),
@@ -128,6 +156,7 @@ Field notes from 504 earlier training jobs on 14 other bodies (averages, so a si
 - stance above 0.35 usually costs speed, most of all on two legs. 0 to 0.25 is a good start.
 - Four or more legs: trot and ripple usually beat bound, and hop is usually worst. Two or three legs: trot and hop are close.
 - No legs: inchworm wins on sand and snow, the two are level on ice.
+- A gait that leans more than 30 degrees is only used if nothing else works. More w_steady and more crouch keep the body level.
 Spread the first round: repeat a promising style with clearly different knobs instead of testing styles you expect to lose.
 Think like a real coach: say what you expect and why for THIS body, test rivals to your idea, and change your mind when the numbers disagree."""
 
@@ -183,16 +212,19 @@ def telemetry(key, r):
     return {"key": key, "world": r["world"], "style": r["recipe"]["style"],
             "recipe": {k: round(v, 2) for k, v in r["recipe"].items() if k != "style"},
             "metres_in_4s": r["distance"], "fall_rate": r["fall_rate"], "fell_mostly": r["fell_mostly"],
-            "wobble": r["wobble"], "feet_slipping": r["slip"]}
+            "wobble": r["wobble"], "leans_degrees": r.get("lean", 0), "feet_slipping": r["slip"]}
+
+
+MAX_LEAN = 30  # degrees. A dive can be fast, but it looks like falling and loses races
 
 
 def best_gears(results, worlds):
-    """One gear per surface: the longest run that stays up."""
+    """One gear per surface: the longest run that stays up and does not tip over."""
     out = []
     for w in worlds:
         runs = [(k, r) for k, r in results.items() if r["world"] == w]
         if runs:
-            out.append(max(runs, key=lambda kr: (not kr[1]["still_falls"], kr[1]["distance"])))
+            out.append(max(runs, key=lambda kr: (not kr[1]["still_falls"], kr[1].get("lean", 0) <= MAX_LEAN, kr[1]["distance"])))
     return out
 
 
@@ -231,9 +263,9 @@ def run(plan, worlds, launch, emit, planner=plan_round, budget=75, idle=lambda: 
                     live.remove((job, h))
                     results[job["key"]] = r
                     past.append(telemetry(job["key"], r))
-                    top = all(r["distance"] >= o["distance"] for o in results.values() if o["world"] == r["world"])
+                    top = best_gears(results, [r["world"]])[0][0] == job["key"]
                     emit("result", f"{job['style']} on {job['world']}: {r['distance']} m, fell in {round(r['fall_rate'] * 100)}% of attempts", job=job,
-                         data={**{k: r[k] for k in ("distance", "fall_rate", "fell_mostly", "wobble", "slip", "curve", "frames", "flop")}, "kept": top, "ran": r.get("ran")})
+                         data={**{k: r[k] for k in ("distance", "fall_rate", "fell_mostly", "wobble", "lean", "slip", "curve", "frames", "flop")}, "kept": top, "ran": r.get("ran")})
             idle()
             time.sleep(0.25)
         if live:

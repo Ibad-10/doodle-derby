@@ -7,7 +7,7 @@ import { sound } from './game'
 export const lanes = [-0.95, 0.95, -2.85, 2.85]
 export const lane = (r: Racer, i: number) => lanes[i] + 0.74 * Math.tanh(r.y)
 type Flight = { start: T.Vector3; target: number; t: number }
-export function snowplay(racers: Racer[], onHit: (target: number, thrower?: number) => void) {
+export function snowplay(racers: Racer[], onHit: (target: number, thrower?: number) => void, silent = false) {
   const balls = racers.map(() => 3)
   const hits = racers.map(() => -1)
   const flights: (Flight | null)[] = racers.map(() => null)
@@ -32,7 +32,7 @@ export function snowplay(racers: Racer[], onHit: (target: number, thrower?: numb
     if (target < 0) return
     balls[i]--
     flights[i] = { target, t: 0, start: new T.Vector3(source.x, lane(source, i), source.meta.z0 + 0.3) }
-    sound('click')
+    if (!silent) sound('click')
   }
   function step(dt: number) {
     if (racers[0].time > cpuAt) {
@@ -43,7 +43,7 @@ export function snowplay(racers: Racer[], onHit: (target: number, thrower?: numb
       for (const g of gifts) {
         if (!g.taken[i] && r.x >= g.x) {
           g.taken[i] = true
-          if (!i && balls[i] < 3) sound('confirmation')
+          if (!i && !silent && balls[i] < 3) sound('confirmation')
           balls[i] = 3
         }
       }
@@ -219,7 +219,16 @@ function LaneObjects({
     </>
   )
 }
-function CourseGates({ r }: { r: Racer }) {
+function CourseGates({ r, lift }: { r: Racer; lift?: Racer[] }) {
+  const arches = useRef<(T.Group | null)[]>([])
+  // Seen from high up, an arch would cover the runners, so it rises out of the way as they arrive.
+  useFrame(() => {
+    if (!lift) return
+    const front = Math.max(...lift.map((x) => x.x))
+    arches.current.forEach((arch, i) => {
+      if (arch) arch.position.z = 7 * T.MathUtils.smoothstep(front - obstacles[i].x, -2.6, -0.6)
+    })
+  })
   const obstacles = useMemo(() => r.obstacles(), [r])
   const tape = useMemo(() => {
     const c = document.createElement('canvas')
@@ -238,12 +247,13 @@ function CourseGates({ r }: { r: Racer }) {
     return texture
   }, [])
   useEffect(() => () => tape.dispose(), [tape])
-  return obstacles.map((o) => (
+  return obstacles.map((o, i) => (
     <group key={o.id} position-x={o.x}>
       <mesh position={[-1, 0, 0.013]}>
         <planeGeometry args={[0.26, 7.6]} />
         <meshBasicMaterial map={tape} />
       </mesh>
+      <group ref={(g) => { arches.current[i] = g }}>
         <group position-y={3.83}>
           <mesh rotation-x={Math.PI / 2} position-z={1.54}>
             <capsuleGeometry args={[0.17, 3.08, 5, 10]} />
@@ -266,13 +276,14 @@ function CourseGates({ r }: { r: Racer }) {
         <capsuleGeometry args={[0.16, 7.64, 5, 10]} />
         <meshStandardMaterial color="#ec343d" />
       </mesh>
+      </group>
     </group>
   ))
 }
-export function Snowplay({ game, still }: { game: ReturnType<typeof snowplay>; still: boolean }) {
+export function Snowplay({ game, still, lift = false }: { game: ReturnType<typeof snowplay>; still: boolean; lift?: boolean }) {
   return (
     <>
-      <CourseGates r={game.racers[0]} />
+      <CourseGates r={game.racers[0]} lift={lift ? game.racers : undefined} />
       {game.racers.map((r, i) => (
         <LaneObjects key={i} r={r} i={i} game={game} still={still} />
       ))}

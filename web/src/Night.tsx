@@ -116,7 +116,7 @@ function Cutouts({ kind, points }: { kind: Stamp; points: Point[] }) {
     </instancedMesh>
   )
 }
-export function Night({ r }: { r: Racer }) {
+export function Night({ r, exhibition }: { r: Racer; exhibition:boolean }) {
   const key = useRef<T.DirectionalLight>(null!)
   const target = useMemo(() => new T.Object3D(), [])
   const { cabins, fans, lights, wires } = useMemo(() => {
@@ -126,22 +126,23 @@ export function Night({ r }: { r: Racer }) {
       wires: number[] = []
     for (const side of [-1, 1]) {
       for (let i = -8; i < r.finishX + 14; i++) {
-        if (i % 5 === 0) lights.push([i, side * 4.3, 1.52, 1.22])
+        if (i % 5 === 0) lights.push([i, side<0?-5.35:4.35, 1.52, 1.22])
         if (i % 7 === 3) cabins.push([i + 1, side * 6.6, 1.42, 3.36])
         if (i % 3 === 1) fans.push([i, side * 4.2, 0.59, 1.02])
       }
     }
+    const height=exhibition?5.8:3.45
     for (let x = -5; x < r.finishX; x += 9) {
       for (let j = 0; j <= 16; j++) {
         const y = j * 0.56 - 4.48,
-          z = 3.45 + y * y * 0.055
+          z = height + y * y * 0.055
         lights.push([x, y, z, 0.73])
-        if (j > 0) wires.push(x, y - 0.56, 3.45 + (y - 0.56) ** 2 * 0.055, x, y, z)
+        if (j > 0) wires.push(x, y - 0.56, height + (y - 0.56) ** 2 * 0.055, x, y, z)
       }
-      for (const side of [-1, 1]) wires.push(x, side * 4.48, 4.55, x, side * 4.48, 0)
+      for (const side of [-1, 1]) wires.push(x, side * 4.48, height+1.1, x, side * 4.48, 0)
     }
     return { cabins, fans, lights, wires: new Float32Array(wires) }
-  }, [r])
+  }, [r,exhibition])
   useFrame(() => {
     key.current.position.x = r.x - 4
     target.position.x = r.x

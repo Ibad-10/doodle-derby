@@ -110,7 +110,8 @@ try {
       .filter({ hasText: /squiggle/ })
       .waitFor()
     await click('Green')
-    const box = await p.locator('canvas').boundingBox()
+    const board = p.locator('.board-sheet canvas[data-tool]')
+    const box = await board.boundingBox()
     for (let i = 0; i <= 60; i++) {
       await p.mouse.move(
         box.x + box.width * (0.5 + 0.32 * Math.cos((i * Math.PI) / 30)),
@@ -119,6 +120,10 @@ try {
       if (i === 0) await p.mouse.down()
     }
     await p.mouse.up()
+    await click('Undo')
+    await click('Redo')
+    await click('Add 30 seconds')
+    assert.ok(parseInt(await p.locator('.board-clock strong').innerText()) > 90)
     await shot('draw')
     await click('Done')
     await shot('hatch')
@@ -164,15 +169,26 @@ try {
     console.log(await p.locator('.results h1').textContent())
     await p.keyboard.up('w')
     await shot('results')
+    await click('My creatures')
+    await p.locator('.g-card').first().waitFor()
+    assert.equal(await p.locator('.g-card').count(), 1)
+    await click('Close the gallery')
     await click("Coach's notebook")
     await click('Back to results')
     await click('Redraw and rematch')
-    await p.locator('.sheet canvas').waitFor()
+    await board.waitFor()
     await p.setViewportSize({ width: 390, height: 844 })
     await shot('phone-draw')
     await p.reload()
     await p.waitForTimeout(900)
     await shot('phone-title')
+    await click('My creatures')
+    await p.locator('.g-card').click()
+    await shot('phone-shelf')
+    await p.locator('.g-race').click()
+    await p.locator('.surface').waitFor()
+    assert.equal(submissions.length, mock ? 3 : 0)
+    console.log('Saved racer reloaded and replayed without training')
     assert.deepEqual(errors, [])
   }
 } finally {

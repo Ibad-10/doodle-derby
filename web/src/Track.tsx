@@ -9,6 +9,7 @@ import type { Model } from './Toy'
 import { useClay } from './Sculpture'
 import { lane } from './Snowplay'
 import {makeSurfaceFx} from './surface-fx.js'
+import { Borders, Jelly } from './Garden'
 
 const half = Math.PI / 2
 export function preloadTrack(retry = false) {
@@ -379,11 +380,12 @@ function Props({ name, spots }: { name: string; spots: Placement[] }) {
   useEffect(() => () => batches.forEach((b) => b.dispose()), [batches])
   return batches.map((b) => <primitive key={b.uuid} object={b} />)
 }
+const tints:Record<string,string>={ice:'#7cd6ec',sand:'#ffbc61',snow:'#e8faff',grass:'#6cc04a',mud:'#7a4a2b',jelly:'#e8415f'}
 function floor(world: string) {
   const c = document.createElement('canvas')
   c.width = c.height = 512
   const g = c.getContext('2d')!
-  g.fillStyle = world === 'ice' ? '#7cd6ec' : world === 'sand' ? '#ffbc61' : '#e8faff'
+  g.fillStyle = tints[world]??tints.snow
   g.fillRect(0, 0, 512, 512)
   for (let i = 0; i < 18000; i++) {
     g.fillStyle = i % 2 ? '#ffffff40' : '#6b4b491a'
@@ -415,21 +417,44 @@ function floor(world: string) {
   t.anisotropy = 4
   return t
 }
-function Ground({ world, x, length }: { world: string; x: number; length: number }) {
+function Ground({ world, x, length,racers }: { world: string; x: number; length: number;racers:Racer[] }) {
   const map = useMemo(() => floor(world), [world])
+  const material=useRef<T.MeshStandardMaterial>(null!)
+  useEffect(()=>{
+    if(!['sand','snow','grass','mud'].includes(world))return
+    let relief:T.Texture|undefined,active=true
+    const frame=requestAnimationFrame(()=>{
+      relief=new T.TextureLoader().load(`/assets/ground/${world}-normal.jpg`,texture=>{
+        if(!active)return
+        texture.wrapS=texture.wrapT=T.RepeatWrapping
+        texture.repeat.set(length/3,2.5)
+        material.current.normalMap=texture
+        material.current.needsUpdate=true
+      })
+    })
+    return ()=>{active=false;cancelAnimationFrame(frame);relief?.dispose()}
+  },[world,length])
   useLayoutEffect(() => {
     map.repeat.x = length / 6
     return () => map.dispose()
   }, [length, map])
-  return (
+  if(world==='jelly')return <>
+    <Jelly map={map} racers={racers} x={x} length={length}/>
+    <Borders world={world} x={x} length={length}/>
+  </>
+  return (<>
     <mesh receiveShadow position={[x + length / 2, 0, -0.15]}>
       <boxGeometry args={[length, 7.6, 0.3]} />
       <meshStandardMaterial
+        ref={material}
+        normalScale={[.46,.46]}
         map={map}
-        roughness={world === 'ice' ? 0.18 : 0.97}
+        roughness={world === 'ice' ? 0.18 : world==='mud'?.43:.97}
         metalness={world === 'ice' ? 0.28 : 0}
       />
     </mesh>
+    {(world==='grass'||world==='mud')&&<Borders world={world} x={x} length={length}/>}
+    </>
   )
 }
 function Peaks({ end }: { end: number }) {
@@ -475,7 +500,8 @@ function Peaks({ end }: { end: number }) {
     </>
   )
 }
-export function Track({ r }: { r: Racer }) {
+export function Track({ racers, exhibition=false }: { racers:Racer[]; exhibition?:boolean }) {
+  const r=racers[0]
   const end = r.finishX
   const scenery = useMemo(() => {
     const rows: Record<string, Placement[]> = {}
@@ -499,7 +525,7 @@ export function Track({ r }: { r: Racer }) {
   return (
     <>
       <fog attach="fog" args={['#113656', 4, 26]} />
-      <Night r={r} />
+      <Night r={r} exhibition={exhibition}/>
       <Peaks end={end} />
       <Environment files="/assets/studio.hdr" environmentIntensity={0.28} />
       <mesh receiveShadow position-z={-0.19}>
@@ -512,12 +538,13 @@ export function Track({ r }: { r: Racer }) {
       {r.meta.track.map(([world, len], i) => (
         <Ground
           key={i}
+          racers={racers}
           world={world}
           x={r.edges[i] - len - (i ? 0 : 8)}
           length={len + (i ? 0 : 8) + (r.edges[i] === end ? 6 : 0)}
         />
       ))}
-      <FinishGate end={end} />
+      {!exhibition&&<FinishGate end={end} />}
     </>
   )
 }

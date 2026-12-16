@@ -19,12 +19,15 @@ out = make_skin.remote(doodle_data_url, plan, notes, colors)
   shading spread). If the picture is flat or line art it retries once with another seed. Then Stable Fast 3D, which
   falls back to TripoSR (MIT) if SF3D fails to load or run. The GLB is kept under 1.45 MB (textures are halved if
   needed); outputs so far are 0.8-1.2 MB.
-- Prompt: exact leg count from `plan["legs"]` ("NO legs and NO feet at all" for 0), the player's colours as names,
+- Prompt (deploy8): colour each part exactly as in the (cut-out) doodle and add nothing else (no extra wheels, hats, snow, stars,
+  ground or base); a light-blue background for white or pale creatures so rembg keeps the body; exact profile facing right. Exact leg count from `plan["legs"]` ("NO legs and NO feet at all" for 0), the player's colours as names,
   side or 3/4 view facing right, "a real 3D soft clay toy figure, fully volumetric and solid (not flat, not a line
   drawing)", plain white background, and "keep the doodle's own funny proportions". Anything with wheels (car, bike,
   bus..., found in plan name/notes/guess or `plan["wheels"]`) is asked for as a clay vehicle with wheels and no legs,
   whatever `plan["legs"]` says. Snake-like words get a body stretched out straight (a coiled snake cannot follow a
   straight physics chain). Other legless things rest on their own body with no stand.
+- After SF3D: two Taubin smoothing passes on a welded copy (seams stay closed, thin antlers survive), the mesh is turned so its
+  face looks along +x, and the GLB gets glTF extras {"facing": "+x"} that clay-skin.js trusts.
 - Weights are baked into the image at build time. `HF_TOKEN` comes from the Modal secret `huggingface` and is used
   only during that build step: it is not in any layer, not printed, and not attached at runtime (runtime is offline).
 - Settings: L40S, `min_containers=0`, `max_containers=2`, `scaledown_window=60`, `timeout=300`, CPU memory snapshot.
@@ -41,13 +44,16 @@ out = make_skin.remote(doodle_data_url, plan, notes, colors)
 | warm, per creature | 4.3-4.9 s (FLUX 1.3 s, rembg + checks 1.1-1.4 s, SF3D 0.6-1.0 s, export 0.03 s) | 4.9-6.1 s |
 | cold, before the memory snapshot | 87-89 s (58 s of it was importing torch/diffusers from the image) | 94-109 s |
 | cold, the call that creates the snapshot (first call after each deploy) | 22.4-22.7 s (model load 17 s) | 81-161 s |
-| cold, restored from the snapshot (1 sample, 12:59) | 16.4 s (model load 11 s) | 85 s |
+| cold, restored from the snapshot (12:59) | 16.4 s (model load 11 s) | 85 s |
+| cold, restored from the snapshot (13:57) | 23.8 s (model load 17.8 s) | 25.9 s |
 
-The memory snapshot moved the import time out of the function, but most of a cold start is now before my code
-runs: about 69 s of GPU scheduling plus snapshot restore in the one restored sample. So a cold call is only about 15% faster than
-without the snapshot (85 s vs 94-109 s). Plan on about 85 s for the first player after a quiet minute, and about 5 s
-when warm. If cold starts matter more than about $0.03 a minute, the fix is `min_containers=1` during events. I have
-not set that, because the brief says 0.
+The memory snapshot moved the import time out of the function. How long the start takes before my code runs varies: 69 s in the
+12:59 sample (GPU scheduling plus a snapshot restore not yet cached on that worker) and about 2 s at 13:57. An empty doodle is now
+a warm-up call (`make_skin.spawn("", {}, "", [])` when the drawing screen opens). It is in app.py but not deployed yet.
+Plan on 25-85 s for the first player after a quiet minute, and about 5 s when warm. If cold starts matter more than
+about $0.03 a minute, the fix is `min_containers=1` during events. I have not set that, because the brief says 0.
+Right after a deploy, an old warm container can keep answering with the previous code for up to a minute. Check
+`checks.prompt` if a test looks unchanged.
 
 ### Cost per creature
 
@@ -55,7 +61,7 @@ L40S is $0.000553/s on Modal (memory adds about 5%).
 - Warm (another player within 60 s): about 4.5 s, so **about $0.003 per creature**.
 - Each burst of calls ends with 60 s of idle time before scale-down, about $0.033, shared by everyone in that burst.
 - A lone player on a cold container pays for the start-up (about 85 s wall; GPU billing starts when the container starts) plus the 60 s tail: **about $0.06-0.08**.
-- My total spend for this work (all builds and roughly ten test runs) was about $2 by my estimate. I did not read Modal's billing page.
+- My total spend for this work (all builds and about twenty test runs) was about $3 by my estimate. I did not read Modal's billing page.
 
 ## 2. `clay-skin.js` (three.js, only `three`)
 
@@ -137,10 +143,11 @@ dataset (Google Creative Lab, CC BY 4.0).
 ## Surface effects (`surface-fx.js`, delivered to `../web/src/`)
 
 `makeSurfaceFx(racers, { quality: 'high' | 'low', lane })` returns `{ object3D, update(dt, camera), dispose() }` in MuJoCo axes, with one
-instance for all racers. Pass the game's `lane()` so each racer's effects sit under it. Sand: grains sprayed back and sideways
+instance for all racers. Pass the game's `lane()` so each racer's effects sit under it. Surfaces: sand, ice, snow, grass, mud, jelly. Sand: grains sprayed back and sideways
 by speed, splashes on landings, falls and hits, footprints, faint dust. Ice: skate scratches, shards when a foot slips
 sideways or the racer brakes, glints, cracks that spread on hard landings. Snow: puffs and flakes, tracks with a raised
-edge, bursts on falls. Crossing a border bursts both materials. Legless bodies plough a trail. Marks fade after about 8 s.
+edge, bursts on falls. Grass: blades and petals fly up, flattened prints. Mud: heavy brown drops, dark splats. Jelly: shiny red
+droplets and a glossy ring that runs outwards on each footfall. Crossing a border bursts both materials. Legless bodies plough a trail. Marks fade after about 8 s.
 2 draw calls, 2200 particles + 300 marks ('low' a quarter), no allocation in `update`, 0.10-0.22 ms per frame in Node
 on all four tracks. It only reads the racers. Check with `node --import ./tools/three-hook.mjs tools/fx-check.mjs` or
 `?set=rivals&track=peak&view=game&fx=1` in the demo.
