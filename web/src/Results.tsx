@@ -151,7 +151,10 @@ export function Results({
         api + '/debrief',
         { id: book.id, place, time, falls, splits },
         AbortSignal.any([ctrl.signal, AbortSignal.timeout(6000)]),
-      ).then(value=>{set(value);if(value.tip&&!ctrl.signal.aborted)void speak(value.tip,'coach')}, fallback)
+      ).then((value) => {
+        set(value)
+        if (value.tip && !ctrl.signal.aborted) void speak(value.tip, 'coach')
+      }, fallback)
     else fallback()
     return () => {
       ctrl.abort()

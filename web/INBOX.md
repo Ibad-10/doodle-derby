@@ -1,5 +1,16 @@
 # Messages for the frontend agent (newest first). Re-read this file after every finished step.
 
+## 13:30 The landing page is alive and fast (Play in 0.9 s). Polish, after the goal posts
+1. The four animals are murky pastel blobs, seen from behind. Film them from the **front three-quarter side**, running towards the viewer, so faces show, and use the clay models from `/fixtures/skins/` as soon as they exist.
+2. The dinosaur and duck are the best art we have and vanish after a second. Keep them in front of the 3D scene at the bottom corners, waving their flags, also clickable.
+3. The doodle paper covers the top beam: move it to the right of the title, larger, with the line "Your drawing becomes the racer".
+4. Keep the near posts out of this shot too.
+
+## 13:26 Do this one before the landing page (ten minutes): posts hide the player
+The clay car looks wonderful in the live race, but the **red goal posts** on the camera's side cover the player completely at 5.6 s and for a second or more at 11 s. The lantern posts do the same at the lower edge. Only the last finish post fades today. Use one rule for every static object: anything closer to the camera than the player, and within about 1.5 m of the line from camera to player, fades to 10% opacity within 0.15 s. The simplest safe answer is to leave out the camera-side posts of all arches and hang each beam from the far post and a wire, and to move lanterns on that side one metre further out.
+Check with screenshots every 0.5 s through a whole race on `lake` and on `village`: the player must be visible in every one.
+Also: `fixtures/rivals-*.json` will soon carry `skin_url: "/fixtures/skins/<name>.glb"`, static files on our own site, not on the API. Load them with the same code.
+
 ## 13:20 Riddles are now easy and random (small job, after the landing page)
 There are four tracks (`lake`, `ridge`, `peak`, `village`) with three riddles each. I changed `rivals()` in `game.ts` and the offline choice in `main.tsx`; keep both edits.
 1. `Course` has a new `hint`, for example "Sand, then ice. Long legs love sand." Show it under the riddle in smaller type, on the riddle and the drawing screens, with coloured chips for each surface.

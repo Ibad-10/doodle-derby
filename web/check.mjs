@@ -20,6 +20,10 @@ try {
   const p = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 })
   const errors = []
   const submissions = []
+  const courses = JSON.parse(await readFile('public/fixtures/riddles.json', 'utf8'))
+  await p.route('**/fixtures/riddles.json', (r) =>
+    r.fulfill({ json: courses.filter((c) => c.id === 'lake') }),
+  )
   if (mock) {
     let polls = 0
     const { events } = JSON.parse(await readFile('public/fixtures/workshop.json', 'utf8'))

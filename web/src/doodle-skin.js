@@ -11,12 +11,12 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 const smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x) }
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 
-export async function makeDoodleSkin(doodleDataUrl, plan, racer) {
+export async function makeDoodleSkin(doodleDataUrl, plan, racer, colors) {
   try {
     if (!doodleDataUrl || !racer || !racer.model || !racer.data) return null
     const img = await loadImage(doodleDataUrl)
     const t0 = now()
-    const art = readDrawing(img)
+    const art = readDrawing(img, Array.isArray(colors) ? colors : (plan && plan.colors) || racer.colors)
     if (!art) return null
     const t1 = now()
     const skin = bind(art, plan || {}, racer)
@@ -121,11 +121,21 @@ function sample(D, W, H, x, y) {
   return (D[k] * (1 - fx) + D[k + 1] * fx) * (1 - fy) + (D[k + W] * (1 - fx) + D[k + W + 1] * fx) * fy
 }
 
+/** Black, navy and grey ink: trim, never the colour of a body. */
+const isDark = (c) => { const hi = Math.max(c[0], c[1], c[2]), lo = Math.min(c[0], c[1], c[2]); return hi < 110 || (hi - lo < 40 && hi < 175) }
+/** Same hue, brought up until its strongest channel reaches the level given. */
+const brighten = (c, to) => { const hi = Math.max(c[0], c[1], c[2], 1), k = hi < to ? Math.min(to / hi, 3.2) : 1; return c.map((v) => Math.min(255, v * k)) }
+const parseColour = (v) => {
+  const m = typeof v === 'string' && /^#?([0-9a-f]{6})$/i.exec(v.trim())
+  return m ? [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16)] : null
+}
+/** Body colours for a drawing in plain black ink when no colours are given. */
+const TOY_COLOURS = [[240, 138, 75], [242, 193, 78], [91, 183, 166], [111, 168, 220], [181, 143, 217], [239, 123, 138], [140, 196, 116]]
 const hex = (c) => '#' + c.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('')
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
 
 /** Ink, silhouette, colours and texture of a drawing. Works in a cropped canvas about L pixels long. */
-function readDrawing(img) {
+function readDrawing(img, colors) {
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height
   if (!iw || !ih) return null
 
@@ -152,25 +162,40 @@ function readDrawing(img) {
   c = canvas(W, H); g = c.getContext('2d', { willReadFrequently: true })
   g.drawImage(img, src[0], src[1], src[2], src[3], 0, 0, W, H)
   px = g.getImageData(0, 0, W, H).data
-  const n = W * H, ink = new Uint8Array(n)
+  const n = W * H, ink = new Uint8Array(n), keyAt = new Int16Array(n).fill(-1)
+  // how far each pixel is from the paper colour, and the strongest value around it: a stroke's core is where
+  // the two agree, its soft edge where the pixel is weaker than its surroundings
+  const strong = new Float32Array(n), peak = new Float32Array(n)
+  for (let i = 0, j = 0; i < n; i++, j += 4) strong[i] = bg.clear ? px[j + 3] / 255 : (px[j + 3] / 255) * Math.max(Math.abs(px[j] - bg.r), Math.abs(px[j + 1] - bg.g), Math.abs(px[j + 2] - bg.b)) / 255
+  for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
+    peak[i] = Math.max(strong[i], strong[i - 1], strong[i + 1], strong[i - W], strong[i + W], strong[i - W - 1], strong[i - W + 1], strong[i + W - 1], strong[i + W + 1])
+  }
   const bins = new Map()
   let inkCount = 0
   for (let i = 0; i < n; i++) {
     const a = inkAt(px, 4 * i, bg)
     if (a > 0.35) { ink[i] = 1; inkCount++ }
-    if (a > 0.7) {
+    if (a > 0.7 && strong[i] >= 0.9 * peak[i]) { // the core of a stroke: its true colour
       const key = ((px[4 * i] >> 4) << 8) | ((px[4 * i + 1] >> 4) << 4) | (px[4 * i + 2] >> 4)
       let b = bins.get(key)
       if (!b) bins.set(key, (b = [0, 0, 0, 0]))
       b[0]++; b[1] += px[4 * i]; b[2] += px[4 * i + 1]; b[3] += px[4 * i + 2]
+      keyAt[i] = key
     }
   }
   if (inkCount < 12) return null
-  const ranked = [...bins.values()].sort((p, q) => q[0] - p[0]).map((b) => ({ n: b[0], c: [b[1] / b[0], b[2] / b[0], b[3] / b[0]] }))
-  const main = ranked.length ? ranked[0].c : [60, 70, 90]
+  // palette: the few distinct ink colours, most used first. Dark ink (black, navy, grey) is trim, not a body colour.
   const far = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2])
-  const other = ranked.find((b) => far(b.c, main) > 110 && b.n > 0.05 * ranked[0].n)
-  const second = other ? other.c : mix(main, [0, 0, 0], 0.35)
+  const palette = [], slot = new Map()
+  for (const [key, b] of [...bins.entries()].sort((p, q) => q[1][0] - p[1][0])) {
+    const c = [b[1] / b[0], b[2] / b[0], b[3] / b[0]]
+    let k = palette.findIndex((e) => far(e.c, c) < 80)
+    if (k < 0 && palette.length < 8) { k = palette.length; palette.push({ c, n: 0, sum: [0, 0, 0] }) }
+    if (k < 0) { k = 0; for (let j = 1; j < palette.length; j++) if (far(palette[j].c, c) < far(palette[k].c, c)) k = j }
+    palette[k].n += b[0]; palette[k].sum[0] += b[1]; palette[k].sum[1] += b[2]; palette[k].sum[2] += b[3]
+    slot.set(key, k)
+  }
+  for (const e of palette) { e.c = e.sum.map((v) => v / e.n); e.dark = isDark(e.c) }
 
   mark('ink')
   // close small gaps, fill what the strokes enclose (flood the outside, invert), keep the strokes themselves chunky
@@ -279,11 +304,70 @@ function readDrawing(img) {
   const B = balloon(D, W, H)
 
   mark('balloon')
-  // colours: a clear tint of the main colour for the faces, the main colour itself for the sides
-  const hi = Math.max(main[0], main[1], main[2]), lo = Math.min(main[0], main[1], main[2])
-  const grey = hi < 80 && hi - lo < 0.35 * hi // black or grey ink has no colour of its own: use warm felt
-  const tint = grey ? [226, 201, 158] : mix(main, [255, 250, 240], 0.48)
-  const edge = grey ? [112, 86, 60] : mix(main, [0, 0, 0], 0.06)
+  // Colours. Each area the strokes enclose takes the colour of the ink around it, so a red outline makes a red
+  // body and black wheels stay wheels. The main colour is the one that encloses the most area.
+  const P = palette.length, inkPal = new Int8Array(n).fill(-1)
+  for (let i = 0; i < n; i++) if (keyAt[i] >= 0) inkPal[i] = slot.get(keyAt[i])
+  // the last ink colour met when walking in from the left, right, top and bottom
+  const seenL = new Int8Array(n), seenR = new Int8Array(n), seenU = new Int8Array(n), seenD = new Int8Array(n)
+  for (let y = 0; y < H; y++) {
+    let cur = -1
+    for (let x = 0, i = y * W; x < W; x++, i++) { if (inkPal[i] >= 0) cur = inkPal[i]; seenL[i] = cur }
+    cur = -1
+    for (let x = W - 1, i = y * W + W - 1; x >= 0; x--, i--) { if (inkPal[i] >= 0) cur = inkPal[i]; seenR[i] = cur }
+  }
+  for (let x = 0; x < W; x++) {
+    let cur = -1
+    for (let y = 0, i = x; y < H; y++, i += W) { if (inkPal[i] >= 0) cur = inkPal[i]; seenU[i] = cur }
+    cur = -1
+    for (let y = H - 1, i = (H - 1) * W + x; y >= 0; y--, i -= W) { if (inkPal[i] >= 0) cur = inkPal[i]; seenD[i] = cur }
+  }
+  // enclosed areas: connected runs of the shape that are not ink, each voting for the colours around it
+  const zone = new Int32Array(n), zoneColour = [-1], zoneSize = [0], areaOf = new Float64Array(P + 1), votes = new Float64Array(P + 1)
+  for (let i0 = 0; i0 < n; i0++) {
+    if (!shape[i0] || ink[i0] || zone[i0]) continue
+    const id = zoneColour.length
+    votes.fill(0)
+    let size = 0
+    zone[i0] = id; stack[0] = i0; sp = 1
+    while (sp) {
+      const i = stack[--sp], x = i % W
+      size++
+      votes[seenL[i] + 1]++; votes[seenR[i] + 1]++; votes[seenU[i] + 1]++; votes[seenD[i] + 1]++
+      if (x > 0 && shape[i - 1] && !ink[i - 1] && !zone[i - 1]) { zone[i - 1] = id; stack[sp++] = i - 1 }
+      if (x < W - 1 && shape[i + 1] && !ink[i + 1] && !zone[i + 1]) { zone[i + 1] = id; stack[sp++] = i + 1 }
+      if (i >= W && shape[i - W] && !ink[i - W] && !zone[i - W]) { zone[i - W] = id; stack[sp++] = i - W }
+      if (i < n - W && shape[i + W] && !ink[i + W] && !zone[i + W]) { zone[i + W] = id; stack[sp++] = i + W }
+    }
+    let best = -1
+    for (let k = 0; k < P; k++) if (!palette[k].dark && votes[k + 1] >= size && (best < 0 || votes[k + 1] > votes[best + 1])) best = k
+    zoneColour.push(best); zoneSize.push(size)
+    areaOf[best + 1] += size
+  }
+  let lead = -1
+  for (let k = 0; k < P; k++) if (areaOf[k + 1] > 0.01 * area && (lead < 0 || areaOf[k + 1] > areaOf[lead + 1])) lead = k
+  // nothing bright encloses anything: the most used bright ink, then the colours given, then the ink's own hue
+  if (lead < 0) for (let k = 0; k < P; k++) if (!palette[k].dark && palette[k].n > 0.08 * inkCount && (lead < 0 || palette[k].n > palette[lead].n)) lead = k
+  const given = (colors || []).map(parseColour).filter(Boolean)
+  let main
+  if (lead >= 0) main = brighten(palette[lead].c, 185)
+  else if (given.length) main = brighten(given[0], 150)
+  else if (palette.length && Math.max(...palette[0].c) - Math.min(...palette[0].c) >= 14) main = brighten(palette[0].c, 150)
+  else main = TOY_COLOURS[(inkCount * 7 + area * 13 + W * 31 + H) % TOY_COLOURS.length]
+  const tintOf = (c) => mix(c, [255, 250, 240], 0.34)
+  const tint = tintOf(main), edge = main
+  // tint per pixel: 0 = main colour, 1 + k = palette colour k; ink pixels take the tint of the area beside them
+  const tints = [tint, ...palette.map((e) => tintOf(brighten(e.c, 185)))]
+  const tintAt = new Uint8Array(n).fill(255)
+  for (let i = 0; i < n; i++) if (zone[i]) { const k = zoneColour[zone[i]]; tintAt[i] = k < 0 || k === lead ? 0 : k + 1 }
+  for (let round = 0; round < 3; round++) {
+    for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
+      if (tintAt[i] !== 255) continue
+      const v = tintAt[i - 1] < 128 ? tintAt[i - 1] : tintAt[i + 1] < 128 ? tintAt[i + 1] : tintAt[i - W] < 128 ? tintAt[i - W] : tintAt[i + W] < 128 ? tintAt[i + W] : 255
+      if (v !== 255) tintAt[i] = 254 - v // marked, so one round grows one pixel
+    }
+    for (let i = 0; i < n; i++) if (tintAt[i] > 127 && tintAt[i] !== 255) tintAt[i] = 254 - tintAt[i]
+  }
 
   // How much of the side colour each pixel gets: all of it where the body turns away steeply, and outside.
   // The flat projection would smear the strokes into stripes down the sides, so the sides are one plain colour.
@@ -306,20 +390,14 @@ function readDrawing(img) {
   // Ink coverage per pixel. A soft stroke edge is ink mixed with paper: its coverage is its distance from the
   // paper colour relative to the strongest ink nearby (found on the small working image), and its true colour is
   // found by taking the paper back out.
-  const paperRGB = [bg.r, bg.g, bg.b], strong = new Float32Array(n), peak = new Float32Array(n)
-  if (!bg.clear) {
-    for (let i = 0, j = 0; i < n; i++, j += 4) strong[i] = (px[j + 3] / 255) * Math.max(Math.abs(px[j] - bg.r), Math.abs(px[j + 1] - bg.g), Math.abs(px[j + 2] - bg.b)) / 255
-    for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
-      peak[i] = Math.max(strong[i], strong[i - 1], strong[i + 1], strong[i - W], strong[i + W], strong[i - W - 1], strong[i - W + 1], strong[i + W - 1], strong[i + W + 1])
-    }
-  }
+  const paperRGB = [bg.r, bg.g, bg.b]
   mark('tex-peak')
   // steepness 0..2 in 256 steps: share of the side colour, and how much ink survives
   const sideAt = new Float32Array(257), inkAt2 = new Float32Array(257)
   for (let k = 0; k <= 256; k++) { sideAt[k] = smooth((k / 128 - 0.55) / 0.6); inkAt2[k] = 1 - smooth((k / 128 - 0.85) / 0.6) }
   const xi = new Int32Array(TW), xf = new Float32Array(TW)
   for (let k = 0; k < TW; k++) { const x = clamp((k + 0.5) / q - 0.5, 0, W - 1.001); xi[k] = x | 0; xf[k] = x - xi[k] }
-  const [t0, t1, t2] = tint, [e0, e1, e2] = edge, [p0, p1, p2] = paperRGB, S = sideSoft
+  const [e0, e1, e2] = edge, [p0, p1, p2] = paperRGB, S = sideSoft
   for (let j = 0, i = 0; j < TH; j++) {
     const y = clamp((j + 0.5) / q - 0.5, 0, H - 1.001), yi = y | 0, fy = y - yi, r0 = yi * W, r1 = r0 + W
     for (let k = 0; k < TW; k++, i += 4) {
@@ -328,7 +406,8 @@ function readDrawing(img) {
       const u = steep >= 2 ? 256 : (steep * 128) | 0, keep = inkAt2[u], alpha = p[i + 3]
       p[i + 3] = 255
       if (keep === 0) { p[i] = e0; p[i + 1] = e1; p[i + 2] = e2; continue } // the side, or outside the shape
-      const e = sideAt[u], b0 = t0 + (e0 - t0) * e, b1 = t1 + (e1 - t1) * e, b2 = t2 + (e2 - t2) * e
+      const e = sideAt[u], at = tintAt[(fy < 0.5 ? r0 : r1) + (fx < 0.5 ? a0 : a0 + 1)], tn = tints[at === 255 ? 0 : at]
+      const b0 = tn[0] + (e0 - tn[0]) * e, b1 = tn[1] + (e1 - tn[1]) * e, b2 = tn[2] + (e2 - tn[2]) * e
       let a = 0, cover = 1
       if (bg.clear) a = alpha / 255
       else {
@@ -342,6 +421,9 @@ function readDrawing(img) {
       if (a <= 0) { p[i] = b0; p[i + 1] = b1; p[i + 2] = b2; continue }
       let r = p[i], g = p[i + 1], b = p[i + 2]
       if (cover < 1 && cover > 0.12) { const v = 1 / cover; r = clamp(p0 + (r - p0) * v, 0, 255); g = clamp(p1 + (g - p1) * v, 0, 255); b = clamp(p2 + (b - p2) * v, 0, 255) }
+      // dark ink reads as charcoal trim, not as black
+      const hi = r > g ? (r > b ? r : b) : g > b ? g : b
+      if (hi < 110) { const w = Math.min(1, (110 - hi) / 60); r += (46 + 0.5 * r - r) * w; g += (50 + 0.5 * g - g) * w; b += (58 + 0.5 * b - b) * w }
       p[i] = b0 + (r - b0) * a; p[i + 1] = b1 + (g - b1) * a; p[i + 2] = b2 + (b - b2) * a
     }
   }
@@ -349,7 +431,7 @@ function readDrawing(img) {
   tg.putImageData(im, 0, 0)
 
   mark('texture')
-  return { T, W, H, L, shape, D, B, dInk, bb, area, open, grey, main, second, tint, edge, tex, img, src, bg }
+  return { T, W, H, L, shape, D, B, dInk, bb, area, open, main, tint, edge, tex, img, src, bg }
 }
 
 /**
@@ -946,7 +1028,7 @@ function bind(art, plan, racer) {
   if (!legless && (!clay || clay.size)) {
     const col = (c) => new THREE.Color(hex(c))
     // slim legs in the drawing's own colour, feet a shade darker
-    const legGeo = clayLegs(body, rest, col(art.grey ? art.edge : mix(art.main, art.tint, 0.2)), col(mix(art.grey ? art.edge : art.main, [0, 0, 0], 0.22)), clay, tuck)
+    const legGeo = clayLegs(body, rest, col(mix(art.main, art.tint, 0.2)), col(mix(art.main, [0, 0, 0], 0.22)), clay, tuck)
     if (legGeo) {
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 })
       materials.push(mat)
@@ -964,6 +1046,23 @@ function bind(art, plan, racer) {
     add(discs, rubber)
   }
 
+  // Floor guard. The body is bigger than the physics torso, and a crouching gait would push it through the
+  // ground. A few of its lowest points (and the wheel hubs) are followed, and the body is lifted to stay above.
+  const guard = []
+  if (!legless) {
+    const lowest = new Int32Array(14).fill(-1)
+    let xa = Infinity, xb = -Infinity
+    for (let v = 0; v < nv; v++) if (skinIndex[4 * v] === 1 && skinWeight[4 * v] > 0.99) { xa = Math.min(xa, pos[3 * v]); xb = Math.max(xb, pos[3 * v]) }
+    for (let v = 0; v < nv; v++) {
+      if (skinIndex[4 * v] !== 1 || skinWeight[4 * v] <= 0.99) continue
+      const k = Math.min(13, Math.floor(((pos[3 * v] - xa) / Math.max(1e-6, xb - xa)) * 14))
+      if (lowest[k] < 0 || pos[3 * v + 2] < pos[3 * lowest[k] + 2]) lowest[k] = v
+    }
+    const local = (x, y, z, r) => { p.set(x, y, z).applyMatrix4(restInv[1]); guard.push(p.x, p.y, p.z, r) }
+    for (const v of lowest) if (v >= 0) local(pos[3 * v], pos[3 * v + 1], pos[3 * v + 2], 0)
+    for (const w of rolling) local(w.x, 0, w.z, w.radius)
+  }
+
   const data = racer.data, nb = body.nb
   const torso = new THREE.Matrix4(), turn = new THREE.Matrix4()
   let lastX = data.xpos[3]
@@ -976,12 +1075,23 @@ function bind(art, plan, racer) {
         average(xpos)
         if (aim.lengthSq() > 0.5) bones[nb].matrixWorld.multiplyMatrices(W0, tmp.compose(mean, q.setFromUnitVectors(aim0, aim), ONE))
       }
+      if (guard.length) {
+        const e = bodyMatrix(xpos, xquat, 1, torso, q, p).elements
+        let low = Infinity
+        for (let i = 0; i < guard.length; i += 4) {
+          const z = e[2] * guard[i] + e[6] * guard[i + 1] + e[10] * guard[i + 2] + e[14] - guard[i + 3]
+          if (z < low) low = z
+        }
+        if (low < 0.015) {
+          e[14] += Math.min(0.015 - low, 0.8)
+          bones[1].matrixWorld.multiplyMatrices(W0, torso)
+        }
+      }
       if (rolling.length) {
         // wheels roll with the distance travelled; a jump in x is a respawn, not a roll
         let dx = xpos[3] - lastX
         lastX = xpos[3]
         if (!(Math.abs(dx) < 0.5)) dx = 0
-        bodyMatrix(xpos, xquat, 1, torso, q, p)
         for (let i = 0; i < rolling.length; i++) {
           const w = rolling[i]
           w.angle = (w.angle + dx / w.radius) % (Math.PI * 2)

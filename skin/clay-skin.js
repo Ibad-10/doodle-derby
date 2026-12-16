@@ -25,7 +25,7 @@ export const LIMITS = {
   stretchFrac: 0.06,     // at most 6% of edges stretch beyond 1.6x
   minLegShare: 0.004,    // every physics leg must carry at least 0.4% of the clay
   strayFeet: 0.25,       // at most 25% of the clay touching the ground may sit away from every physics foot
-  maxAspectFix: 2.4,     // per-axis scale factors may differ by at most this much
+  maxAspectFix: 1.6,     // per-axis scale factors may differ by at most this much (more distorts the likeness; penguin needs 1.78)
   legShift: 0.6,         // a clay leg may be slid at most 0.6 leg-spacings onto its physics leg
 }
 const WHEELED = /\b(car|truck|bus|van|taxi|lorry|tractor|train|bike|bicycle|motorbike|motorcycle|scooter|skateboard|kart|jeep|wheels?|tank|racecar|ambulance|fire ?engine|firetruck)s?\b/i

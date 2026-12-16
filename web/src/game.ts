@@ -1,6 +1,6 @@
 export const title = 'Doodle Derby'
 export const api = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
-export type Course = { id: string; text: string; track: [string, number][] }
+export type Course = { id: string; text: string; texts?: string[]; hint?: string; track: [string, number][] }
 export type Creature = {
   roasts?: string[]
   heard?: string[]
@@ -47,7 +47,9 @@ export async function request<T>(path: string, body?: unknown, signal?: AbortSig
   return res.json()
 }
 export const fixtures = (id: string) =>
-  request<Creature[]>(`/fixtures/rivals-${['lake', 'ridge', 'peak', 'village'].includes(id) ? id : 'lake'}.json`)
+  request<Creature[]>(
+    `/fixtures/rivals-${['lake', 'ridge', 'peak', 'village'].includes(id) ? id : 'lake'}.json`,
+  )
 let muted = false,
   voice = 0
 let audio: AudioContext | undefined
@@ -55,50 +57,64 @@ let music: GainNode | undefined
 function duck(talking: boolean) {
   if (audio && music) music.gain.setTargetAtTime(talking ? 0.12 : 1, audio.currentTime, 0.08)
 }
-const buffers=new Map<string,Promise<AudioBuffer>>()
-let loop:{node:AudioBufferSourceNode;gain:GainNode;name:string}|undefined
-let selection=0
-export function soundtrack(page:string){
-  const name=page==='race'?'race':'title'
-  const token=++selection
-  async function start(){
-    if(muted||!window.AudioContext||document.hidden)return
-    const ctx=audio??=new AudioContext()
-    if(ctx.state==='suspended')await ctx.resume()
-    if(token!==selection||loop?.name===name)return
-    if(!music){
-      music=ctx.createGain()
+const buffers = new Map<string, Promise<AudioBuffer>>()
+let loop: { node: AudioBufferSourceNode; gain: GainNode; name: string } | undefined
+let selection = 0
+export function soundtrack(page: string) {
+  const name = page === 'race' ? 'race' : 'title'
+  const token = ++selection
+  async function start() {
+    if (muted || !window.AudioContext || document.hidden) return
+    const ctx = (audio ??= new AudioContext())
+    if (ctx.state === 'suspended') await ctx.resume()
+    if (token !== selection || loop?.name === name) return
+    if (!music) {
+      music = ctx.createGain()
       music.connect(ctx.destination)
       duck(!!narrator)
     }
-    if(!buffers.has(name))buffers.set(name,fetch(`/assets/music/${name}.mp3`).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)))
-    const buffer=await buffers.get(name)!
-    if(token!==selection||loop?.name===name||muted)return
-    const node=ctx.createBufferSource(),gain=ctx.createGain(),t=ctx.currentTime
-    node.buffer=buffer;node.loop=true
+    if (!buffers.has(name))
+      buffers.set(
+        name,
+        fetch(`/assets/music/${name}.mp3`)
+          .then((r) => r.arrayBuffer())
+          .then((b) => ctx.decodeAudioData(b)),
+      )
+    const buffer = await buffers.get(name)!
+    if (token !== selection || loop?.name === name || muted) return
+    const node = ctx.createBufferSource(),
+      gain = ctx.createGain(),
+      t = ctx.currentTime
+    node.buffer = buffer
+    node.loop = true
     node.connect(gain).connect(music)
-    gain.gain.setValueAtTime(0,t)
-    gain.gain.linearRampToValueAtTime(.25,t+1)
-    if(loop){
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(0.25, t + 1)
+    if (loop) {
       loop.gain.gain.cancelScheduledValues(t)
-      loop.gain.gain.setValueAtTime(loop.gain.gain.value,t)
-      loop.gain.gain.linearRampToValueAtTime(0,t+1)
-      loop.node.stop(t+1)
+      loop.gain.gain.setValueAtTime(loop.gain.gain.value, t)
+      loop.gain.gain.linearRampToValueAtTime(0, t + 1)
+      loop.node.stop(t + 1)
     }
     node.start()
-    loop={name,node,gain}
+    loop = { name, node, gain }
   }
-  const unlock=()=>{void start().catch(()=>buffers.delete(name))}
-  const visible=()=>{if(document.hidden)void audio?.suspend();else if(audio)unlock()}
-  if(audio)unlock()
-  window.addEventListener('pointerdown',unlock,{once:true})
-  window.addEventListener('keydown',unlock,{once:true})
-  document.addEventListener('visibilitychange',visible)
-  return ()=>{
+  const unlock = () => {
+    void start().catch(() => buffers.delete(name))
+  }
+  const visible = () => {
+    if (document.hidden) void audio?.suspend()
+    else if (audio) unlock()
+  }
+  if (audio) unlock()
+  window.addEventListener('pointerdown', unlock, { once: true })
+  window.addEventListener('keydown', unlock, { once: true })
+  document.addEventListener('visibilitychange', visible)
+  return () => {
     selection++
-    window.removeEventListener('pointerdown',unlock)
-    window.removeEventListener('keydown',unlock)
-    document.removeEventListener('visibilitychange',visible)
+    window.removeEventListener('pointerdown', unlock)
+    window.removeEventListener('keydown', unlock)
+    document.removeEventListener('visibilitychange', visible)
   }
 }
 export function effect(kind: 'bells' | 'scratch' | 'crowd') {
@@ -283,13 +299,27 @@ export function voiceFor(id: string, cpu = false) {
 }
 const clips = new Map<string, Promise<Blob | undefined>>()
 let backoff = 0
-type Mood='start'|'roast'|'hit'|'fall'|'win'|'last'|'stretch'|'coach'
-const moods:Record<Cue,Mood>={start:'start',won:'win',finish:'win',hit:'hit',snow:'hit',fall:'fall',last:'last',lost:'last',stretch:'stretch',pass:'stretch',wrong:'coach',terrain:'coach',pace:'roast'}
-async function renderSpeech(text: string,mood:Mood) {
+type Mood = 'start' | 'roast' | 'hit' | 'fall' | 'win' | 'last' | 'stretch' | 'coach'
+const moods: Record<Cue, Mood> = {
+  start: 'start',
+  won: 'win',
+  finish: 'win',
+  hit: 'hit',
+  snow: 'hit',
+  fall: 'fall',
+  last: 'last',
+  lost: 'last',
+  stretch: 'stretch',
+  pass: 'stretch',
+  wrong: 'coach',
+  terrain: 'coach',
+  pace: 'roast',
+}
+async function renderSpeech(text: string, mood: Mood) {
   try {
     const res = await fetch(`${api}/speak`, {
       method: 'POST',
-      body: JSON.stringify({ text,mood }),
+      body: JSON.stringify({ text, mood }),
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(12000),
     })
@@ -299,18 +329,18 @@ async function renderSpeech(text: string,mood:Mood) {
     /* Captions are always available. */
   }
 }
-function prepare(text: string,mood:Mood) {
+function prepare(text: string, mood: Mood) {
   if (!api || muted || Date.now() < backoff) return
-  const id=mood+':'+text
+  const id = mood + ':' + text
   if (!clips.has(id)) {
     if (clips.size >= 48) clips.delete(clips.keys().next().value!)
-    clips.set(id, renderSpeech(text,mood))
+    clips.set(id, renderSpeech(text, mood))
   }
   return clips.get(id)
 }
-export async function speak(text: string,mood:Mood) {
+export async function speak(text: string, mood: Mood) {
   const token = ++voice
-  const clip = await prepare(text,mood)
+  const clip = await prepare(text, mood)
   if (clip && token === voice && !muted) await play(clip, true)
 }
 const lines = {
@@ -399,11 +429,19 @@ export function warmSpeech(name: string) {
     'wrong',
     'pace',
   ]
-  const queue = cues.flatMap((key) => script.get(key)!.slice(0, key === 'start' ? 2 : 1).map(text=>({text,mood:moods[key]})))
+  const queue = cues.flatMap((key) =>
+    script
+      .get(key)!
+      .slice(0, key === 'start' ? 2 : 1)
+      .map((text) => ({ text, mood: moods[key] })),
+  )
   let next = 0,
     stopped = false
   async function prime() {
-    while (!stopped && next < queue.length){const {text,mood}=queue[next++]; await prepare(text,mood)}
+    while (!stopped && next < queue.length) {
+      const { text, mood } = queue[next++]
+      await prepare(text, mood)
+    }
   }
   void prime()
   void prime()
@@ -415,8 +453,8 @@ export function commentary(c: Creature) {
   const script = deck(c.name)
   const original = [...new Set(c.roasts ?? [])].filter((text) => !c.heard?.includes(text))
   const stop = warmSpeech(c.name)
-  const custom=new Set(original)
-  for (const text of original.slice(0, 2)) void prepare(text,'roast')
+  const custom = new Set(original)
+  for (const text of original.slice(0, 2)) void prepare(text, 'roast')
   return {
     stop,
     say(key: Cue) {
@@ -429,7 +467,7 @@ export function commentary(c: Creature) {
         script.get(key)?.shift() ??
         script.get('pace')?.shift()
       if (!text) return
-      void speak(text,custom.has(text)?'roast':moods[key])
+      void speak(text, custom.has(text) ? 'roast' : moods[key])
       return text
     },
   }

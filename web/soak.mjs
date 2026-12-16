@@ -37,6 +37,10 @@ try {
   const w = JSON.parse(await readFile('public/fixtures/workshop.json', 'utf8'))
   w.events.forEach((e) => (e.t = 0))
   await p.route('**/fixtures/workshop.json', (route) => route.fulfill({ json: w }))
+  const courses = JSON.parse(await readFile('public/fixtures/riddles.json', 'utf8'))
+  await p.route('**/fixtures/riddles.json', (r) =>
+    r.fulfill({ json: courses.filter((c) => c.id === 'lake') }),
+  )
   await p.goto(server.resolvedUrls.local[0])
   await p.evaluate(async () => {
     const { Racer } = await import('/src/sim.js')

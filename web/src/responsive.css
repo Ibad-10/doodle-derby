@@ -11,6 +11,40 @@ body:has(.race) {
   position: relative;
   z-index: 2;
 }
+.terrain-hint {
+  line-height: 1.1;
+  font: clamp(15px, 2.3dvh, 21px)/1.1 Patrick;
+  color: #30534a;
+  margin: 5px auto;
+}
+.terrain-hint b {
+  display: inline-block;
+  font: 0.87em Lilita;
+  padding: 3px 9px;
+  margin-right: 4px;
+  border-radius: 20px;
+  text-transform: capitalize;
+  color: #193641;
+  border: 1px solid #27445035;
+}
+.terrain-hint .sand {
+  background: #f7c572;
+}
+.terrain-hint .ice {
+  background: #8bddf2;
+}
+.terrain-hint .snow {
+  background: #fafcff;
+}
+@media (max-height: 550px), (max-width: 520px) {
+  .terrain-hint {
+    font-size: 14px;
+    margin: 2px auto;
+  }
+  .desk .terrain-hint b {
+    padding: 1px 5px;
+  }
+}
 .gears button.suggested {
   outline: 3px solid #ffeb58;
   outline-offset: 3px;

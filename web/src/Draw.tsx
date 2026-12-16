@@ -6,6 +6,18 @@ import { sound, effect, type Course } from './game'
 export type Art = { doodle: string; colors: string[] }
 const crayons = ['#263544', '#df3c39', '#eb8229', '#e9b72f', '#13916e', '#2482cd']
 type Stroke = { color: string; size: number; points: number[][] }
+function TerrainHint({ course }: { course: Course }) {
+  return (
+    <div className="terrain-hint">
+      {course.track.map(([world], i) => (
+        <b key={i} className={world}>
+          {world}
+        </b>
+      ))}
+      <span>{course.hint}</span>
+    </div>
+  )
+}
 
 export function Riddle({ course, go }: { course: Course; go: () => void }) {
   const reduced = useReducedMotion()
@@ -28,12 +40,13 @@ export function Riddle({ course, go }: { course: Course; go: () => void }) {
       animate={{ x: 0, y: 0, rotateY: 0, rotateZ: -1 }}
       transition={{ type: 'spring', duration: 0.78, bounce: 0.26 }}
     >
-      <div className="stamp">NORTH POLE &nbsp; / &nbsp; RIDDLE {course.id === 'ridge' ? '02' : '01'}</div>
+      <div className="stamp">NORTH POLE &nbsp; / &nbsp; RIDDLE</div>
       <h1>Who could make this trip?</h1>
       <p>
         {course.text.slice(0, reduced ? undefined : count)}
         <span style={{ visibility: 'hidden' }}>{!reduced && course.text.slice(count)}</span>
       </p>
+      <TerrainHint course={course} />
       <small>Draw a creature in 45 seconds. Give it legs or let it slither.</small>
       <button onClick={go}>Start drawing</button>
     </motion.section>
@@ -123,6 +136,7 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
       <div className="tools">
         <h1>Draw your racer</h1>
         <p>{course.text}</p>
+        <TerrainHint course={course} />
         <div className="palette">
           {crayons.map((c, i) => (
             <button

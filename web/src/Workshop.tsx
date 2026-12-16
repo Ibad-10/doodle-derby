@@ -1,22 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Racer } from './sim.js'
-import {
-  api,
-  fixtures,
-  request,
-  sound,
-  speak,
-  silence,
-  RateLimit,
-  type Creature,
-  type Course,
-} from './game'
+import { api, fixtures, request, sound, speak, silence, RateLimit, type Creature, type Course } from './game'
 import type { Art } from './Draw'
 import { HatchingToy } from './Toy'
 import { Recovery } from './Recovery'
 import { voiceFor, callOut, warmSpeech, type Voice } from './game'
 import { VoiceNote } from './VoiceNote'
-import {physics} from './engine'
+import { physics } from './engine'
 import { pollClay } from './Sculpture'
 
 type Job = { key: string; style: string; world: string; call_id: string }
@@ -69,7 +59,8 @@ async function train(
     if (signal.aborted) return
     for (const e of events) {
       if (e.type === 'guess' && !book.demo) book.call ??= voiceFor(book.id)
-      if (e.type === 'roast' || e.type === 'decision') void speak(e.text,e.type==='roast'?'roast':'coach')
+      if (e.type === 'roast' || e.type === 'decision')
+        void speak(e.text, e.type === 'roast' ? 'roast' : 'coach')
       if (e.type === 'result') sound(e.data?.kept ? 'confirmation' : 'bong')
     }
     if (team[0] && !team[0].call) team[0].call = book.call ??= {}
@@ -162,7 +153,7 @@ async function train(
     live ? [{ i: -1, t: 0, type: 'error', text: 'Coach offline. Switching to the recorded workshop.' }] : [],
   )
   const [sample, team] = await Promise.all([request<Batch>('/fixtures/workshop.json'), fixtures(course.id)])
-  const player = { ...(course.id === 'ridge' ? team[0] : sample.creature!), ...art, cpu: false }
+  const player = { ...(course.id === 'lake' ? sample.creature! : team[0]), ...art, cpu: false }
   team[0] = player
   const start = performance.now()
   for (const e of sample.events) {

@@ -22,7 +22,7 @@ const url = async (name) => {
 let list = [
   ...(qs.get('set') ? [] : rivals.map((c) => ({ name: c.guess, creature: c, doodle: c.doodle, own: true }))),
   ...(await Promise.all((qs.get('set') === 'c'
-    ? [['redcar', 'camel'], ['bluecar', 'camel'], ['greencat', 'penguin'], ['blackdog', 'camel'], ['blackcar', 'camel'], ['car', 'camel']]
+    ? [['redcar', 'camel'], ['bluecar', 'camel'], ['greencat', 'penguin'], ['blackdog', 'camel'], ['blackcar', 'camel'], ['rightcar', 'camel'], ['leftcar', 'camel']]
     : qs.get('set') === 'b'
     ? [['dog', 'camel'], ['cat', 'penguin'], ['person', 'penguin'], ['house', 'camel'], ['sofa', 'camel'], ['bird', 'penguin'], ['octopus', 'spider'], ['gapcar', 'camel'], ['blob', 'snake'], ['tiny', 'penguin'], ['rocket', 'snake']]
     : [['car', 'camel'], ['snowman', 'penguin'], ['fish', 'snake'], ['horse', 'camel'], ['table', 'camel'], ['scribble', 'spider']])

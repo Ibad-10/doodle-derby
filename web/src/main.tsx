@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { api, title, request, sound, mute, effect, soundtrack, type Course, type Finish } from './game'
-import type {Book} from './Workshop'
+import type { Book } from './Workshop'
 import { Recovery } from './Recovery'
 import { Draw, Riddle, type Art } from './Draw'
 import { Valley, Logo } from './Valley'
@@ -13,13 +13,17 @@ import './responsive.css'
 document.title = title
 if (api) void fetch(api + '/health', { signal: AbortSignal.timeout(30000) }).catch(() => {})
 const routes = request<Course[]>('/fixtures/riddles.json')
-const loadDerby=()=>import('./Derby')
-const Workshop=lazy(async()=>({default:(await loadDerby()).Workshop}))
-const Notebook=lazy(async()=>({default:(await loadDerby()).Notebook}))
-const Race=lazy(async()=>({default:(await loadDerby()).Race}))
-const Results=lazy(async()=>({default:(await loadDerby()).Results}))
-const Parade=lazy(()=>import('./Parade'))
-function preloadTrack(retry=false){void loadDerby().then(m=>m.preloadTrack(retry)).catch(()=>{})}
+const loadDerby = () => import('./Derby')
+const Workshop = lazy(async () => ({ default: (await loadDerby()).Workshop }))
+const Notebook = lazy(async () => ({ default: (await loadDerby()).Notebook }))
+const Race = lazy(async () => ({ default: (await loadDerby()).Race }))
+const Results = lazy(async () => ({ default: (await loadDerby()).Results }))
+const Parade = lazy(() => import('./Parade'))
+function preloadTrack(retry = false) {
+  void loadDerby()
+    .then((m) => m.preloadTrack(retry))
+    .catch(() => {})
+}
 function App() {
   const [page, show] = useState('title'),
     [demo, fallback] = useState(!api)
@@ -60,16 +64,20 @@ function App() {
     return () => window.removeEventListener('keydown', key)
   }, [])
   useEffect(() => mute(quiet), [quiet])
-  useEffect(()=>soundtrack(page),[page,quiet])
-  const [showcase,showParade]=useState(false)
-  useEffect(()=>{
-    if(page!=='title'||matchMedia('(prefers-reduced-motion:reduce),(max-width:680px),(max-height:400px)').matches)return
-    const t=setTimeout(()=>showParade(true),380)
-    return ()=>clearTimeout(t)
-  },[page])
+  useEffect(() => soundtrack(page), [page, quiet])
+  const [showcase, showParade] = useState(false)
+  useEffect(() => {
+    if (
+      page !== 'title' ||
+      matchMedia('(prefers-reduced-motion:reduce),(max-width:680px),(max-height:400px)').matches
+    )
+      return
+    const t = setTimeout(() => showParade(true), 380)
+    return () => clearTimeout(t)
+  }, [page])
   async function play() {
     effect('bells')
-    void loadDerby().catch(()=>{})
+    void loadDerby().catch(() => {})
     show('loading')
     let next: Course | undefined
     if (api)
@@ -77,7 +85,15 @@ function App() {
         () => undefined,
       )
     const others = (await routes).filter((r) => r.id !== course?.id)
-    setCourse(next ?? others[Math.floor(Math.random() * others.length)])
+    const choice =
+      next?.text && next.text !== course?.text && Array.isArray(next.track)
+        ? next
+        : others[Math.floor(Math.random() * others.length)]
+    const lines = choice === next ? undefined : choice.texts?.filter((line) => line !== course?.text)
+    setCourse({
+      ...choice,
+      text: lines?.length ? lines[Math.floor(Math.random() * lines.length)] : choice.text,
+    })
     fallback(!api)
     show('riddle')
   }
@@ -109,7 +125,13 @@ function App() {
         </svg>
       </button>
       {page === 'title' && <Pile />}
-      {page==='title'&&showcase&&<Recovery fallback={null}><Suspense fallback={null}><Parade/></Suspense></Recovery>}
+      {page === 'title' && showcase && (
+        <Recovery fallback={null}>
+          <Suspense fallback={null}>
+            <Parade />
+          </Suspense>
+        </Recovery>
+      )}
       {page === 'title' && (
         <main>
           <Logo />
@@ -156,65 +178,73 @@ function App() {
           }}
         />
       )}
-      <Recovery fallback={<section className="paper"><p>The workshop could not load. Reload to start a new game.</p><button onClick={()=>location.reload()}>Reload game</button></section>}>
-      <Suspense fallback={<b className="paper">Opening the workshop...</b>}>
-      {page === 'workshop' && (
-        <Workshop
-          art={art!}
-          course={course!}
-          live={!!api}
-          demo={fallback}
-          ready={(b) => {
-            setBook(b)
-            show('race')
-          }}
-        />
-      )}
-      {(page === 'recovery' || page === 'saved') && (
-        <section className="paper notebook">
-          <header>
-            <h1>Coach's notebook</h1>
-            <button onClick={() => show('draw')}>Redraw</button>
-          </header>
-          {page === 'recovery' && (
-            <p role="alert">The track stopped responding. Your racer and gears are safe.</p>
-          )}
-          <Notebook book={book!} art={art!} archive />
-          <footer>
-            <button
-              onClick={() => {
-                preloadTrack(page === 'recovery')
+      <Recovery
+        fallback={
+          <section className="paper">
+            <p>The workshop could not load. Reload to start a new game.</p>
+            <button onClick={() => location.reload()}>Reload game</button>
+          </section>
+        }
+      >
+        <Suspense fallback={<b className="paper">Opening the workshop...</b>}>
+          {page === 'workshop' && (
+            <Workshop
+              art={art!}
+              course={course!}
+              live={!!api}
+              demo={fallback}
+              ready={(b) => {
+                setBook(b)
                 show('race')
               }}
-            >
-              {page === 'saved' ? 'Race' : 'Retry race'}
-            </button>
-          </footer>
-        </section>
-      )}
-      {page === 'race' && (
-        <Recovery fallback={<b className="paper">Returning to the notebook...</b>} onFailure={recover}>
-          <Race
-            recover={recover}
-            team={book!.team}
-            finish={(f) => {
-              setResult(f)
-              show('results')
-            }}
-          />
-        </Recovery>
-      )}
-      {page === 'results' && (
-        <Results
-          riddleId={course!.id}
-          book={book!}
-          art={art!}
-          f={result!}
-          again={() => show('draw')}
-          next={play}
-        />
-      )}
-      </Suspense></Recovery>
+            />
+          )}
+          {(page === 'recovery' || page === 'saved') && (
+            <section className="paper notebook">
+              <header>
+                <h1>Coach's notebook</h1>
+                <button onClick={() => show('draw')}>Redraw</button>
+              </header>
+              {page === 'recovery' && (
+                <p role="alert">The track stopped responding. Your racer and gears are safe.</p>
+              )}
+              <Notebook book={book!} art={art!} archive />
+              <footer>
+                <button
+                  onClick={() => {
+                    preloadTrack(page === 'recovery')
+                    show('race')
+                  }}
+                >
+                  {page === 'saved' ? 'Race' : 'Retry race'}
+                </button>
+              </footer>
+            </section>
+          )}
+          {page === 'race' && (
+            <Recovery fallback={<b className="paper">Returning to the notebook...</b>} onFailure={recover}>
+              <Race
+                recover={recover}
+                team={book!.team}
+                finish={(f) => {
+                  setResult(f)
+                  show('results')
+                }}
+              />
+            </Recovery>
+          )}
+          {page === 'results' && (
+            <Results
+              riddleId={course!.id}
+              book={book!}
+              art={art!}
+              f={result!}
+              again={() => show('draw')}
+              next={play}
+            />
+          )}
+        </Suspense>
+      </Recovery>
     </div>
   )
 }

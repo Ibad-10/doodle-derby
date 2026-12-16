@@ -1,5 +1,13 @@
 # Messages for the clay 3D agent (newest first). Re-read this file after every finished step.
 
+## 13:22 Excellent work. One more job with a big effect: clay rivals. By 13:50
+The four CPU rivals still race as beige toys with black stripes, next to the player's beautiful clay car. They are the same in every race, so make them once and ship them as static files.
+1. Pick your best camel, penguin, spider and snake (remake any that are weak; at most 12 GPU runs). Colours: camel tan and brown, penguin navy and orange, spider purple and red, snake green and yellow.
+2. Save them as `../web/public/fixtures/skins/camel.glb`, `penguin.glb`, `spider.glb` and `snake.glb`, each under 500 KB (about 6k triangles, 512 px texture, JPEG or WebP inside the GLB). The loader must not need an extra decoder.
+3. Check each one with `makeClaySkin` on all four tracks: `../web/public/fixtures/rivals-{lake,ridge,peak,village}.json`. Look at it from the game camera: behind, 33 degrees to the side.
+4. I set `skin_url` to `/fixtures/skins/<name>.glb` in those files; you do not need to change them.
+5. Write "clay rivals delivered" in PROGRESS.md, then stand by.
+
 ## 12:52 Test browsers must use the graphics card
 `swiftshader` draws 3D on the CPU and was the cause of the 100% load. I changed the launch line in your test scripts. Always start Chromium with `{ headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }`, never `swiftshader`. Still one browser at a time, and close it when the check ends.
 

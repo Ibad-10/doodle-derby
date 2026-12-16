@@ -244,8 +244,7 @@ function CourseGates({ r }: { r: Racer }) {
         <planeGeometry args={[0.26, 7.6]} />
         <meshBasicMaterial map={tape} />
       </mesh>
-      {[-1, 1].map((s) => (
-        <group key={s} position-y={s * 3.83}>
+        <group position-y={3.83}>
           <mesh rotation-x={Math.PI / 2} position-z={1.54}>
             <capsuleGeometry args={[0.17, 3.08, 5, 10]} />
             <meshStandardMaterial color="#cf2040" />
@@ -255,7 +254,14 @@ function CourseGates({ r }: { r: Racer }) {
             <meshStandardMaterial color="#ffbe46" />
           </mesh>
         </group>
-      ))}
+      <mesh position={[0,3.83,3.67]} rotation-x={Math.PI/2}>
+        <cylinderGeometry args={[.068,.08,1.34,8]}/>
+        <meshStandardMaterial color="#ffc64c"/>
+      </mesh>
+      <mesh position={[0,0,3.74]} rotation-x={.157}>
+        <cylinderGeometry args={[.023,.023,7.77,6]}/>
+        <meshBasicMaterial color="#ffdb8b"/>
+      </mesh>
       <mesh position-z={3.14}>
         <capsuleGeometry args={[0.16, 7.64, 5, 10]} />
         <meshStandardMaterial color="#ec343d" />

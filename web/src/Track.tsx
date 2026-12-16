@@ -533,7 +533,7 @@ export function Track({ r }: { r: Racer }) {
         if (i % 3 === 0) add('tree-snow-a', i, (8 + Math.sin(i)) * s, 1.8 + Math.cos(i) * 0.7)
         if (i % 7 === 0) add('tree-decorated-snow', i, 5.6 * s, 1.12)
         if (i % 7 === 3) add('snowman-hat', i, 5 * s, 1, -s * 2.4)
-        if (i % 5 === 0) add('lantern', i, 4.35 * s, 1)
+        if (i % 5 === 0) add('lantern', i, s<0?-5.35:4.35, 1)
         if (i % 4 === 0) add('present-a-cube', i + 0.7, 4.7 * s, 1.6)
       }
       for (let i = 0; i < 7; i++) add('tree-snow-a', end + 9 + i * 0.4, i * s, 1.4 + (i % 3))
@@ -561,23 +561,12 @@ export function Track({ r }: { r: Racer }) {
           length={len + (i ? 0 : 8) + (r.edges[i] === end ? 6 : 0)}
         />
       ))}
-      <FinishGate end={end} r={r} />
+      <FinishGate end={end} />
     </>
   )
 }
-function FinishGate({ end, r }: { end: number; r: Racer }) {
+function FinishGate({ end }: { end: number }) {
   const ref = useRef<T.InstancedMesh>(null!)
-  const matrix = useMemo(() => new T.Matrix4(), [])
-  useFrame(() => {
-    // Leave the finish stripe and banner intact as the near post passes the lens.
-    const width = 0.23 * T.MathUtils.smoothstep(end - r.x, 0.6, 3)
-    for (let i = 0; i < 12; i++)
-      ref.current.setMatrixAt(
-        60 + i,
-        matrix.makeScale(width, width, 0.33).setPosition(end, -3.95, 0.165 + i * 0.33),
-      )
-    ref.current.instanceMatrix.needsUpdate = true
-  })
   useLayoutEffect(() => {
     const m = new T.Matrix4(),
       color = new T.Color(),
@@ -592,12 +581,11 @@ function FinishGate({ end, r }: { end: number; r: Racer }) {
       for (let j = 0; j < 2; j++) brick(y, 3.6 + j * 0.4, 0.12, 0.401, 0.4, (i + j) % 2 ? '#162b39' : 'white')
       brick(y, 0.01, 0.4, 0.4, 0.012, i % 2 ? '#162b39' : 'white')
     }
-    for (const s of [-1, 1])
-      for (let i = 0; i < 12; i++)
-        brick(3.95 * s, 0.165 + i * 0.33, 0.23, 0.23, 0.33, i % 2 ? 'white' : '#cb2236')
+    for (let i = 0; i < 12; i++)
+      brick(3.95, 0.165 + i * 0.33, 0.23, 0.23, 0.33, i % 2 ? 'white' : '#cb2236')
   }, [end])
   return (
-    <instancedMesh ref={ref} args={[undefined, undefined, 84]}>
+    <instancedMesh ref={ref} args={[undefined, undefined, 72]}>
       <boxGeometry />
       <meshBasicMaterial />
     </instancedMesh>

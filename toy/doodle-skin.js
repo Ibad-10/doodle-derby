@@ -163,12 +163,19 @@ function readDrawing(img, colors) {
   g.drawImage(img, src[0], src[1], src[2], src[3], 0, 0, W, H)
   px = g.getImageData(0, 0, W, H).data
   const n = W * H, ink = new Uint8Array(n), keyAt = new Int16Array(n).fill(-1)
+  // how far each pixel is from the paper colour, and the strongest value around it: a stroke's core is where
+  // the two agree, its soft edge where the pixel is weaker than its surroundings
+  const strong = new Float32Array(n), peak = new Float32Array(n)
+  for (let i = 0, j = 0; i < n; i++, j += 4) strong[i] = bg.clear ? px[j + 3] / 255 : (px[j + 3] / 255) * Math.max(Math.abs(px[j] - bg.r), Math.abs(px[j + 1] - bg.g), Math.abs(px[j + 2] - bg.b)) / 255
+  for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
+    peak[i] = Math.max(strong[i], strong[i - 1], strong[i + 1], strong[i - W], strong[i + W], strong[i - W - 1], strong[i - W + 1], strong[i + W - 1], strong[i + W + 1])
+  }
   const bins = new Map()
   let inkCount = 0
   for (let i = 0; i < n; i++) {
     const a = inkAt(px, 4 * i, bg)
     if (a > 0.35) { ink[i] = 1; inkCount++ }
-    if (a > 0.7) {
+    if (a > 0.7 && strong[i] >= 0.9 * peak[i]) { // the core of a stroke: its true colour
       const key = ((px[4 * i] >> 4) << 8) | ((px[4 * i + 1] >> 4) << 4) | (px[4 * i + 2] >> 4)
       let b = bins.get(key)
       if (!b) bins.set(key, (b = [0, 0, 0, 0]))
@@ -347,7 +354,7 @@ function readDrawing(img, colors) {
   else if (given.length) main = brighten(given[0], 150)
   else if (palette.length && Math.max(...palette[0].c) - Math.min(...palette[0].c) >= 14) main = brighten(palette[0].c, 150)
   else main = TOY_COLOURS[(inkCount * 7 + area * 13 + W * 31 + H) % TOY_COLOURS.length]
-  const tintOf = (c) => mix(c, [255, 250, 240], 0.4)
+  const tintOf = (c) => mix(c, [255, 250, 240], 0.34)
   const tint = tintOf(main), edge = main
   // tint per pixel: 0 = main colour, 1 + k = palette colour k; ink pixels take the tint of the area beside them
   const tints = [tint, ...palette.map((e) => tintOf(brighten(e.c, 185)))]
@@ -383,13 +390,7 @@ function readDrawing(img, colors) {
   // Ink coverage per pixel. A soft stroke edge is ink mixed with paper: its coverage is its distance from the
   // paper colour relative to the strongest ink nearby (found on the small working image), and its true colour is
   // found by taking the paper back out.
-  const paperRGB = [bg.r, bg.g, bg.b], strong = new Float32Array(n), peak = new Float32Array(n)
-  if (!bg.clear) {
-    for (let i = 0, j = 0; i < n; i++, j += 4) strong[i] = (px[j + 3] / 255) * Math.max(Math.abs(px[j] - bg.r), Math.abs(px[j + 1] - bg.g), Math.abs(px[j + 2] - bg.b)) / 255
-    for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
-      peak[i] = Math.max(strong[i], strong[i - 1], strong[i + 1], strong[i - W], strong[i + W], strong[i - W - 1], strong[i - W + 1], strong[i + W - 1], strong[i + W + 1])
-    }
-  }
+  const paperRGB = [bg.r, bg.g, bg.b]
   mark('tex-peak')
   // steepness 0..2 in 256 steps: share of the side colour, and how much ink survives
   const sideAt = new Float32Array(257), inkAt2 = new Float32Array(257)
@@ -639,8 +640,11 @@ function clayLegs(body, rest, colA, colB, bodies, tuck) {
   return geo
 }
 
-/** True when the drawing looks towards image-left: the head end reaches higher and carries more of the top half. */
-function facesLeft(art, legless) {
+/**
+ * True when the drawing looks towards image-left. An animal's head end reaches higher and carries more of the
+ * top half; a legless one is thicker at the head; a car has its cabin towards the back.
+ */
+function facesLeft(art, legless, wheeled) {
   const { W, shape, bb } = art
   const w = bb.x1 - bb.x0 + 1, h = bb.y1 - bb.y0 + 1, midY = (bb.y0 + bb.y1) / 2
   let topL = bb.y1, topR = bb.y1, upL = 0, upR = 0, allL = 0, allR = 0
@@ -652,7 +656,8 @@ function facesLeft(art, legless) {
   }
   const high = (topL - topR) / h // > 0: the right end is higher
   const top = (upR - upL) / Math.max(1, upR + upL), mass = (allR - allL) / Math.max(1, allR + allL)
-  const score = legless ? 0.6 * high + mass : high + 0.5 * top
+  // an animal carries its head high at the front; a car carries its cabin towards the back
+  const score = wheeled ? -0.5 * top : legless ? 0.6 * high + mass : high + 0.5 * top
   return score < -0.1
 }
 
@@ -818,7 +823,8 @@ function bind(art, plan, racer) {
   if (!mesh) return null
   const { vx, vy, vh } = mesh, nv = vx.length
   const legless = !body.legs.length
-  const mirror = facesLeft(art, legless), sgn = mirror ? -1 : 1
+  const found = findLegs(art), discs = legless ? [] : fitWheels(art, found)
+  const mirror = facesLeft(art, legless, discs.length > 0), sgn = mirror ? -1 : 1
   const bb = art.bb, dw = bb.x1 - bb.x0 + 1, dh = bb.y1 - bb.y0 + 1
   const pcx = (bb.x0 + bb.x1 + 1) / 2, pBottom = bb.y1 + 1
   const ground = body.all.z0
@@ -859,7 +865,7 @@ function bind(art, plan, racer) {
     }
   } else {
     const hipZ = body.legs.reduce((a, l) => a + l.hip[2], 0) / body.legs.length, legLen = Math.max(0.05, hipZ - ground)
-    const found = findLegs(art), yHip = found.yHip
+    const yHip = found.yHip
     const brief = (l) => [l.cx | 0, l.height, +l.width.toFixed(1)]
     Object.assign(debug, { yHip, legH: found.legH, legs: found.legs.map(brief), wheels: found.wheels.map(brief), hipZ, legLen })
     // physics legs by station, front first; within a station left (+y) first
@@ -939,7 +945,7 @@ function bind(art, plan, racer) {
     if (!legGroups) {
       // the drawing rides the torso; clay legs run underneath. Wheels sit over the legs.
       mode = 'rigid'
-      const discs = fitWheels(art, found), wheels = group(discs)
+      const wheels = group(discs)
       const stub = wheels ? clamp(0.3 * legLen, 0.07, 0.2) : clamp(0.45 * legLen, 0.1, 0.32)
       const a = (body.all.x1 - body.all.x0) / dw, b = (body.all.z1 - ground - stub) / dh
       s = Math.max(Math.min(Math.max(a, b), 1.6 * Math.min(a, b)), Math.min(mass, 2.2 * Math.min(a, b)))
@@ -1045,6 +1051,23 @@ function bind(art, plan, racer) {
     add(discs, rubber)
   }
 
+  // Floor guard. The body is bigger than the physics torso, and a crouching gait would push it through the
+  // ground. A few of its lowest points (and the wheel hubs) are followed, and the body is lifted to stay above.
+  const guard = []
+  if (!legless) {
+    const lowest = new Int32Array(14).fill(-1)
+    let xa = Infinity, xb = -Infinity
+    for (let v = 0; v < nv; v++) if (skinIndex[4 * v] === 1 && skinWeight[4 * v] > 0.99) { xa = Math.min(xa, pos[3 * v]); xb = Math.max(xb, pos[3 * v]) }
+    for (let v = 0; v < nv; v++) {
+      if (skinIndex[4 * v] !== 1 || skinWeight[4 * v] <= 0.99) continue
+      const k = Math.min(13, Math.floor(((pos[3 * v] - xa) / Math.max(1e-6, xb - xa)) * 14))
+      if (lowest[k] < 0 || pos[3 * v + 2] < pos[3 * lowest[k] + 2]) lowest[k] = v
+    }
+    const local = (x, y, z, r) => { p.set(x, y, z).applyMatrix4(restInv[1]); guard.push(p.x, p.y, p.z, r) }
+    for (const v of lowest) if (v >= 0) local(pos[3 * v], pos[3 * v + 1], pos[3 * v + 2], 0)
+    for (const w of rolling) local(w.x, 0, w.z, w.radius)
+  }
+
   const data = racer.data, nb = body.nb
   const torso = new THREE.Matrix4(), turn = new THREE.Matrix4()
   let lastX = data.xpos[3]
@@ -1057,12 +1080,23 @@ function bind(art, plan, racer) {
         average(xpos)
         if (aim.lengthSq() > 0.5) bones[nb].matrixWorld.multiplyMatrices(W0, tmp.compose(mean, q.setFromUnitVectors(aim0, aim), ONE))
       }
+      if (guard.length) {
+        const e = bodyMatrix(xpos, xquat, 1, torso, q, p).elements
+        let low = Infinity
+        for (let i = 0; i < guard.length; i += 4) {
+          const z = e[2] * guard[i] + e[6] * guard[i + 1] + e[10] * guard[i + 2] + e[14] - guard[i + 3]
+          if (z < low) low = z
+        }
+        if (low < 0.015) {
+          e[14] += Math.min(0.015 - low, 0.8)
+          bones[1].matrixWorld.multiplyMatrices(W0, torso)
+        }
+      }
       if (rolling.length) {
         // wheels roll with the distance travelled; a jump in x is a respawn, not a roll
         let dx = xpos[3] - lastX
         lastX = xpos[3]
         if (!(Math.abs(dx) < 0.5)) dx = 0
-        bodyMatrix(xpos, xquat, 1, torso, q, p)
         for (let i = 0; i < rolling.length; i++) {
           const w = rolling[i]
           w.angle = (w.angle + dx / w.radius) % (Math.PI * 2)
