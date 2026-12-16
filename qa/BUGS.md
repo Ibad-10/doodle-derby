@@ -3,14 +3,16 @@
 **Summary (round 1, 12:50)**
 1. Yes, a stranger can play from title to rematch on desktop and phone with the backend mocked. Every backend failure (slow, 429, 503, hanging, offline, bad JSON) falls back to the recorded session and stays playable.
 2. Worst: QA-01. If the player stops or gets stuck, the race never ends. No time limit, no give-up button.
-3. Second: QA-02. A React `removeChild` page error fires on every rematch after the first (race to results). Candidate for Ibad's mid-race crash.
-4. Third: QA-03. Swinging baubles from the next lanes sit between the camera and your creature on the sand stretch, so you often cannot see yourself or the track ahead.
-5. Also: if only `/rivals` fails, the player's real trained creature is thrown away and replaced by the recorded camel (QA-04).
+3. Second: QA-04. A React `removeChild` page error fires on every rematch after the first (race to results). Candidate for Ibad's mid-race crash.
+4. Third: QA-05. Swinging baubles from the next lanes sit between the camera and your creature on the sand stretch, so you often cannot see yourself or the track ahead.
+5. Also: if only `/rivals` fails, the player's real trained creature is thrown away and replaced by the recorded camel (QA-06).
 
 Severity: blocker (cannot finish the game), major (hurts play or the demo), minor (polish).
 Screenshots are in `qa/shots/`. Scripts: `node loop.mjs <tag> <0 lake|1 ridge>`, `node edge.mjs <tag> [tests]`, `node rematch.mjs <tag> <races>`, `node film.mjs <tag>`.
 
 ## Open
+
+IDs are stable: QA-01..03 keep the numbers from the first version of this file.
 
 ### QA-01 major: the race never ends unless the player crosses the line
 - **Did**: started a lake race and pressed nothing for 75 s (twice: `edge.mjs idle`, and a film run where W was not registered).
@@ -20,7 +22,7 @@ Screenshots are in `qa/shots/`. Scripts: `node loop.mjs <tag> <0 lake|1 ridge>`,
 - **Screenshot**: `shots/r1-idle-75s.png`
 - **Status**: open (reproduced twice).
 
-### QA-02 major: `removeChild` page error on every rematch
+### QA-04 major: `removeChild` page error on every rematch
 - **Did**: full race, then "Redraw and rematch", draw, Done, Race, Start race, finish. Repeated three times (`node rematch.mjs rm1 3`, and `edge.mjs perf`).
 - **Happened**: `NotFoundError: Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.` as a page error during race 2 and race 3 (around the race to results switch). The first race does not throw. The game carried on here, but an uncaught error during a React commit can blank the page; this is my best lead for the reported mid-race crash.
 - **Should**: no page errors. Likely a drei `<Html>` label (CPU names, YOU tag) or the doodle-skin / toy canvas being cleaned up after its parent DOM node is already gone.
@@ -28,7 +30,7 @@ Screenshots are in `qa/shots/`. Scripts: `node loop.mjs <tag> <0 lake|1 ridge>`,
 - **Screenshot**: `shots/rm1-final.png`
 - **Status**: open (reproduced in two separate runs).
 
-### QA-03 major: baubles block the camera on the sand stretch
+### QA-05 major: baubles block the camera on the sand stretch
 - **Did**: held W through the lake course, screenshots every 1.5 s.
 - **Happened**: on sand, big red swinging baubles from the neighbouring lanes fill a third of the screen between the camera and the player. After a hit or fall the camera swings to the front, so you look backwards past the baubles at a moment when you need to steer. Hits happen every 2-3 s on sand ("Someone rang the bell!", "A bump in the sleigh lane."), so the camera flips a lot.
 - **Should**: fade or hide obstacles that are between the camera and the player (or only draw other lanes' obstacles small/transparent), and keep the camera behind on hits (the inbox also asks for this).
@@ -36,7 +38,7 @@ Screenshots are in `qa/shots/`. Scripts: `node loop.mjs <tag> <0 lake|1 ridge>`,
 - **Screenshot**: `shots/r1-10-race.png`, `shots/f1-02.png`, `shots/f1-03.png`, `shots/r1p-phone-landscape-race.png`
 - **Status**: open (seen in three runs).
 
-### QA-04 major: a failed `/rivals` call throws away the player's real creature
+### QA-06 major: a failed `/rivals` call throws away the player's real creature
 - **Did**: mocked `/rivals` with 503, everything else fine.
 - **Happened**: the live training finished, then the whole session was replaced by the recorded camel workshop ("Coach offline. Switching to the recorded workshop."), adding another ~20 s. With a real backend this wastes the Modal run and the player loses their own creature.
 - **Should**: keep the live creature and only load fixture rivals (`fixtures(course.id)`) when `/rivals` fails.
@@ -44,7 +46,7 @@ Screenshots are in `qa/shots/`. Scripts: `node loop.mjs <tag> <0 lake|1 ridge>`,
 - **Screenshot**: `shots/r1-b2-rivals-503-workshop.png`
 - **Status**: open (code path confirmed, reproduced once with mocks; will repeat).
 
-### QA-05 minor: snowball button does nothing when you lead
+### QA-02 minor: snowball button does nothing when you lead
 - **Did**: pressed F twice while in 1st place.
 - **Happened**: count stayed at "Snow x3", nothing flew, no sound or message.
 - **Should**: disable the button or show "Nobody ahead!" when there is no target.
@@ -52,7 +54,7 @@ Screenshots are in `qa/shots/`. Scripts: `node loop.mjs <tag> <0 lake|1 ridge>`,
 - **Screenshot**: `shots/r1-keyboard.png`
 - **Status**: open.
 
-### QA-06 minor: results baubles cover the headline and buttons at first
+### QA-03 minor: results baubles cover the headline and buttons at first
 - **Did**: finished a race, looked at results after 2.5 s.
 - **Happened**: baubles fall over "You came 2nd!" and over "New riddle", then pile into stiff vertical columns at the bottom.
 - **Should**: drop them behind the paper card or at the sides, and let the pile spread.

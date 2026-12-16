@@ -15,9 +15,6 @@ export function snowplay(racers: Racer[], onHit: (target:number,thrower?:number)
   let cpuAt = 4 + Math.random() * 2
   function hit(i: number,thrower?:number) {
     hits[i] = racers[i].time + 0.66
-    if (!i) {
-      sound('bong')
-    }
     onHit(i,thrower)
   }
   function toss(i: number) {
@@ -126,7 +123,7 @@ function LaneObjects({
     hazards = useRef<T.Group>(null!)
   const pickups = useRef<T.Group>(null!)
   const obstacles = useMemo(() => r.obstacles(), [r])
-  useFrame(() => {
+  useFrame(({camera}) => {
     const flight = game.flights[i]
     shot.current.visible = !!flight
     if (flight) {
@@ -149,8 +146,11 @@ function LaneObjects({
       group.position.fromArray(o.position)
       group.quaternion.set(x, y, z, w)
       // Once a neighbouring lane's hazard passes the player, it can only obscure the chase view.
-      const dx=o.position[0]-game.racers[0].x
-      const scale=i?T.MathUtils.smoothstep(dx,-.25,1.4):T.MathUtils.smoothstep(dx,-1.6,-.55)
+      const player=game.racers[0]
+      const dx=o.position[0]-player.x
+      const dz=-o.position[1]-hazards.current.position.y+lane(player,0)
+      const depth=(dx*(player.x-camera.position.x)-dz*(camera.position.z+lane(player,0)))/5
+      const scale=i?T.MathUtils.smoothstep(depth,0,1.2):T.MathUtils.smoothstep(depth,-.65,.08)
       group.visible=scale>0
       group.scale.setScalar(scale)
     })

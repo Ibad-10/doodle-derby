@@ -3,7 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { PerspectiveCamera, PCFShadowMap, Vector3 } from 'three'
 import { Clay, Track, Playthings } from './Track'
 import { Racer } from './sim.js'
-import { commentary,carol,callOut, ordinal, sound, silence, effect, type Creature, type Finish, type Cue } from './game'
+import { commentary,carol,callOut,impact,ordinal,silence,effect, type Creature, type Finish, type Cue } from './game'
 import {useModels,type Model} from './Toy'
 import { Snowplay, snowplay, lane } from './Snowplay'
 
@@ -27,16 +27,22 @@ function setup(models:Model[],team:Creature[]) {
     split = 0
   const splits: Finish['splits'] = []
   let lastRival:number|undefined
-  const mic=commentary(team[0].name)
+  const mic=commentary(team[0])
+  const air=racers.map(()=>false)
+  const distance=(i:number)=>Math.abs(racers[i].x-player.x)
+  const volume=(i:number)=>i?.35/(1+distance(i)*.25):1
   const snow = snowplay(racers, (target,thrower) => {
-    callOut(team[target].call,target!==0)
+    callOut(team[target].call,target!==0,false,distance(target))
+    if(thrower!==undefined)impact('snowball',volume(target))
     if(thrower===0)say('snow')
     else if(!target)say('hit')
   })
-  let stretch=false
+  let stretch=false,joke=false,announced=false
   function say(key:Cue) {
-    if(key!=='finish'&&clock-last<1.8)return
-    caption = mic.say(key)
+    if(!['finish','won','fall','terrain','stretch','snow'].includes(key)&&clock-last<.85)return
+    const next=mic.say(key)
+    if(!next)return
+    caption=next
     last = clock
   }
   function step(dt: number, { keys, gear }: Input) {
@@ -68,19 +74,25 @@ function setup(models:Model[],team:Creature[]) {
           r.data.qvel[1] = 0
         }
         if (events.some((e) => e.type === 'hit')) snow.hit(i)
-        if(events.some(e=>e.type==='jump'||e.type==='fall'))callOut(team[i].call,i!==0)
+        if(events.some(e=>e.type==='jump'||e.type==='fall'))callOut(team[i].call,i!==0,false,distance(i))
+        for(const e of events){
+          if(e.type==='hit')impact(e.kind??'bauble',volume(i))
+          if(e.type==='fall'||e.type==='up'||e.type==='gear')impact(e.type,volume(i))
+        }
+        if(r.data.qpos[2]>r.meta.z0+.28)air[i]=true
+        if(air[i]&&r.data.qpos[2]<r.meta.z0+.06){
+          impact('land',volume(i)*Math.min(1,.22+Math.abs(r.speed)*.13));air[i]=false
+        }
         if (i) return
         for (const e of events) {
           if (e.type === 'fall') {
             say('fall')
-            sound('bong')
           }
-          if (e.type === 'gear' || e.type === 'jump') sound('click')
           if (e.type === 'terrain' || e.type === 'finish') {
             splits.push({ world, gear: r.gear, seconds: r.time - split })
             split = r.time
             world = r.world
-            say(e.type === 'finish' ? 'finish' : 'terrain')
+            if(e.type==='terrain')say('terrain')
           }
         }
       })
@@ -95,14 +107,16 @@ function setup(models:Model[],team:Creature[]) {
           : r.x - l.x
       })
     const place = order.indexOf(0) + 1
-    if(clock>0&&place<rank)callOut(team[0].call)
-    if(clock>0&&!player.finishedAt&&clock-last>=1.8){
+    if(player.finishedAt&&!announced){announced=true;say(place===1?'won':'finish')}
+    if(clock>0&&place<rank){callOut(team[0].call);impact('pass')}
+    if(clock>0&&!player.finishedAt){
       if(!stretch&&player.progress>.8){stretch=true;say('stretch')}
-      else if(place!==rank)say(place<rank?'pass':place===4?'last':'lost')
-      else if(clock-last>3.7)say(place===4?'last':'pace')
+      else if(!joke&&clock>=5&&clock-last>=1.2){joke=true;say('pace')}
+      else if(place!==rank&&clock>1.4)say(place<rank?'pass':place===4?'last':'lost')
+      else if(clock-last>4.5)say(place===4?'last':'pace')
     }
     rank = place
-    if (clock > 0 && clock - last > 2.5 && player.gears[player.gear].world !== player.world) say('wrong')
+    if (!player.finishedAt&&clock > 0 && clock - last > 3 && player.gears[player.gear].world !== player.world) say('wrong')
     if (clock < previous + 0.065 && previous) return
     previous = clock
     const time = player.finishedAt ?? player.time
@@ -132,7 +146,7 @@ function setup(models:Model[],team:Creature[]) {
           ? hazard.kind === 'cane'
             ? 'Jump the cane!'
             : `Dodge the ${hazard.kind}!`
-          : clock - last < 3
+          : clock - last < 2.5
             ? caption
             : !down('KeyW', 'ArrowUp')
               ? 'Hold GO or W to run!'
@@ -189,6 +203,7 @@ const Scene = memo(function Scene({
       if(session.player.falls!==state.falls){
         state.falls=session.player.falls
         state.slow=.5
+        if(!still)state.shake=.095
       }
       pending -= slice
     }

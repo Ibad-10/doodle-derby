@@ -147,10 +147,11 @@ def build(plan, track, obstacles=False):
     kp = 180.0 if plan["legs"] == 0 else 16 * mass * 9.81 * reach / plan["legs"]
     # Balance help, in training and in the race alike. Two legs need the most.
     help_ = {0: 0.3, 1: 2.2, 2: 1.15, 3: 0.7}.get(plan["legs"], 0.35)
+    sail = 0.8 * plan["leg_length"] if plan["legs"] == 2 else 0.0  # tall two-legged bodies won every race without it
     return assemble(kp), {
         "joints": joints, "mass": mass, "reach": reach, "z0": z0, "legs": plan["legs"],
         "upright": help_ * mass * 9.81 * reach, "yaw": 0.5 * mass * 9.81 * reach,
-        "track": [list(t) for t in track], "drag": {k: v["drag"] for k, v in WORLDS.items()},
+        "track": [list(t) for t in track], "drag": {k: v["drag"] + sail for k, v in WORLDS.items()},
         "scales": 25.0 if plan["legs"] == 0 else 0.0, "dt": DT, "ctrl_every": CTRL_EVERY,
         "bodies": m.nbody - len(things), "obstacles": things,
     }

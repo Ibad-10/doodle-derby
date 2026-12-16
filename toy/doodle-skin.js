@@ -18,8 +18,9 @@ export async function makeDoodleSkin(doodleDataUrl, plan, racer) {
     const t0 = now()
     const art = readDrawing(img)
     if (!art) return null
+    const t1 = now()
     const skin = bind(art, plan || {}, racer)
-    if (skin) skin.report.ms = +(now() - t0).toFixed(1)
+    if (skin) { skin.report.ms = +(now() - t0).toFixed(1); skin.report.readMs = +(t1 - t0).toFixed(1) }
     return skin
   } catch (e) {
     try { console.warn('doodle-skin: no skin,', e) } catch (_) { /* no console */ }
@@ -253,15 +254,16 @@ function readDrawing(img) {
   const hi = Math.max(main[0], main[1], main[2]), lo = Math.min(main[0], main[1], main[2])
   const grey = hi < 80 && hi - lo < 0.35 * hi // black or grey ink has no colour of its own: use warm felt
   const tint = grey ? [226, 201, 158] : mix(main, [255, 250, 240], 0.48)
-  const edge = grey ? [150, 120, 84] : mix(main, [0, 0, 0], 0.06)
+  const edge = grey ? [112, 86, 60] : mix(main, [0, 0, 0], 0.06)
 
-  // how much of the side colour each pixel gets: all of it where the body turns away steeply, and outside
+  // How much of the side colour each pixel gets: all of it where the body turns away steeply, and outside.
+  // The flat projection would smear the strokes into stripes down the sides, so the sides are one plain colour.
   const side = new Float32Array(n)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x
-    if (!shape[i] || x < 1 || y < 1 || x > W - 2 || y > H - 2) { side[i] = 1; continue }
+    if (!shape[i] || x < 1 || y < 1 || x > W - 2 || y > H - 2) { side[i] = 2; continue }
     const gx = (B[i + 1] - B[i - 1]) * 0.5, gy = (B[i + W] - B[i - W]) * 0.5
-    side[i] = smooth((Math.sqrt(gx * gx + gy * gy) - 0.9) / 1.1)
+    side[i] = Math.min(2, Math.sqrt(gx * gx + gy * gy) / 1.4) // 1 at about 55 degrees
   }
   const sideSoft = boxBlur(side, W, H, 1)
 
@@ -270,17 +272,49 @@ function readDrawing(img) {
   const tex = canvas(TW, TH), tg = tex.getContext('2d', { willReadFrequently: true })
   tg.drawImage(img, src[0], src[1], src[2], src[3], 0, 0, TW, TH)
   const im = tg.getImageData(0, 0, TW, TH), p = im.data
-  for (let j = 0, i = 0; j < TH; j++) {
+  // Ink coverage per pixel. A soft stroke edge is ink mixed with paper: its coverage is its distance from the
+  // paper colour relative to the strongest ink nearby, and its true colour is found by taking the paper back out.
+  const TN = TW * TH, off = new Float32Array(TN), row = new Float32Array(TN), peak = new Float32Array(TN)
+  const paperRGB = [bg.r, bg.g, bg.b]
+  if (!bg.clear) {
+    for (let i = 0, j = 0; i < TN; i++, j += 4) off[i] = (p[j + 3] / 255) * Math.max(Math.abs(p[j] - bg.r), Math.abs(p[j + 1] - bg.g), Math.abs(p[j + 2] - bg.b)) / 255
+    for (let y = 0; y < TH; y++) for (let x = 0, i = y * TW; x < TW; x++, i++) {
+      let m = off[i]
+      if (x > 0 && off[i - 1] > m) m = off[i - 1]
+      if (x > 1 && off[i - 2] > m) m = off[i - 2]
+      if (x < TW - 1 && off[i + 1] > m) m = off[i + 1]
+      if (x < TW - 2 && off[i + 2] > m) m = off[i + 2]
+      row[i] = m
+    }
+    for (let y = 0; y < TH; y++) for (let x = 0, i = y * TW; x < TW; x++, i++) {
+      let m = row[i]
+      if (y > 0 && row[i - TW] > m) m = row[i - TW]
+      if (y > 1 && row[i - 2 * TW] > m) m = row[i - 2 * TW]
+      if (y < TH - 1 && row[i + TW] > m) m = row[i + TW]
+      if (y < TH - 2 && row[i + 2 * TW] > m) m = row[i + 2 * TW]
+      peak[i] = m
+    }
+  }
+  for (let j = 0, i = 0, t = 0; j < TH; j++) {
     const wy = (j + 0.5) / q
-    for (let k = 0; k < TW; k++, i += 4) {
-      const a = inkAt(p, i, bg), e = sample(sideSoft, W, H, (k + 0.5) / q, wy)
-      for (let c = 0; c < 3; c++) { const base = tint[c] + (edge[c] - tint[c]) * e; p[i + c] = base + (p[i + c] - base) * a }
+    for (let k = 0; k < TW; k++, i += 4, t++) {
+      const steep = sample(sideSoft, W, H, (k + 0.5) / q, wy), e = smooth((steep - 0.55) / 0.6)
+      let a, cover = 1
+      if (bg.clear) a = p[i + 3] / 255
+      else if (peak[t] < 0.06) a = 0
+      else { cover = Math.min(1, off[t] / peak[t]); a = cover * clamp((peak[t] - 0.05) / 0.17, 0, 1) }
+      a *= 1 - smooth((steep - 0.85) / 0.6)
+      for (let c = 0; c < 3; c++) {
+        const base = tint[c] + (edge[c] - tint[c]) * e
+        const ink = cover < 1 && cover > 0.12 ? clamp(paperRGB[c] + (p[i + c] - paperRGB[c]) / cover, 0, 255) : p[i + c]
+        p[i + c] = base + (ink - base) * a
+      }
       p[i + 3] = 255
     }
   }
   tg.putImageData(im, 0, 0)
 
-  return { W, H, L, shape, D, B, bb, area, open, grey, main, second, tint, edge, tex }
+  return { W, H, L, shape, D, B, dInk, bb, area, open, grey, main, second, tint, edge, tex, img, src, bg }
 }
 
 /**
@@ -557,6 +591,95 @@ function findLegs(art) {
   return out
 }
 
+/** Circles for the wheel pieces: fitted to the arc below the body, kept when ink runs round most of the rim. */
+function fitWheels(art, found) {
+  const out = [], dw = art.bb.x1 - art.bb.x0 + 1
+  for (const p of found.wheels) {
+    const est = []
+    for (let r = 0; r < p.height; r++) {
+      const t = p.height - r - 0.5, hw = (p.hi[r] - p.lo[r] + 1) / 2
+      if (t >= 0.25 * p.height && p.hi[r] >= p.lo[r]) est.push((hw * hw + t * t) / (2 * t))
+    }
+    if (est.length < 2) continue
+    est.sort((a, b) => a - b)
+    const r = est[est.length >> 1], cx = p.cx, cy = p.bottom + 1 - r
+    if (r < 0.04 * dw || r > 0.32 * dw) continue
+    let on = 0
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2
+      if (sample(art.dInk, art.W, art.H, cx + (r - 2) * Math.cos(a), cy + (r - 2) * Math.sin(a)) < 3.2) on++
+    }
+    if (on >= 16) out.push({ cx, cy, r })
+  }
+  return out
+}
+
+/**
+ * Wheel discs as one geometry: a rounded tyre on each side of the body per wheel, each wheel on its own bone.
+ * The faces show the drawn wheel, cut from the drawing into a small atlas.
+ */
+function wheelDiscs(art, wheels, sgn, firstBone) {
+  const n = wheels.length, tile = 128, zoom = 1.12
+  const atlas = canvas(n * tile, tile), g = atlas.getContext('2d', { willReadFrequently: true })
+  const k = art.src[2] / art.W // source pixels per working pixel
+  wheels.forEach((w, i) => {
+    const half = zoom * w.r * k
+    g.drawImage(art.img, art.src[0] + w.cx * k - half, art.src[1] + w.cy * k - half, 2 * half, 2 * half, i * tile, 0, tile, tile)
+  })
+  const im = g.getImageData(0, 0, n * tile, tile), p = im.data
+  // tyre colour: the ink found along the drawn rim; kept as a plain patch in the corner of each tile
+  const tyre = wheels.map((w, i) => {
+    const sum = [0, 0, 0]
+    let cnt = 0
+    for (let a = 0; a < 48; a++) for (const f of [0.78, 0.84, 0.9]) {
+      const x = Math.round(i * tile + tile / 2 + ((f * tile) / (2 * zoom)) * Math.cos(a * 0.1309)), y = Math.round(tile / 2 + ((f * tile) / (2 * zoom)) * Math.sin(a * 0.1309))
+      const j = 4 * (y * n * tile + x)
+      if (inkAt(p, j, art.bg) > 0.6) { sum[0] += p[j]; sum[1] += p[j + 1]; sum[2] += p[j + 2]; cnt++ }
+    }
+    return cnt ? sum.map((v) => v / cnt) : mix(art.main, [0, 0, 0], 0.3)
+  })
+  for (let i = 0; i < p.length; i += 4) {
+    const a = inkAt(p, i, art.bg)
+    for (let c = 0; c < 3; c++) p[i + c] = art.tint[c] + (p[i + c] - art.tint[c]) * a
+    p[i + 3] = 255
+  }
+  g.putImageData(im, 0, 0)
+  tyre.forEach((c, i) => { g.fillStyle = hex(c); g.fillRect(i * tile, 0, 10, 10) })
+
+  const pos = [], nor = [], uv = [], idx = [], bone = []
+  wheels.forEach((w, i) => {
+    const R = w.radius, half = clamp(0.38 * R, 0.045, 0.13), b = 0.45 * half
+    const profile = [[0.001, -half], [R - b, -half], [R, -half + b], [R, half - b], [R - b, half], [0.001, half]].map(([x, y]) => new THREE.Vector2(x, y))
+    for (const side of [-1, 1]) {
+      const geo = new THREE.LatheGeometry(profile, 22) // its axis is y: the axle
+      const P = geo.attributes.position, Nn = geo.attributes.normal, base = pos.length / 3
+      for (let v = 0; v < P.count; v++) {
+        const x = P.getX(v), y = P.getY(v), z = P.getZ(v)
+        pos.push(w.x + x, side * (w.out - half) + y, w.z + z)
+        nor.push(Nn.getX(v), Nn.getY(v), Nn.getZ(v))
+        // the tread takes the tyre colour, the faces the drawn wheel
+        const tread = v % profile.length === 2 || v % profile.length === 3
+        if (tread) uv.push((i + 5 / tile) / n, 1 - 5 / tile)
+        else uv.push((i + 0.5 + (sgn * x) / (2 * zoom * R)) / n, 0.5 + z / (2 * zoom * R))
+        bone.push(firstBone + i, 0, 0, 0)
+      }
+      const ix = geo.index.array
+      for (let v = 0; v < ix.length; v++) idx.push(base + ix[v])
+      geo.dispose()
+    }
+  })
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(bone, 4))
+  const wts = new Float32Array((pos.length / 3) * 4)
+  for (let i = 0; i < wts.length; i += 4) wts[i] = 1
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4))
+  geo.setIndex(idx)
+  return { geo, atlas }
+}
+
 // ---------------------------------------------------------------- bind
 
 function bind(art, plan, racer) {
@@ -586,13 +709,12 @@ function bind(art, plan, racer) {
     return clamp(Math.min(want, 0.45), 0.5 * natural, 3 * natural) / mesh.T
   }
   const mass = 1.05 / Math.sqrt(dw * dh) // metres per pixel that give every toy a similar visual size
-  let mode, s, cx, clay = null, tuck = null, spine = null
+  let mode, s, cx, clay = null, tuck = null, spine = null, rolling = []
   const debug = { box: body.all, dw, dh }
 
   if (legless) {
     mode = 'chain'
-    s = (1.06 * (body.all.x1 - body.all.x0)) / dw
-    if (dh * s > 1.25) s = 1.25 / dh
+    s = Math.min((1.06 * (body.all.x1 - body.all.x0)) / dw, 1.25 / dh, 1.3 * mass)
     cx = (body.all.x0 + body.all.x1) / 2
     const depth = thickness(s)
     const ch = body.chain && body.chain.length > 1 ? body.chain : null
@@ -657,7 +779,7 @@ function bind(art, plan, racer) {
       if (bound.some((q) => q.stretch > 3 || q.stretch < 0.4 || Math.abs(q.dx) > 0.7 * legLen)) legGroups = null
       else {
         mode = 'legs'
-        const depth = thickness(s), band = Math.max(2, 0.14 * found.legH), tol = mesh.cell + 1.5
+        const depth = thickness(s), band = Math.max(2, 0.14 * found.legH), tol = 2 * mesh.cell + 2
         const out = 0.7 * Math.abs(body.legs[0].hip[1]) // sideways, so the legs are not flat against the body
         for (let v = 0; v < nv; v++) {
           const X = vx[v], Y = vy[v]
@@ -702,6 +824,8 @@ function bind(art, plan, racer) {
         pos[3 * v] = cx + sgn * (vx[v] - pcx) * s; pos[3 * v + 1] = vh[v] * depth; pos[3 * v + 2] = zBottom + (pBottom - vy[v]) * s
         weigh(v, 1, 1)
       }
+      // drawn wheels become fat discs on both sides of the body, and roll
+      if (wheels) rolling = fitWheels(art, found).map((d) => ({ ...d, x: cx + sgn * (d.cx - pcx) * s, z: zBottom + (pBottom - d.cy) * s, radius: d.r * s, out: 0.9 * mesh.T * depth + 0.03, angle: 0 }))
     }
   }
   for (let v = 0; v < nv; v++) { uv[2 * v] = vx[v] / art.W; uv[2 * v + 1] = 1 - vy[v] / art.H }
@@ -751,6 +875,13 @@ function bind(art, plan, racer) {
     const m = new THREE.Matrix4().makeTranslation(mean.x, mean.y, mean.z)
     restM.push(m); restInv.push(m.clone().invert())
   }
+  // one bone per wheel: it rides the torso and turns about its axle
+  const firstWheel = restM.length
+  for (const w of rolling) {
+    const m = new THREE.Matrix4().makeTranslation(w.x, 0, w.z)
+    w.local = restInv[1].clone().multiply(m)
+    restM.push(m); restInv.push(m.clone().invert())
+  }
   const bones = restM.map((m) => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorld.copy(m); return b })
   const skeleton = new THREE.Skeleton(bones, restInv)
   const object3D = new THREE.Group()
@@ -776,7 +907,19 @@ function bind(art, plan, racer) {
     }
   }
 
+  let wheelMap = null
+  if (rolling.length) {
+    const { geo: discs, atlas } = wheelDiscs(art, rolling, sgn, firstWheel)
+    wheelMap = new THREE.CanvasTexture(atlas)
+    wheelMap.colorSpace = THREE.SRGBColorSpace
+    const rubber = new THREE.MeshStandardMaterial({ map: wheelMap, roughness: 0.85, metalness: 0, side: THREE.DoubleSide })
+    materials.push(rubber)
+    add(discs, rubber)
+  }
+
   const data = racer.data, nb = body.nb
+  const torso = new THREE.Matrix4(), turn = new THREE.Matrix4()
+  let lastX = data.xpos[3]
   function update() {
     try {
       object3D.updateWorldMatrix(true, false)
@@ -786,6 +929,19 @@ function bind(art, plan, racer) {
         average(xpos)
         if (aim.lengthSq() > 0.5) bones[nb].matrixWorld.multiplyMatrices(W0, tmp.compose(mean, q.setFromUnitVectors(aim0, aim), ONE))
       }
+      if (rolling.length) {
+        // wheels roll with the distance travelled; a jump in x is a respawn, not a roll
+        let dx = xpos[3] - lastX
+        lastX = xpos[3]
+        if (!(Math.abs(dx) < 0.5)) dx = 0
+        bodyMatrix(xpos, xquat, 1, torso, q, p)
+        for (let i = 0; i < rolling.length; i++) {
+          const w = rolling[i]
+          w.angle = (w.angle + dx / w.radius) % (Math.PI * 2)
+          tmp.multiplyMatrices(torso, w.local).multiply(turn.makeRotationY(w.angle))
+          bones[firstWheel + i].matrixWorld.multiplyMatrices(W0, tmp)
+        }
+      }
     } catch (e) { /* keep the last pose */ }
   }
   function dispose() {
@@ -794,6 +950,7 @@ function bind(art, plan, racer) {
       meshes.forEach((m) => m.geometry.dispose())
       materials.forEach((m) => m.dispose())
       map.dispose()
+      if (wheelMap) wheelMap.dispose()
       skeleton.dispose()
     } catch (e) { /* already gone */ }
   }

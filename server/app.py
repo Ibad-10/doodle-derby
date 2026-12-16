@@ -100,14 +100,14 @@ def coach_run(cid, png, colors, riddle, legs=None):
             seen = coach.read_doodle(png)
         except Exception as e:
             emit("error", f"The drawing reader did not answer ({type(e).__name__}). Guessing a four-legged body.")
-            seen = {"guesses": [{"name": "mystery beast", "confidence": 0.0}], "notes": "", "roast": "", "plan": clean_plan({})}
+            seen = {"guesses": [{"name": "mystery beast", "confidence": 0.0}], "notes": "", "roasts": [], "plan": clean_plan({})}
         if legs is not None:  # the player corrected the leg count
             seen["plan"] = clean_plan({**seen["plan"], "legs": legs})
             seen["notes"] = f"{legs} legs, says the artist"
         plan, top = seen["plan"], seen["guesses"][0]["name"]
         emit("guess", f"Is it... {top}?", data={"guesses": seen["guesses"], "legs": plan["legs"], "notes": seen["notes"]})
-        if seen["roast"]:
-            emit("roast", seen["roast"])
+        for r in seen["roasts"][:2]:
+            emit("roast", r)
         clay = start_sculpture(cid, png, plan, seen["notes"], colors)
         if clay:
             emit("modal_job", "Sculpt the doodle in clay on a GPU", job={"key": "sculpture", "style": "sculpt", "world": "clay", "call_id": clay.object_id})
@@ -139,7 +139,7 @@ def coach_run(cid, png, colors, riddle, legs=None):
             raise RuntimeError("no gait finished")
         xml, meta = build(plan, riddle["track"], obstacles=True)
         creature = {"id": cid, "name": plan["name"].title(), "guess": top, "cpu": False, "doodle": png, "colors": colors or ["#b9803f"],
-                    "plan": plan, "race": {"xml": xml, "meta": meta}, "gears": gears, "skin_url": f"/skins/{cid}.glb" if f"{cid}:skin" in store else None}
+                    "plan": plan, "race": {"xml": xml, "meta": meta}, "gears": gears, "roasts": seen["roasts"], "skin_url": f"/skins/{cid}.glb" if f"{cid}:skin" in store else None}
         store[f"{cid}:creature"] = creature
     except Exception as e:
         print("coach_run failed", cid, repr(e))

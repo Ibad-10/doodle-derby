@@ -184,7 +184,8 @@ def build_prompt(plan, notes, colors):
                    "along the ground from head to tail, not coiled, with only the head slightly raised.")
     elif legs == 0:
         leg_txt = ("It has NO legs, NO feet and NO stand or pedestal; its own body rests directly on the ground "
-                   "(a fish lies on its belly, a snowman sits on its bottom ball).")
+                   "(a fish lies flat on its belly with its fins pressed against its sides, a snowman sits on its bottom ball). "
+                   "Short marks under the body in the doodle are fins or the ground, not legs.")
     elif legs % 2 == 0:
         leg_txt = f"It has exactly {legs} legs ({legs // 2} on each side), every leg separate and clearly visible, and no other legs."
     else:

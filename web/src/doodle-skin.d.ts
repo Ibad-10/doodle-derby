@@ -8,7 +8,7 @@ export type DoodleSkin = {
   update(): void
   /** Removes object3D from its parent and frees the geometry, texture and materials. */
   dispose(): void
-  /** How it was built: 'legs' (drawn legs follow the physics legs), 'rigid' (drawing on the torso, clay legs below) or 'chain' (legless). */
+  /** How it was built: 'legs' (drawn legs follow the physics legs), 'wheels' or 'rigid' (drawing on the torso, clay legs below) or 'chain' (legless). */
   report: { mode: string; mirrored: boolean; open: boolean; triangles: number; vertices: number; ms: number }
 }
 

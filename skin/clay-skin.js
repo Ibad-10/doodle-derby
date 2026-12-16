@@ -42,7 +42,7 @@ const v3 = (a, i) => new THREE.Vector3(a[3 * i], a[3 * i + 2], -a[3 * i + 1])
 const creatureBodies = (racer) => Math.min(racer.model.nbody, racer.meta?.bodies || racer.model.nbody) // obstacles come after
 
 /** Rest pose (right after reset()) and a few gait poses, from a scratch MjData so the live racer is never touched. */
-function physicsPoses(racer, maxPoses = 8) {
+function physicsPoses(racer, maxPoses = 6) {
   const { mj, model } = racer
   const d = new mj.MjData(model)
   try {
@@ -257,7 +257,7 @@ function stretchMetric(P, edges, idx, w, restInv, poses, nb) {
   const ne = edges.length / 2
   const used = new Int32Array(P.length / 3).fill(-1), verts = []
   for (let e = 0; e < 2 * ne; e++) if (used[edges[e]] < 0) { used[edges[e]] = verts.length; verts.push(edges[e]) }
-  const Q = new Float32Array(3 * verts.length), L0 = new Float32Array(ne), ratios = new Float32Array(ne)
+  const Q = new Float32Array(3 * verts.length), L0 = new Float32Array(ne), HB = 2000, hist = new Uint32Array(HB)
   for (let e = 0; e < ne; e++) {
     const a = 3 * edges[2 * e], b = 3 * edges[2 * e + 1]
     L0[e] = Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2])
@@ -279,16 +279,19 @@ function stretchMetric(P, edges, idx, w, restInv, poses, nb) {
       Q[3 * i] = x; Q[3 * i + 1] = y; Q[3 * i + 2] = z
     }
     let m = 0, cnt = 0, big = 0
+    hist.fill(0)
     for (let e = 0; e < ne; e++) {
       if (L0[e] < 1e-6) continue
       const a = 3 * used[edges[2 * e]], b = 3 * used[edges[2 * e + 1]]
       const r = Math.hypot(Q[a] - Q[b], Q[a + 1] - Q[b + 1], Q[a + 2] - Q[b + 2]) / L0[e] // stretch only: inner-knee squash is normal
-      ratios[cnt++] = r
+      cnt++
+      hist[Math.min(HB - 1, Math.floor(r * 100))]++ // 0.01-wide bins, so the percentile is exact to 0.01
       if (r > 1.6) big++
       if (r > m) m = r
     }
-    const sorted = ratios.subarray(0, cnt).sort()
-    worstP99 = Math.max(worstP99, sorted[Math.floor(0.99 * (cnt - 1))] || 1)
+    let acc = 0, bin = 0
+    for (; bin < HB && acc < 0.99 * cnt; bin++) acc += hist[bin]
+    worstP99 = Math.max(worstP99, bin / 100)
     worstFrac = Math.max(worstFrac, big / Math.max(1, cnt))
     worstMax = Math.max(worstMax, m)
   }
@@ -380,7 +383,7 @@ export function fitClaySkin(gltfScene, racer, opts = {}) {
     }
     return edges
   }
-  const every = Math.max(1, Math.round(n / 4000)) // ~4k triangles is plenty for a 99th percentile
+  const every = Math.max(1, Math.round(n / 3000)) // ~3k triangles is plenty for a 99th percentile
 
   // 2. try to bend with the skeleton
   let bind = null, why = ''

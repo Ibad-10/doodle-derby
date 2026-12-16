@@ -105,7 +105,15 @@ function plainBody(racer) {
   }
 }
 
-window.__report = entries.map((e) => ({ name: e.name, skinned: !!e.skin, wall: +e.wall.toFixed(1), ...(e.skin ? e.skin.report : {}) }))
+// ?bench=1: build each skin six more times and keep [total ms, image-reading ms] (first builds include JIT warm-up)
+if (qs.get('bench')) for (const e of entries) {
+  e.bench = []
+  for (let k = 0; k < 6; k++) {
+    const sk = await makeDoodleSkin(e.doodle, e.creature.plan, e.racer)
+    if (sk) { e.bench.push([sk.report.ms, sk.report.readMs]); sk.dispose() }
+  }
+}
+window.__report = entries.map((e) => ({ name: e.name, skinned: !!e.skin, wall: +e.wall.toFixed(1), ...(e.skin ? e.skin.report : {}), bench: e.bench }))
 const controls = { throttle, steer: 0, gear: 0 }
 let frames = 0
 function frame() {

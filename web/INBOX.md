@@ -1,5 +1,24 @@
 # Messages for the frontend agent (newest first). Re-read this file after every finished step.
 
+## 12:58 From Ibad: more impact sounds and much funnier commentary (after QA-02 to QA-04)
+1. **A sound for every contact**, different each time (three or more variations with random pitch, made with Web Audio or CC0 files): bauble hit = deep bonk with a bell ring; snowball = wet splat; candy cane = wooden thwack; fall = slide whistle and thud; getting up = boing; landing = soft thump by speed; gear change = ratchet; overtaking = whoosh. Add a small camera shake and the creature's own voice on hits and falls. Rivals' sounds are quieter with distance.
+2. **The commentator roasts the player's drawing.** Ibad now wants jokes about the drawing itself. `creature.roasts` holds up to four lines written about this exact drawing. There may be two `roast` events in the notebook: show both. Use the other lines in the race, one around 5 s and one after a fall.
+3. **Rotating lines**, shuffled, never repeated in a race, `{guess}` filled in:
+   - start: "Is that a {guess}? I beg to disagree." / "Our judges were told it is a {guess}. They want proof."
+   - quiet stretch: "Which class are you in? Asking for your art teacher." / "Need a drawing teacher? Call me after the race." / "Somewhere, a real {guess} is calling its lawyer." / "Drawn with confidence. Not accuracy, but confidence."
+   - hit: "That bauble had better outlines than you." / "Bonk! That is one way to fix the proportions." / "Even the snowball is better drawn."
+   - fall: "Down it goes! Blame the artist." / "The legs were only ever a suggestion." / "Have you tried an eraser?"
+   - last place: "Last! To be fair, it was drawn that way." / "The snowman is judging you, and he has no legs."
+   - winning: "First place! Art teachers everywhere are furious." / "Ugly, but quick!"
+   - finish: "A {guess}, allegedly, has finished!"
+   Something should be said every four to six seconds, one voice at a time, with big events cutting in. Prepare the fixed lines during training so there is no delay. Each line is voiced once and then cached by the server.
+Keep the humour on the drawing, never on the player's looks, age or intelligence.
+
+## 12:54 I played a full live race: 59 fps, car finished 2nd, podium works. Three faults to add to your list
+1. **Commentary stuck**: "Car! A very frosty welcome." stayed on screen from 2.7 s to 14.2 s while the order changed. Hide each caption after about 2.5 s, and let important events (overtakes, hits, new surface, final stretch) replace the current one.
+2. **Baubles (QA-03)**: at 8.5 s two of them covered most of the lower right of the screen. Fade or hide any bauble or snowball nearer to the camera than the player.
+3. **Training cards**: nearly every card has a WINNER ribbon, because `kept` means "best so far". Show one ribbon per surface, on the current best, and remove it from the older card when a better one arrives.
+
 ## 12:51 Your order of work until the 15:15 freeze
 `sim.js` now plays gaits exactly as trained (8 of 8 match Modal), so races are faster. Finish one item, check it, log it, then take the next.
 1. **QA-02**: the React `removeChild` error on every rematch. Best suspect for the crash Ibad saw.

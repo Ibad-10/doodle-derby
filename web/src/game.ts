@@ -6,6 +6,8 @@ export const api = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
 export const physics = load({ locateFile: () => wasm })
 export type Course = { id: string; text: string; track: [string, number][] }
 export type Creature = {
+  roasts?:string[]
+  heard?:string[]
   call?:Voice
   id: string
   name: string
@@ -150,13 +152,49 @@ async function play(source:string|Blob, spoken = false,rate=1,volume=1) {
 }
 export const sound = (name: string) => play(`/assets/${name}_001.ogg`)
 export type Voice={generated?:Blob;recorded?:Blob;last?:number}
-export function callOut(call?:Voice,rival=false,force=false){
+export function callOut(call?:Voice,rival=false,force=false,distance=0){
   const clip=call?.recorded??call?.generated
   if(!call||!clip||muted||document.hidden)return
   const now=performance.now()
   if(!force&&now-(call.last??-Infinity)<(rival?2400:650))return
   call.last=now
-  void play(clip,false,.92+Math.random()*.16,rival?.17:.63)
+  void play(clip,false,.92+Math.random()*.16,rival?.22/(1+distance*.28):.63)
+}
+type Impact='bauble'|'snowball'|'cane'|'fall'|'up'|'gear'|'land'|'pass'|'drum'
+const variations=new Map<Impact,number>()
+export function impact(kind:Impact,volume=1){
+  if(muted||!audio||document.hidden||volume<.025)return
+  const ctx=audio,t=ctx.currentTime
+  const variation=((variations.get(kind)??0)+1+Math.floor(Math.random()*2))%3
+  variations.set(kind,variation)
+  const pitch=[.85,1,1.15][variation]*(.96+Math.random()*.08)
+  function ping(hz:number,end:number,length:number,level:number,delay=0,wave:OscillatorType='sine'){
+    const tone=ctx.createOscillator(),env=ctx.createGain(),at=t+delay
+    tone.type=wave
+    tone.frequency.setValueAtTime(hz*pitch,at)
+    tone.frequency.exponentialRampToValueAtTime(end*pitch,at+length)
+    env.gain.setValueAtTime(0,at)
+    env.gain.linearRampToValueAtTime(level*volume,at+.005)
+    env.gain.exponentialRampToValueAtTime(.0001,at+length)
+    tone.connect(env).connect(ctx.destination);tone.start(at);tone.stop(at+length)
+  }
+  if(kind==='bauble'){ping(160,48,.29,.25);ping(1100,1060,.74,.085);ping(1640,1630,.4,.04)}
+  if(kind==='fall'){ping(1450,190,.41,.12);ping(112,48,.22,.24,.32)}
+  if(kind==='cane'){ping(510,160,.11,.23,0,'triangle');ping(230,115,.14,.18,.03)}
+  if(kind==='snowball')for(let i=0;i<9;i++)ping(280+Math.random()*400,65,.13,.06,i*.012,'triangle')
+  if(kind==='up'){ping(164,760,.31,.14);ping(370,170,.13,.09,.18)}
+  if(kind==='land')ping(136,38,.16,.16)
+  if(kind==='gear')for(let i=0;i<4;i++)ping(920+i*150,340,.05,.045,i*.028,'square')
+  if(kind==='drum')for(let i=0;i<12;i++)ping(220,64,.12,.065+.01*i,i*.055,'triangle')
+  if(kind==='pass'){
+    const src=ctx.createBufferSource(),env=ctx.createGain(),filter=ctx.createBiquadFilter()
+    src.buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.38),ctx.sampleRate)
+    const noise=src.buffer.getChannelData(0)
+    for(let i=0;i<noise.length;i++)noise[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/noise.length)
+    filter.type='bandpass';filter.frequency.setValueAtTime(1600*pitch,t)
+    filter.frequency.exponentialRampToValueAtTime(180,t+.38)
+    env.gain.value=volume*.3;src.connect(filter).connect(env).connect(ctx.destination);src.start()
+  }
 }
 const rivals=new Map<string,Voice>()
 export function voiceFor(id:string,cpu=false){
@@ -195,7 +233,7 @@ async function renderSpeech(text:string){
 function prepare(text:string){
   if(!api||muted||Date.now()<backoff)return
   if(!clips.has(text)){
-    if(clips.size>=30)clips.delete(clips.keys().next().value!)
+    if(clips.size>=48)clips.delete(clips.keys().next().value!)
     clips.set(text,renderSpeech(text))
   }
   return clips.get(text)
@@ -206,25 +244,19 @@ export async function speak(text:string){
   if(clip&&token===voice&&!muted)await play(clip,true)
 }
 const lines = {
+  won:['First place! Art teachers everywhere are furious.','Ugly, but quick!'],
   snow:['Direct hit! Free ice cream!','Snow delivery, signed for!'],
-  last:['Last place. Saving the surprise?','Even the snowman is cheering you on!'],
+  last:['Last! To be fair, it was drawn that way.','The snowman is judging you, and he has no legs.'],
   stretch:['Last stretch! The cocoa is getting cold!','Sprint! The ribbon is right there!'],
-  pace:['Those feet are working overtime!','Keep it up, the elves are watching!'],
+  pace:['Which class are you in? Asking for your art teacher.','Need a drawing teacher? Call me after the race.','Somewhere, a real {guess} is calling its lawyer.','Drawn with confidence. Not accuracy, but confidence.'],
   hit: [
-    'That left a snow print!',
-    'A very frosty welcome.',
-    'Someone rang the bell!',
-    'Shake off that icing!',
-    'A bump in the sleigh lane.',
-    'That was almost graceful!',
+    'That bauble had better outlines than you.',
+    'Bonk! That is one way to fix the proportions.',
+    'Even the snowball is better drawn.',
   ],
   start: [
-    'Hooves off the brakes!',
-    'Let the wobbling begin!',
-    'Run like the oven timer rang!',
-    'Make those crayons proud!',
-    'The sleigh can wait!',
-    'Off you trot!',
+    'Is that a {guess}? I beg to disagree.',
+    'Our judges were told it is a {guess}. They want proof.',
   ],
   pass: [
     'Gift wrapped that pass!',
@@ -243,12 +275,9 @@ const lines = {
     'A little festive traffic.',
   ],
   fall: [
-    'A quick floor inspection.',
-    'Mind the knees!',
-    'A snow angel in progress.',
-    'That was a bow, surely.',
-    'The ground says hello.',
-    'Shake off the crumbs!',
+    'Down it goes! Blame the artist.',
+    'The legs were only ever a suggestion.',
+    'Have you tried an eraser?',
   ],
   terrain: [
     'New ground, new rhythm!',
@@ -267,32 +296,45 @@ const lines = {
     'Match the gear to the ground!',
   ],
   finish: [
-    'Across the ribbon!',
-    'Cocoa all round!',
-    'You made the nice list.',
-    'Park those paws!',
-    'What a final wobble!',
-    'Pencils down, feet up!',
+    'A {guess}, allegedly, has finished!',
   ],
 }
 export type Cue=keyof typeof lines
-export function commentary(name:string){
-  const script=new Map<Cue,string>()
-  const cues:Cue[]=['start','hit','pass','fall','snow','last','terrain','stretch','finish','lost','wrong','pace']
-  for(const key of cues){
-    const choices=lines[key]
-    script.set(key,`${name}! ${choices[Math.floor(Math.random()*choices.length)]}`)
+function deck(name:string){
+  const script=new Map<Cue,string[]>()
+  for(const key of Object.keys(lines) as Cue[]){
+    const choices=lines[key].map(text=>text.replaceAll('{guess}',()=>name))
+    for(let i=choices.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1))
+      ;[choices[i],choices[j]]=[choices[j],choices[i]]
+    }
+    script.set(key,choices)
   }
+  return script
+}
+export function warmSpeech(name:string){
+  const script=deck(name)
+  const cues:Cue[]=['start','hit','pass','fall','snow','last','terrain','stretch','finish','won','lost','wrong','pace']
+  const queue=cues.flatMap(key=>script.get(key)!.slice(0,key==='start'?2:1))
   let next=0,stopped=false
   async function prime(){
-    while(!stopped&&next<cues.length)await prepare(script.get(cues[next++])!)
+    while(!stopped&&next<queue.length)await prepare(queue[next++])
   }
   void prime()
   void prime()
+  return ()=>{stopped=true}
+}
+export function commentary(c:Creature){
+  const script=deck(c.name)
+  const original=[...new Set(c.roasts??[])].filter(text=>!c.heard?.includes(text))
+  const stop=warmSpeech(c.name)
+  for(const text of original.slice(0,2))void prepare(text)
   return {
-    stop(){stopped=true},
+    stop,
     say(key:Cue){
-      const text=script.get(key)!
+      const text=(key==='pace'?original.shift():key==='fall'&&original.length>1?original.pop():undefined)
+        ??script.get(key)?.shift()??script.get('pace')?.shift()
+      if(!text)return
       void speak(text)
       return text
     }

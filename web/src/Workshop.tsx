@@ -4,7 +4,9 @@ import { api, fixtures, physics, request, sound, speak, silence, RateLimit, type
 import type { Art } from './Draw'
 import { HatchingToy } from './Toy'
 import { Recovery } from './Recovery'
-import { voiceFor,callOut,type Voice } from './game'
+import { voiceFor,callOut,warmSpeech,type Voice } from './game'
+import { VoiceNote } from './VoiceNote'
+import {pollClay} from './Sculpture'
 
 type Job = { key: string; style: string; world: string; call_id: string }
 type Entry = {
@@ -14,6 +16,7 @@ type Entry = {
   type: string
   job?: Job
   data?: {
+    image?:string
     round?: number
     legs?: number
     guesses?: { name: string; confidence: number }[]
@@ -54,12 +57,13 @@ async function train(
     if (signal.aborted) return
     for (const e of events) {
       if(e.type==='guess'&&!book.demo)book.call??=voiceFor(book.id)
-      if (e.type === 'roast') speak(e.text)
+      if (e.type === 'roast'||e.type==='decision')void speak(e.text)
       if (e.type === 'result') sound(e.data?.kept ? 'confirmation' : 'bong')
     }
     if(team[0]&&!team[0].call)team[0].call=book.call??={}
     if(!book.demo)for(const rival of team.slice(1))rival.call??=voiceFor(rival.name,true)
     book = { ...book, events: [...book.events, ...events], team }
+    if(team[0])team[0].heard=book.events.filter(e=>e.type==='roast').map(e=>e.text)
     update(book)
   }
   if (live)
@@ -142,11 +146,10 @@ export function Belt({ c, event }: { c: Creature; event?: Entry }) {
       const parts = rig.shapes()
       const g = ref.current.getContext('2d')!
       let tick = reduced ? flop.length : 0
-      function draw() {
-        tick++
-        const n = tick % (frames.length + flop.length || 1)
+      function drawPose(sequence:number[][],first=false) {
         if (event) {
-          const q = n < flop.length ? flop[n] : frames[n - flop.length]
+          const q=sequence[tick%sequence.length]
+          if(!q)return
           if (q.length !== rig.data.qpos.length) return
           rig.data.qpos.set(q)
           mj.mj_kinematics(rig.model, rig.data)
@@ -161,8 +164,8 @@ export function Belt({ c, event }: { c: Creature; event?: Entry }) {
         g.clearRect(0, 0, 300, 144)
         if (event) {
           g.fillStyle = '#25414a'
-          g.font = '20px Lilita'
-          g.fillText(n < flop.length ? 'First try' : 'Trained', 6, 23)
+          g.font = '32px Lilita'
+          g.fillText(first?'First try':'Trained', 6, 30)
           g.fillRect(18, 123, 264, 17)
           g.fillStyle = '#8fa6a1'
           for (let i = 0; i < 12; i++) g.fillRect(265 - i * 20 - ((tick * 4) % 20), 126, 8, 10)
@@ -192,8 +195,15 @@ export function Belt({ c, event }: { c: Creature; event?: Entry }) {
           }
         })
       }
+      function draw(){
+        tick++
+        drawPose(flop.length?flop:frames,!!flop.length)
+        if(flop.length){
+          g.save();g.translate(300,0);drawPose(frames);g.restore()
+        }
+      }
       draw()
-      if (!reduced) timer = window.setInterval(draw, 40)
+      if(!reduced)timer=window.setInterval(()=>{if(!document.hidden)draw()},60)
     })
     return () => {
       stop = true
@@ -203,14 +213,14 @@ export function Belt({ c, event }: { c: Creature; event?: Entry }) {
   }, [c, event])
   return (
     <canvas
-      width="300"
+      width={event?.data?.flop?.length?600:300}
       height="144"
       ref={ref}
       aria-label={event ? 'First attempt and trained gait' : 'Victory hop'}
     />
   )
 }
-function Trial({ entry, result, c, time }: { entry: Entry; result?: Entry; c?: Creature; time: number }) {
+function Trial({ entry, result, c, time,winner }: { entry: Entry; result?: Entry; c?: Creature; time: number;winner:boolean }) {
   const job = entry.job!,
     data = result?.data,
     curve = data?.curve ?? []
@@ -218,13 +228,13 @@ function Trial({ entry, result, c, time }: { entry: Entry; result?: Entry; c?: C
   const [binned, bin] = useState(false)
   const [replayed, replay] = useState(false)
   useEffect(() => {
-    if (!result || !c || data?.kept || matchMedia('(prefers-reduced-motion:reduce)').matches) return
+    if (!result || !c || winner || matchMedia('(prefers-reduced-motion:reduce)').matches) return
     const id = setTimeout(() => bin(true), 5600)
     return () => clearTimeout(id)
-  }, [result, c])
+  }, [result, c,winner])
   return (
     <div
-      className={'trial ' + (!result ? 'running' : data?.kept ? 'kept' : replayed ? 'replaying' : 'scrap')}
+      className={'trial ' + (!result ? 'running' : winner ? 'kept' : replayed ? 'replaying' : 'scrap')}
     >
       <div className="job">
         <b>MODAL JOB</b> {Math.max(0, (result?.t ?? time) - entry.t).toFixed(1)}s
@@ -263,7 +273,7 @@ function Trial({ entry, result, c, time }: { entry: Entry; result?: Entry; c?: C
               strokeWidth="3"
             />
           </svg>
-          {data?.kept && <b className="ribbon">WINNER</b>}
+          {winner && <b className="ribbon">WINNER</b>}
         </>
       ) : (
         <div className="working">
@@ -273,28 +283,88 @@ function Trial({ entry, result, c, time }: { entry: Entry; result?: Entry; c?: C
     </div>
   )
 }
+function Coach({speaking}:{speaking:boolean}){
+  return <svg className={'coach '+(speaking?'talking':'')} aria-label="Coach with a whistle" viewBox="0 0 90 90">
+    <path d="M5 87Q9 55 44 56T85 87" fill="#1c6959"/>
+    <path d="M25 58L54 82 65 56" stroke="#ffc456" strokeWidth="3" fill="none"/>
+    <circle cx="43" cy="39" r="29" fill="#f6bc88"/>
+    <path d="M17 41Q6 45 11 60Q16 75 32 73L44 83Q77 73 72 44Q56 60 44 48Q31 59 17 41" fill="#fff"/>
+    <path d="M13 29Q12 1 45 3L77 13 63 14 73 29" fill="#ce3441"/>
+    <circle cx="78" cy="14" r="8" fill="white"/>
+    <rect x="10" y="21" width="65" height="12" rx="6" fill="#fff"/>
+    {[32,55].map(x=><g key={x}><circle cx={x} cy="41" r="10" stroke="#492c24" strokeWidth="2" fill="#fff5dc"/><ellipse cx={x+1} cy="41" rx="3" ry="5" fill="#322f31"/></g>)}
+    <ellipse cx="44" cy="49" rx="8" ry="6" fill="#ec7954"/>
+    <g className="whistle"><path d="M44 60L69 56V65H44Z" fill="#e29131"/><circle cx="68" cy="63" r="10" fill="#ffc449" stroke="#925127" strokeWidth="2"/><rect x="65" y="57" width="7" height="4" rx="1" fill="#793e27"/></g>
+  </svg>
+}
+function Containers({events}:{events:Entry[]}){
+  const jobs=events.filter(e=>e.type==='modal_job')
+  const done=events.filter(e=>e.type==='result')
+  if(!jobs.length)return null
+  return <div className="containers">
+    <div>{jobs.map(e=>{
+      const returned=done.some(d=>d.job?.key===e.job?.key&&d.i>e.i)
+      return <i key={e.i} title={`${e.job?.style} / ${e.job?.world}: ${returned?'returned':'training'}`} className={returned?'lit':''}/>
+    })}</div>
+    <span>{jobs.length} containers &middot; {(168*done.length).toLocaleString('en-US')} attempts so far</span>
+  </div>
+}
+function Runoff({jobs,events,winners}:{jobs:Entry[];events:Entry[];winners:Map<string,Entry>}){
+  const world=jobs[0].job!.world
+  const group=jobs.filter(j=>j.job?.world===world)
+  const scores=group.map(j=>events.find(e=>e.type==='result'&&e.job?.key===j.job?.key&&e.i>j.i))
+  const max=Math.max(...scores.map(e=>e?.data?.distance??0),.001)
+  const pick=winners.get(world)
+  if(!scores.some(Boolean))return null
+  return <div className="runoff">
+    <strong>Evidence &middot; {world}</strong>
+    <div>{group.map((j,i)=>{
+      const m=scores[i]?.data?.distance
+      return <div key={j.i}><span>{j.job?.style}</span><i><b style={{width:`${Math.max(0,m??0)/max*100}%`}}/></i>{m==null?'...':`${m.toFixed(1)} m`}</div>
+    })}</div>
+    {pick&&<span><b>{scores.every(Boolean)?'Coach picks':'Leading'}: {pick.job?.style}.</b> {pick.data?.distance} m with {Math.round(100*(pick.data?.fall_rate??0))}% falls.</span>}
+  </div>
+}
 export function Notebook({ book, art, archive = false }: { book: Book; art: Art; archive?: boolean }) {
   const { events, team } = book
   const [time, set] = useState(0)
   const feed = useRef<HTMLDivElement>(null!)
   const last = events.at(-1)
+  const image=events.find(e=>e.type==='sculpture')?.data?.image
+  const [unveiling,reveal]=useState(false)
+  useEffect(()=>{
+    if(!image||archive)return
+    reveal(true)
+    const timer=setTimeout(()=>reveal(false),4200)
+    return ()=>clearTimeout(timer)
+  },[image,archive])
   useEffect(() => {
     if (!last || archive) return
     const start = Date.now()
     set(last.t)
-    feed.current.scrollTop = feed.current.scrollHeight
+    feed.current.scrollTop = unveiling?0:feed.current.scrollHeight
     const id = setInterval(() => set(last.t + (Date.now() - start) / (book.demo ? 1300 : 1000)), 150)
     return () => clearInterval(id)
-  }, [last, archive, book.demo])
+  }, [last, archive, book.demo,unveiling])
   const guess = events.find((e) => e.type === 'guess'),
-    roast = events.find((e) => e.type === 'roast')
+    roasts = events.filter((e) => e.type === 'roast')
+  const winners=new Map<string,Entry>()
+  for(const e of events)if(e.type==='result'&&e.data?.kept&&e.job)winners.set(e.job.world,e)
   const rounds: Entry[][] = []
   for (const e of events) {
-    if (e.type === 'modal_job' && rounds.at(-1)?.[0].type === 'modal_job') rounds.at(-1)!.push(e)
+    if (e.type === 'modal_job' && rounds.at(-1)?.[0].type === 'modal_job'&&rounds.at(-1)?.[0].job?.world===e.job?.world) rounds.at(-1)!.push(e)
     else if (['modal_job', 'decision', 'error'].includes(e.type)) rounds.push([e])
   }
   return (
+    <>
+    <Containers events={events}/>
     <div className="book" ref={feed}>
+      {image&&/^data:image\/(png|webp|jpe?g);base64,/.test(image)&&
+        <section className="unveil">
+          <img alt="Your doodle" src={art.doodle}/>
+          <strong>Your doodle, in clay</strong>
+          <figure><img alt="Clay sculpture" src={image}/><i/></figure>
+        </section>}
       <div className="reveal">
         {team[0]&&!archive?<Recovery fallback={<img src={art.doodle} alt="Your drawing"/>}><HatchingToy key={book.id} c={team[0]}/></Recovery>:<img src={art.doodle} alt="Your drawing" />}
         <div>
@@ -306,28 +376,31 @@ export function Notebook({ book, art, archive = false }: { book: Book; art: Art;
             </span>
           ))}
         </div>
-        {roast && <p>{roast.text}</p>}
+        {!!roasts.length&&<p>{roasts.map(e=><span key={e.i}>{e.text}<br/></span>)}</p>}
       </div>
       {rounds.map(([e, ...rest]) =>
         e.type === 'modal_job' ? (
-          <div className="jobs" key={e.i}>
+          <section key={e.i}><div className="jobs">
             {[e, ...rest].map((j) => (
               <Trial
                 key={j.i}
                 entry={j}
                 time={time}
+                winner={winners.get(j.job!.world)?.job?.key===j.job?.key}
                 c={team[0]}
                 result={events.find((r) => r.type === 'result' && r.i > j.i && j.job?.key === r.job?.key)}
               />
             ))}
-          </div>
+          </div><Runoff jobs={[e,...rest]} events={events} winners={winners}/></section>
         ) : (
           <div key={e.i} className="decision">
-            <b>{e.type === 'error' ? 'COACH UPDATE' : `DECISION ${e.data?.round ?? ''}`}</b> {e.text}
+            <Coach speaking={!archive&&e===last}/>
+            <b>{e.type === 'error' ? 'COACH UPDATE' : `DECISION ${e.data?.round ?? ''}`}<br/>{e.type==='decision'&&(e===rounds[0][0]?'Theory':'Next test')}</b> {e.text}
           </div>
         ),
       )}
-    </div>
+      {team.length===4&&new Set(team[0].gears.map(g=>g.label)).size<team[0].gears.length&&<p className="tuning">Same move, different tuning. Each gear learned its timing and push on its own surface.</p>}
+    </div></>
   )
 }
 function Correction({ count, demo, fix }: { count: number; demo: boolean; fix: (legs: number) => void }) {
@@ -368,12 +441,19 @@ export function Workshop({
   const [legs, correct] = useState<number>()
   const [attempt,again]=useState(0)
   const hatched=book.team[0]?.call
+  const guess=book.team[0]?.name??book.events.find(e=>e.type==='guess')?.data?.guesses?.[0]?.name
+  useEffect(()=>guess&&!book.demo?warmSpeech(guess):undefined,[guess,book.demo])
+  useEffect(()=>{
+    const stops=book.team.map(c=>pollClay(c))
+    return ()=>stops.forEach(stop=>stop?.())
+  },[book.team])
   useEffect(()=>{
     if(!hatched)return
     const handle=setTimeout(()=>callOut(hatched),800)
     return ()=>clearTimeout(handle)
   },[hatched])
   const [recorded,record]=useState(false)
+  const recording=useRef<Blob|undefined>(undefined)
   const resume=useRef<Book|undefined>(undefined)
   const count = book.events.find((e) => e.type === 'guess')?.data?.legs
   useEffect(() => {
@@ -402,6 +482,12 @@ export function Workshop({
     <section className="paper notebook pinned">
       <header>
         <h1>Coach's notebook</h1>
+        {book.events.length>0&&<button className="poke" aria-label="Poke your racer" onClick={e=>{
+          callOut(book.call,false,true)
+          sound('click')
+          if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
+            e.currentTarget.animate([{transform:'translateY(0)'},{transform:'translateY(-14px) rotate(-15deg)'},{transform:'translateY(0)'}],340)
+        }}><img alt="" src={art.doodle}/></button>}
         {(book.demo || interrupted) && live ? <button onClick={()=>{
           resume.current=interrupted&&book.id&&!book.demo?{...book,events:book.events.filter(e=>e.i>=0)}:undefined
           set(resume.current??{events:[],team:[],id:'',demo:false})
@@ -422,6 +508,10 @@ export function Workshop({
         legs != null && <b>My mistake! Recounting with {legs} legs...</b>
       )}
       <Notebook book={book} art={art} />
+      <VoiceNote keep={clip=>{
+        recording.current=clip
+        if(book.call)book.call.recorded=clip
+      }}/>
       {book.team.length === 4 ? (
         <footer>
           <strong>Your gears</strong>
@@ -430,7 +520,11 @@ export function Workshop({
               {i + 1}. {g.world} / {g.label}
             </span>
           ))}
-          <button onClick={() => ready(book)}>Race</button>
+          <button onClick={() => {
+            const call=book.team[0].call??={}
+            call.recorded=recording.current
+            ready(book)
+          }}>Race</button>
         </footer>
       ) : (
         <footer>

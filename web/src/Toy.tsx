@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { Racer } from './sim.js'
 import { physics, type Creature } from './game'
 import type { DoodleSkin } from './doodle-skin.js'
+import {useClay} from './Sculpture'
 
 export type Model = { r:Racer; skin:DoodleSkin|null; dispose:()=>void }
 export async function makeModel(c:Creature):Promise<Model> {
@@ -36,10 +37,11 @@ export function useModels(team:Creature[]) {
   return models
 }
 
-function Preview({model}:{model:Model}){
-  useFrame(()=>model.skin?.update())
+function Preview({model,c}:{model:Model;c:Creature}){
+  const skin=useClay(c,model.r)??model.skin
+  useFrame(()=>skin?.update())
   return <group rotation-x={-Math.PI/2} position-y={-model.r.meta.z0*.72}>
-    {model.skin&&<primitive object={model.skin.object3D} dispose={null}/>}
+    {skin&&<primitive object={skin.object3D} dispose={null}/>}
   </group>
 }
 
@@ -50,7 +52,7 @@ export function HatchingToy({c}:{c:Creature}){
   return <div className="hatchling" aria-label="Your drawing in 3D">
     <Canvas camera={{position:[1.55,.6,3.5],fov:35}} dpr={1} frameloop="demand">
       <ambientLight intensity={1.55}/><directionalLight position={[3,4,2]} intensity={2.1}/>
-      <Preview model={model}/>
+        <Preview model={model} c={c}/>
     </Canvas>
     <div className="egg"><i/><i/></div>
   </div>

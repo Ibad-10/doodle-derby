@@ -6,6 +6,7 @@ import type { Racer } from './sim.js'
 import type { Creature } from './game'
 import { Night } from './Night'
 import type { Model } from './Toy'
+import {useClay} from './Sculpture'
 import { lane } from './Snowplay'
 
 const half = Math.PI / 2
@@ -116,7 +117,7 @@ function Bib({ url, radius, length }: { url: string; radius: number; length: num
 }
 export function Clay({
   r,
-  skin,
+  skin:doodle,
   c,
   index,
   still,
@@ -132,6 +133,7 @@ export function Clay({
   const root = useRef<T.Group>(null!),
     body = useRef<T.Group>(null!)
   const shapes = useMemo(() => r.shapes(), [r])
+  const skin=useClay(c,r)??doodle
   const normal = useMemo(clayPrint, [])
   useEffect(() => () => normal.dispose(), [normal])
   const scarf = useRef<T.Mesh>(null!)

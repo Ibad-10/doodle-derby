@@ -22,6 +22,7 @@ export async function makeDoodleSkin(doodleDataUrl, plan, racer) {
     if (skin) skin.report.ms = +(now() - t0).toFixed(1)
     return skin
   } catch (e) {
+    try { console.warn('doodle-skin: no skin,', e) } catch (_) { /* no console */ }
     return null
   }
 }
@@ -170,7 +171,7 @@ function readDrawing(img) {
   const second = other ? other.c : mix(main, [0, 0, 0], 0.35)
 
   // close small gaps, fill what the strokes enclose (flood the outside, invert), keep the strokes themselves chunky
-  const rClose = 5, dInk = distanceTo(ink, W, H, 1)
+  const rClose = 3.5, dInk = distanceTo(ink, W, H, 1)
   const outside = new Uint8Array(n), stack = new Int32Array(n)
   let sp = 0
   const seed = (i) => { if (!outside[i] && dInk[i] > rClose) { outside[i] = 1; stack[sp++] = i } }
@@ -184,12 +185,30 @@ function readDrawing(img) {
     if (i < n - W) seed(i + W)
   }
   const dOut = distanceTo(outside, W, H, 1)
+  const filled = new Uint8Array(n), core = new Uint8Array(n)
   let inner = 0
-  for (let i = 0; i < n; i++) if (dOut[i] > rClose + 0.5 && dInk[i] > 4) inner++
-  const open = inner < 0.35 * inkCount // nothing much enclosed: a scribble or open lines
-  const thick = open ? 0.03 * L : 0.016 * L
+  for (let i = 0; i < n; i++) if (dOut[i] > rClose + 0.5) { filled[i] = 1; if (dInk[i] > 2.5) inner++ }
+  const open = inner < 0.12 * inkCount // nothing much enclosed: open lines or a scribble
+  if (open) {
+    // Open drawing: fill what the strokes nearly surround. A pixel is inside when ink lies ahead in at least 7 of 8 directions.
+    const count = new Uint8Array(n), hit = new Uint8Array(n)
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const o = dy * W + dx, up = o < 0
+      for (let k = 0; k < n; k++) {
+        const i = up ? k : n - 1 - k, x = (i % W) + dx, y = ((i / W) | 0) + dy
+        hit[i] = dInk[i] <= 1.5 || (x >= 0 && x < W && y >= 0 && y < H && hit[i + o]) ? 1 : 0
+        count[i] += hit[i]
+      }
+    }
+    for (let i = 0; i < n; i++) if (count[i] >= 7) filled[i] = 1
+  }
+  inner = 0
+  for (let i = 0; i < n; i++) if (filled[i] && dInk[i] > 2.5) { core[i] = 1; inner++ }
+  // strokes that enclose something stay as drawn; loose strokes (stick legs, whiskers, scribbles) are thickened
+  const thick = inner < 0.12 * inkCount ? 0.03 * L : 0.017 * L
+  const dCore = inner ? distanceTo(core, W, H, 1) : null
   const shape = new Uint8Array(n)
-  for (let i = 0; i < n; i++) if (dOut[i] > rClose + 0.5 || dInk[i] <= thick) shape[i] = 1
+  for (let i = 0; i < n; i++) if (filled[i] || dInk[i] <= 1.3 || (dInk[i] <= thick && (!dCore || dCore[i] > thick + 3))) shape[i] = 1
 
   // biggest piece plus the pieces that nearly touch it
   const label = new Int32Array(n), sizes = [0]
@@ -226,25 +245,69 @@ function readDrawing(img) {
   }
   if (area < 40) return null
 
-  // depth field: distance to the outline, lightly smoothed
+  // depth field: distance to the outline, lightly smoothed; and the plush body it implies
   const D = boxBlur(distanceTo(shape, W, H, 0), W, H, 1)
+  const B = balloon(D, W, H)
 
-  // texture: the strokes over a light tint of the main colour
-  const q = Math.min(512 / Math.max(W, H), 3), TW = Math.round(W * q), TH = Math.round(H * q)
+  // colours: a clear tint of the main colour for the faces, the main colour itself for the sides
   const hi = Math.max(main[0], main[1], main[2]), lo = Math.min(main[0], main[1], main[2])
-  const grey = hi < 70 && hi - lo < 0.3 * hi // black or grey ink has no tint of its own: use warm felt
-  const tint = grey ? [246, 235, 212] : mix(main, [255, 252, 244], 0.72)
-  const tex = canvas(TW, TH), tg = tex.getContext('2d')
-  tg.fillStyle = hex(tint)
-  tg.fillRect(0, 0, TW, TH)
-  const layer = canvas(TW, TH), lg = layer.getContext('2d', { willReadFrequently: true })
-  lg.drawImage(img, src[0], src[1], src[2], src[3], 0, 0, TW, TH)
-  const im = lg.getImageData(0, 0, TW, TH), p = im.data
-  for (let i = 0; i < p.length; i += 4) p[i + 3] = Math.round(255 * inkAt(p, i, bg))
-  lg.putImageData(im, 0, 0)
-  tg.drawImage(layer, 0, 0)
+  const grey = hi < 80 && hi - lo < 0.35 * hi // black or grey ink has no colour of its own: use warm felt
+  const tint = grey ? [226, 201, 158] : mix(main, [255, 250, 240], 0.48)
+  const edge = grey ? [112, 86, 60] : mix(main, [0, 0, 0], 0.06)
 
-  return { W, H, L, shape, D, bb, area, open, main, second, tint, tex }
+  // How much of the side colour each pixel gets: all of it where the body turns away steeply, and outside.
+  // The flat projection would smear the strokes into stripes down the sides, so the sides are one plain colour.
+  const side = new Float32Array(n)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x
+    if (!shape[i] || x < 1 || y < 1 || x > W - 2 || y > H - 2) { side[i] = 2; continue }
+    const gx = (B[i + 1] - B[i - 1]) * 0.5, gy = (B[i + W] - B[i - W]) * 0.5
+    side[i] = Math.min(2, Math.sqrt(gx * gx + gy * gy) / 1.4) // 1 at about 55 degrees
+  }
+  const sideSoft = boxBlur(side, W, H, 1)
+
+  // texture: the player's strokes over those colours
+  const q = Math.min(640 / Math.max(W, H), 4), TW = Math.round(W * q), TH = Math.round(H * q)
+  const tex = canvas(TW, TH), tg = tex.getContext('2d', { willReadFrequently: true })
+  tg.drawImage(img, src[0], src[1], src[2], src[3], 0, 0, TW, TH)
+  const im = tg.getImageData(0, 0, TW, TH), p = im.data
+  for (let j = 0, i = 0; j < TH; j++) {
+    const wy = (j + 0.5) / q
+    for (let k = 0; k < TW; k++, i += 4) {
+      const steep = sample(sideSoft, W, H, (k + 0.5) / q, wy)
+      const e = smooth((steep - 0.55) / 0.6), a = inkAt(p, i, bg) * (1 - smooth((steep - 0.85) / 0.6))
+      for (let c = 0; c < 3; c++) { const base = tint[c] + (edge[c] - tint[c]) * e; p[i + c] = base + (p[i + c] - base) * a }
+      p[i + 3] = 255
+    }
+  }
+  tg.putImageData(im, 0, 0)
+
+  return { W, H, L, shape, D, B, dInk, bb, area, open, grey, main, second, tint, edge, tex, img, src, bg }
+}
+
+/**
+ * Plush body of a silhouette: the union of the balls that fit inside it (centres on the ridge of the distance
+ * field). A round blob becomes a ball, a limb becomes a tube. Returns the half thickness in pixels.
+ */
+function balloon(D, W, H) {
+  const B = new Float32Array(W * H)
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x, r = D[i]
+    if (r < 1) continue
+    const gx = (D[i + 1] - D[i - 1]) * 0.5, gy = (D[i + W] - D[i - W]) * 0.5
+    if (gx * gx + gy * gy > 0.62 || ((x + y) & 1 && r > 4)) continue // only ridge pixels carry a ball
+    const r2 = r * r, R = Math.ceil(r)
+    const ya = Math.max(0, y - R), yb = Math.min(H - 1, y + R), xa = Math.max(0, x - R), xb = Math.min(W - 1, x + R)
+    for (let yy = ya; yy <= yb; yy++) {
+      const v0 = r2 - (yy - y) * (yy - y)
+      for (let xx = xa, j = yy * W + xa; xx <= xb; xx++, j++) {
+        const v = v0 - (xx - x) * (xx - x)
+        if (v > B[j]) B[j] = v
+      }
+    }
+  }
+  for (let i = 0; i < B.length; i++) B[i] = Math.sqrt(B[i])
+  return B
 }
 
 // ---------------------------------------------------------------- inflate
@@ -296,19 +359,18 @@ function inflate(art, wantTris = 4400) {
         if (m > 0.8 * c) { x = sx + ((x - sx) * 0.8 * c) / m; y = sy + ((y - sy) * 0.8 * c) / m }
       }
     } else if (ang[id] === 8) {
-      Hh[id] = Math.max(sample(D, W, H, x, y) - 0.5, 0.3 * c)
-      if (Hh[id] > dMax) dMax = Hh[id]
+      // plush: as deep as the body is wide here, and never thinner than the distance to the outline
+      Hh[id] = Math.max(sample(art.B, W, H, x, y), 0.8 * (sample(D, W, H, x, y) - 0.5), 0.35 * c)
     }
     X[id] = x; Y[id] = y
   }
-  // round profile: a quarter circle rising from the outline, flat once deeper than R
-  const R = clamp(dMax, 2 * c, 0.13 * art.L), T = 0.62 * R
-  for (let id = 0; id < N; id++) if (ang[id] === 8) { const u = 1 - Math.min(Hh[id] / R, 1); Hh[id] = T * Math.sqrt(1 - u * u) }
   const tmp = new Float32Array(N)
   for (let pass = 0; pass < 2; pass++) {
     for (let id = 0; id < N; id++) if (ang[id] === 8) tmp[id] = 0.5 * Hh[id] + 0.125 * (Hh[id - 1] + Hh[id + 1] + Hh[id - nx] + Hh[id + nx])
     for (let id = 0; id < N; id++) if (ang[id] === 8) Hh[id] = tmp[id]
   }
+  let T = 1e-3
+  for (let id = 0; id < N; id++) if (Hh[id] > T) T = Hh[id]
 
   // compact: outline vertices once, inner vertices twice (front, back)
   const front = new Int32Array(N).fill(-1), back = new Int32Array(N).fill(-1)
@@ -386,19 +448,28 @@ function describe(racer, rest) {
   return { nb, parts, all, torso, legs, chain, radius: main ? main.radius : 0.15 }
 }
 
-/** Plain clay legs for every physics leg, as one skinned mesh in the rest pose. */
-function clayLegs(body, rest, colA, colB) {
+/** Plain clay legs for the physics legs in `bodies` (all when null), as one skinned mesh in the rest pose. */
+function clayLegs(body, rest, colA, colB, bodies, tuck) {
   const pos = [], nor = [], col = [], idx = [], bone = []
   const m = new THREE.Matrix4(), up = new THREE.Matrix4().makeRotationX(Math.PI / 2)
   for (const s of body.parts) {
-    if (s.body < 2) continue
+    if (s.body < 2 || (bodies && !bodies.has(s.body))) continue
     const ball = s.kind === 'sphere'
-    const R = ball ? Math.max(0.065, s.radius * 1.3) : Math.max(0.05, s.radius * 1.4)
+    const R = ball ? clamp(s.radius * 0.85, 0.045, 0.075) : clamp(s.radius, 0.032, 0.05)
     const geo = ball ? new THREE.SphereGeometry(R, 12, 8) : new THREE.CapsuleGeometry(R, 2 * s.halfLength, 4, 10)
     const e = rest.gmat, k = 9 * s.geom, p = rest.gpos, g = 3 * s.geom
     m.set(e[k], e[k + 1], e[k + 2], p[g], e[k + 3], e[k + 4], e[k + 5], p[g + 1], e[k + 6], e[k + 7], e[k + 8], p[g + 2], 0, 0, 0, 1)
     geo.applyMatrix4(up).applyMatrix4(m)
     const base = pos.length / 3, P = geo.attributes.position, Nn = geo.attributes.normal, c = ball ? colB : colA
+    if (tuck) {
+      // flat legs in the middle of the cushion: they show only where they come out underneath
+      const cy = p[g + 1], side = Math.sign(cy)
+      for (let i = 0; i < P.count; i++) {
+        P.setY(i, side * tuck + 0.5 * (P.getY(i) - cy))
+        const nx = Nn.getX(i), ny = Nn.getY(i) * 2, nz = Nn.getZ(i), l = Math.hypot(nx, ny, nz) || 1
+        Nn.setXYZ(i, nx / l, ny / l, nz / l)
+      }
+    }
     for (let i = 0; i < P.count; i++) {
       pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(Nn.getX(i), Nn.getY(i), Nn.getZ(i))
       col.push(c.r, c.g, c.b); bone.push(s.body, 0, 0, 0)
@@ -437,6 +508,146 @@ function facesLeft(art, legless) {
   return score < -0.1
 }
 
+/**
+ * Drawn legs and wheels: the pieces hanging below the hip line (the lowest wide row of the silhouette).
+ * Tall narrow pieces that reach the bottom are legs; short wide ones are wheels.
+ */
+function findLegs(art) {
+  const { W, shape, bb } = art
+  const dw = bb.x1 - bb.x0 + 1, dh = bb.y1 - bb.y0 + 1
+  let yHip = -1
+  for (let y = bb.y1; y >= bb.y0 && yHip < 0; y--) {
+    let run = 0, best = 0
+    for (let x = bb.x0; x <= bb.x1 + 1; x++) {
+      if (x <= bb.x1 && shape[y * W + x]) run++
+      else { if (run > best) best = run; run = 0 }
+    }
+    if (best > 0.36 * dw) yHip = y
+  }
+  const out = { yHip: yHip < 0 ? bb.y1 : yHip, legH: 0, legs: [], wheels: [] }
+  const legH = bb.y1 - out.yHip
+  if (yHip < 0 || legH < 6 || legH < 0.1 * dh) return out
+  out.legH = legH
+  const seen = new Uint8Array(W * legH), stack = []
+  const at = (x, y) => (y - yHip - 1) * W + x
+  for (let y0 = yHip + 1; y0 <= Math.min(yHip + 2, bb.y1); y0++) for (let x0 = bb.x0; x0 <= bb.x1; x0++) {
+    if (!shape[y0 * W + x0] || seen[at(x0, y0)]) continue
+    const lo = new Int16Array(legH).fill(W), hi = new Int16Array(legH).fill(-1)
+    let area = 0, bottom = y0
+    seen[at(x0, y0)] = 1
+    stack.push(x0, y0)
+    while (stack.length) {
+      const py = stack.pop(), px = stack.pop(), r = py - yHip - 1
+      area++
+      if (px < lo[r]) lo[r] = px
+      if (px > hi[r]) hi[r] = px
+      if (py > bottom) bottom = py
+      for (let d = 0; d < 4; d++) {
+        const qx = px + (d === 0 ? 1 : d === 1 ? -1 : 0), qy = py + (d === 2 ? 1 : d === 3 ? -1 : 0)
+        if (qx < bb.x0 || qx > bb.x1 || qy <= yHip || qy > bb.y1 || !shape[qy * W + qx] || seen[at(qx, qy)]) continue
+        seen[at(qx, qy)] = 1
+        stack.push(qx, qy)
+      }
+    }
+    const height = bottom - yHip, width = area / height
+    let sum = 0
+    for (let r = 0; r < height; r++) sum += (lo[r] + hi[r] + 1) / 2
+    const piece = { lo, hi, height, bottom, width, cx: sum / height }
+    if (height >= 0.45 * legH && bottom >= bb.y1 - 0.4 * legH && height >= 1.15 * width) out.legs.push(piece)
+    else if (height >= 0.3 * legH && width >= 0.08 * dw && height < 1.15 * width) out.wheels.push(piece)
+  }
+  return out
+}
+
+/** Circles for the wheel pieces: fitted to the arc below the body, kept when ink runs round most of the rim. */
+function fitWheels(art, found) {
+  const out = [], dw = art.bb.x1 - art.bb.x0 + 1
+  for (const p of found.wheels) {
+    const est = []
+    for (let r = 0; r < p.height; r++) {
+      const t = p.height - r - 0.5, hw = (p.hi[r] - p.lo[r] + 1) / 2
+      if (t >= 0.25 * p.height && p.hi[r] >= p.lo[r]) est.push((hw * hw + t * t) / (2 * t))
+    }
+    if (est.length < 2) continue
+    est.sort((a, b) => a - b)
+    const r = est[est.length >> 1], cx = p.cx, cy = p.bottom + 1 - r
+    if (r < 0.04 * dw || r > 0.32 * dw) continue
+    let on = 0
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2
+      if (sample(art.dInk, art.W, art.H, cx + (r - 2) * Math.cos(a), cy + (r - 2) * Math.sin(a)) < 3.2) on++
+    }
+    if (on >= 16) out.push({ cx, cy, r })
+  }
+  return out
+}
+
+/**
+ * Wheel discs as one geometry: a rounded tyre on each side of the body per wheel, each wheel on its own bone.
+ * The faces show the drawn wheel, cut from the drawing into a small atlas.
+ */
+function wheelDiscs(art, wheels, sgn, firstBone) {
+  const n = wheels.length, tile = 128, zoom = 1.12
+  const atlas = canvas(n * tile, tile), g = atlas.getContext('2d', { willReadFrequently: true })
+  const k = art.src[2] / art.W // source pixels per working pixel
+  wheels.forEach((w, i) => {
+    const half = zoom * w.r * k
+    g.drawImage(art.img, art.src[0] + w.cx * k - half, art.src[1] + w.cy * k - half, 2 * half, 2 * half, i * tile, 0, tile, tile)
+  })
+  const im = g.getImageData(0, 0, n * tile, tile), p = im.data
+  // tyre colour: the ink found along the drawn rim; kept as a plain patch in the corner of each tile
+  const tyre = wheels.map((w, i) => {
+    const sum = [0, 0, 0]
+    let cnt = 0
+    for (let a = 0; a < 48; a++) for (const f of [0.78, 0.84, 0.9]) {
+      const x = Math.round(i * tile + tile / 2 + ((f * tile) / (2 * zoom)) * Math.cos(a * 0.1309)), y = Math.round(tile / 2 + ((f * tile) / (2 * zoom)) * Math.sin(a * 0.1309))
+      const j = 4 * (y * n * tile + x)
+      if (inkAt(p, j, art.bg) > 0.6) { sum[0] += p[j]; sum[1] += p[j + 1]; sum[2] += p[j + 2]; cnt++ }
+    }
+    return cnt ? sum.map((v) => v / cnt) : mix(art.main, [0, 0, 0], 0.3)
+  })
+  for (let i = 0; i < p.length; i += 4) {
+    const a = inkAt(p, i, art.bg)
+    for (let c = 0; c < 3; c++) p[i + c] = art.tint[c] + (p[i + c] - art.tint[c]) * a
+    p[i + 3] = 255
+  }
+  g.putImageData(im, 0, 0)
+  tyre.forEach((c, i) => { g.fillStyle = hex(c); g.fillRect(i * tile, 0, 10, 10) })
+
+  const pos = [], nor = [], uv = [], idx = [], bone = []
+  wheels.forEach((w, i) => {
+    const R = w.radius, half = clamp(0.38 * R, 0.045, 0.13), b = 0.45 * half
+    const profile = [[0.001, -half], [R - b, -half], [R, -half + b], [R, half - b], [R - b, half], [0.001, half]].map(([x, y]) => new THREE.Vector2(x, y))
+    for (const side of [-1, 1]) {
+      const geo = new THREE.LatheGeometry(profile, 22) // its axis is y: the axle
+      const P = geo.attributes.position, Nn = geo.attributes.normal, base = pos.length / 3
+      for (let v = 0; v < P.count; v++) {
+        const x = P.getX(v), y = P.getY(v), z = P.getZ(v)
+        pos.push(w.x + x, side * (w.out - half) + y, w.z + z)
+        nor.push(Nn.getX(v), Nn.getY(v), Nn.getZ(v))
+        // the tread takes the tyre colour, the faces the drawn wheel
+        const tread = v % profile.length === 2 || v % profile.length === 3
+        if (tread) uv.push((i + 5 / tile) / n, 1 - 5 / tile)
+        else uv.push((i + 0.5 + (sgn * x) / (2 * zoom * R)) / n, 0.5 + z / (2 * zoom * R))
+        bone.push(firstBone + i, 0, 0, 0)
+      }
+      const ix = geo.index.array
+      for (let v = 0; v < ix.length; v++) idx.push(base + ix[v])
+      geo.dispose()
+    }
+  })
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(bone, 4))
+  const wts = new Float32Array((pos.length / 3) * 4)
+  for (let i = 0; i < wts.length; i += 4) wts[i] = 1
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4))
+  geo.setIndex(idx)
+  return { geo, atlas }
+}
+
 // ---------------------------------------------------------------- bind
 
 function bind(art, plan, racer) {
@@ -447,61 +658,154 @@ function bind(art, plan, racer) {
   if (!mesh) return null
   const { vx, vy, vh } = mesh, nv = vx.length
   const legless = !body.legs.length
-  const mirror = facesLeft(art, legless)
-  const dw = art.bb.x1 - art.bb.x0 + 1, dh = art.bb.y1 - art.bb.y0 + 1
-  const pcx = (art.bb.x0 + art.bb.x1 + 1) / 2, pBottom = art.bb.y1 + 1
-
-  // where the drawing sits: metres per pixel, centre x, bottom z
-  let s, cx, zBottom
+  const mirror = facesLeft(art, legless), sgn = mirror ? -1 : 1
+  const bb = art.bb, dw = bb.x1 - bb.x0 + 1, dh = bb.y1 - bb.y0 + 1
+  const pcx = (bb.x0 + bb.x1 + 1) / 2, pBottom = bb.y1 + 1
   const ground = body.all.z0
-  if (legless) {
-    s = (1.06 * (body.all.x1 - body.all.x0)) / dw
-    if (dh * s > 1.25) s = 1.25 / dh
-    cx = (body.all.x0 + body.all.x1) / 2
-    zBottom = ground
-  } else {
-    const hipZ = body.legs.reduce((a, l) => a + l.hip[2], 0) / body.legs.length
-    const zLow = hipZ - 0.5 * (hipZ - ground)
-    const zw = body.torso.x1 - body.torso.x0, zh = body.torso.z1 - zLow
-    s = 1.12 * Math.min(zw / dw, zh / dh)
-    cx = (body.torso.x0 + body.torso.x1) / 2
-    zBottom = zLow
-  }
-  const depth = clamp(mesh.T * s, 0.055, clamp(0.85 * body.radius, 0.07, 0.17)) / mesh.T // metres of half thickness per pixel
-
   const pos = new Float32Array(3 * nv), uv = new Float32Array(2 * nv)
-  for (let v = 0; v < nv; v++) {
-    pos[3 * v] = cx + (mirror ? -1 : 1) * (vx[v] - pcx) * s
-    pos[3 * v + 1] = vh[v] * depth
-    pos[3 * v + 2] = zBottom + (pBottom - vy[v]) * s
-    uv[2 * v] = vx[v] / art.W
-    uv[2 * v + 1] = 1 - vy[v] / art.H
+  const skinIndex = new Uint16Array(4 * nv), skinWeight = new Float32Array(4 * nv)
+  const weigh = (v, b0, w0, b1 = 0, w1 = 0, b2 = 0, w2 = 0) => {
+    skinIndex[4 * v] = b0; skinIndex[4 * v + 1] = b1; skinIndex[4 * v + 2] = b2
+    skinWeight[4 * v] = w0; skinWeight[4 * v + 1] = w1; skinWeight[4 * v + 2] = w2
   }
+  // Depth, in metres of half thickness per pixel. A balloon would be as deep as it is wide (factor s); the body
+  // should be about as deep as the physics torso, and a compact drawing at least 55% as deep as it is tall.
+  const compact = art.area > 0.42 * dw * dh
+  const thickness = (s) => {
+    const natural = mesh.T * s
+    const want = Math.max(body.radius, compact ? 0.275 * dh * s : 0, Math.min(natural, 1.7 * body.radius))
+    return clamp(Math.min(want, 0.45), 0.5 * natural, 3 * natural) / mesh.T
+  }
+  const mass = 1.05 / Math.sqrt(dw * dh) // metres per pixel that give every toy a similar visual size
+  let mode, s, cx, clay = null, tuck = null, spine = null, rolling = []
+  const debug = { box: body.all, dw, dh }
+
+  if (legless) {
+    mode = 'chain'
+    s = Math.min((1.06 * (body.all.x1 - body.all.x0)) / dw, 1.25 / dh, 1.3 * mass)
+    cx = (body.all.x0 + body.all.x1) / 2
+    const depth = thickness(s)
+    const ch = body.chain && body.chain.length > 1 ? body.chain : null
+    const x1 = ch ? rest.xpos[3 * ch[0]] : 0, seg = ch ? Math.abs(rest.xpos[3 * ch[1]] - x1) || 0.2 : 1
+    // a tall drawing would crumple when the chain arches, so part of it rides a steady extra bone: the chain's average
+    const stiff = clamp((dh * s - 0.3) / 0.7, 0, 0.6), mid = body.nb
+    spine = ch
+    for (let v = 0; v < nv; v++) {
+      const x = cx + sgn * (vx[v] - pcx) * s
+      pos[3 * v] = x; pos[3 * v + 1] = vh[v] * depth; pos[3 * v + 2] = ground + (pBottom - vy[v]) * s
+      if (!ch) { weigh(v, 1, 1); continue }
+      const u = clamp((x1 - seg / 2 - x) / seg, 0, ch.length - 1.001), k = Math.floor(u), f = smooth(u - k)
+      weigh(v, ch[k], (1 - stiff) * (1 - f), ch[k + 1], (1 - stiff) * f, mid, stiff)
+    }
+  } else {
+    const hipZ = body.legs.reduce((a, l) => a + l.hip[2], 0) / body.legs.length, legLen = Math.max(0.05, hipZ - ground)
+    const found = findLegs(art), yHip = found.yHip
+    const brief = (l) => [l.cx | 0, l.height, +l.width.toFixed(1)]
+    Object.assign(debug, { yHip, legH: found.legH, legs: found.legs.map(brief), wheels: found.wheels.map(brief), hipZ, legLen })
+    // physics legs by station, front first; within a station left (+y) first
+    const stations = []
+    for (const l of body.legs) {
+      let st = stations.find((q) => Math.abs(q.x - l.hip[0]) < 0.02)
+      if (!st) stations.push((st = { x: l.hip[0], legs: [] }))
+      st.legs.push(l)
+    }
+    stations.sort((p, q) => q.x - p.x)
+    stations.forEach((st) => st.legs.sort((p, q) => q.hip[1] - p.hip[1]))
+    const G = stations.length, stationX = stations.reduce((a, st) => a + st.x, 0) / G
+    const fwd = (piece) => sgn * (piece.cx - pcx) // pixels ahead of the drawing's centre
+    // drawn pieces into G groups, front first, cut at the widest gaps
+    const group = (pieces) => {
+      if (pieces.length < G) return null
+      const sorted = [...pieces].sort((p, q) => fwd(q) - fwd(p))
+      const cuts = sorted.slice(1).map((p, i) => [fwd(sorted[i]) - fwd(p), i + 1]).sort((p, q) => q[0] - p[0]).slice(0, G - 1).map((c) => c[1]).sort((p, q) => p - q)
+      const groups = []
+      let from = 0
+      for (const c of [...cuts, sorted.length]) { groups.push(sorted.slice(from, c)); from = c }
+      return groups
+    }
+    const centre = (grp) => grp.reduce((a, p) => a + fwd(p), 0) / grp.length
+    // line the groups up with the stations: scale to their spread when it is close to the wanted size, then centre
+    const lineUp = (groups, s0, lo, hi) => {
+      let sc = s0
+      if (G > 1) { const span = centre(groups[0]) - centre(groups[G - 1]); if (span > 2) sc = clamp((stations[0].x - stations[G - 1].x) / span, lo * s0, hi * s0) }
+      return [sc, stationX - sc * (groups.reduce((a, g) => a + centre(g), 0) / G)]
+    }
+
+    let legGroups = group(found.legs)
+    if (legGroups) {
+      const bodyPx = yHip - bb.y0 + 1
+      const a = (body.all.x1 - body.all.x0) / dw, b = (body.all.z1 - hipZ) / bodyPx
+      const s0 = Math.max(Math.min(Math.max(a, b), 1.3 * Math.min(a, b)), Math.min(mass, 2 * Math.min(a, b)))
+      const longest = Math.max(...found.legs.map((l) => l.height));
+      [s, cx] = lineUp(legGroups, clamp(legLen / (1.7 * longest), s0, 1.5 * s0), 0.8, 1.35)
+      const bound = []
+      legGroups.forEach((grp, g) => grp.forEach((piece, i) => {
+        const leg = stations[g].legs[i]
+        if (leg) bound.push({ piece, leg, dx: stations[g].x - (cx + s * centre(grp)), side: Math.sign(leg.hip[1]) || (i ? -1 : 1), stretch: legLen / (piece.height * s) })
+      }))
+      debug.bound = bound.map((q) => [+q.stretch.toFixed(2), +q.dx.toFixed(2)]); debug.s = s
+      if (bound.some((q) => q.stretch > 3 || q.stretch < 0.4 || Math.abs(q.dx) > 0.7 * legLen)) legGroups = null
+      else {
+        mode = 'legs'
+        const depth = thickness(s), band = Math.max(2, 0.14 * found.legH), tol = 2 * mesh.cell + 2
+        const out = 0.7 * Math.abs(body.legs[0].hip[1]) // sideways, so the legs are not flat against the body
+        for (let v = 0; v < nv; v++) {
+          const X = vx[v], Y = vy[v]
+          let x = cx + sgn * (X - pcx) * s, y = vh[v] * depth, z
+          let L = null, f = 0
+          if (Y > yHip - band) {
+            let near = 1e9
+            for (const q of bound) {
+              const r = clamp(Math.round(Y) - yHip - 1, 0, q.piece.height - 1), lo = q.piece.lo[r], hi = q.piece.hi[r] + 1
+              const d = X < lo ? lo - X : X > hi ? X - hi : 0
+              if (d < near) { near = d; L = q }
+            }
+            if (near > tol) L = null
+            else f = smooth((Y - (yHip - band)) / (2 * band))
+          }
+          if (Y <= yHip) z = hipZ + (yHip - Y) * s
+          else if (L) z = hipZ - Math.min(1, (Y - yHip) / L.piece.height) * (hipZ - ground)
+          else z = Math.max(ground + 0.02, hipZ - (Y - yHip) * s)
+          if (L) {
+            x += f * L.dx; y += f * L.side * out
+            const knee = smooth((clamp((Y - yHip) / L.piece.height, 0, 1) - 0.38) / 0.24)
+            weigh(v, 1, 1 - f, L.leg.upper, f * (1 - knee), L.leg.lower, f * knee)
+          } else weigh(v, 1, 1)
+          pos[3 * v] = x; pos[3 * v + 1] = y; pos[3 * v + 2] = z
+        }
+        clay = new Set() // the drawn legs are the legs: no clay ones beside them
+      }
+    }
+    if (!legGroups) {
+      // the drawing rides the torso; clay legs run underneath. Wheels sit over the legs.
+      mode = 'rigid'
+      const wheels = group(found.wheels)
+      const stub = wheels ? clamp(0.3 * legLen, 0.07, 0.2) : clamp(0.45 * legLen, 0.1, 0.32)
+      const a = (body.all.x1 - body.all.x0) / dw, b = (body.all.z1 - ground - stub) / dh
+      s = Math.max(Math.min(Math.max(a, b), 1.6 * Math.min(a, b)), Math.min(mass, 2.2 * Math.min(a, b)))
+      cx = (body.all.x0 + body.all.x1) / 2
+      if (wheels) { [s, cx] = lineUp(wheels, s, 0.75, 1.35); mode = 'wheels' }
+      const zBottom = Math.max(ground + stub, rest.xpos[5] + 0.5 * body.radius - dh * s), depth = thickness(s)
+      // tuck the clay legs inside the cushion, so they come out from underneath and never cover the drawing
+      tuck = Math.min(0.3 * mesh.T * depth, 0.045)
+      for (let v = 0; v < nv; v++) {
+        pos[3 * v] = cx + sgn * (vx[v] - pcx) * s; pos[3 * v + 1] = vh[v] * depth; pos[3 * v + 2] = zBottom + (pBottom - vy[v]) * s
+        weigh(v, 1, 1)
+      }
+      // drawn wheels become fat discs on both sides of the body, and roll
+      if (wheels) rolling = fitWheels(art, found).map((d) => ({ ...d, x: cx + sgn * (d.cx - pcx) * s, z: zBottom + (pBottom - d.cy) * s, radius: d.r * s, out: 0.9 * mesh.T * depth + 0.03, angle: 0 }))
+    }
+  }
+  for (let v = 0; v < nv; v++) { uv[2 * v] = vx[v] / art.W; uv[2 * v + 1] = 1 - vy[v] / art.H }
+
   const { tris, front, back } = mesh, index = new Uint32Array(2 * tris.length)
   for (let t = 0; t < tris.length; t += 3) {
     let a = tris[t], b = tris[t + 1], c = tris[t + 2]
-    const A = 3 * front[a], B = 3 * front[b], C = 3 * front[c]
-    // a front triangle must face +y
-    const ny = (pos[B + 2] - pos[A + 2]) * (pos[C] - pos[A]) - (pos[B] - pos[A]) * (pos[C + 2] - pos[A + 2])
-    if (ny < 0) { const x = b; b = c; c = x }
+    // a front triangle must face +y; decided in the flat drawing so that warped legs keep their winding
+    const ny = sgn * ((vy[front[b]] - vy[front[a]]) * (vx[front[c]] - vx[front[a]]) - (vx[front[b]] - vx[front[a]]) * (vy[front[c]] - vy[front[a]]))
+    if (ny > 0) { const x = b; b = c; c = x }
     index[2 * t] = front[a]; index[2 * t + 1] = front[b]; index[2 * t + 2] = front[c]
     index[2 * t + 3] = back[a]; index[2 * t + 4] = back[c]; index[2 * t + 5] = back[b]
-  }
-
-  // weights
-  const skinIndex = new Uint16Array(4 * nv), skinWeight = new Float32Array(4 * nv)
-  if (legless && body.chain && body.chain.length > 1) {
-    const ch = body.chain, x1 = rest.xpos[3 * ch[0]], seg = Math.abs(rest.xpos[3 * ch[1]] - x1) || 0.2, band = 0.35
-    for (let v = 0; v < nv; v++) {
-      const u = clamp((x1 - pos[3 * v]) / seg, 0, ch.length - 1e-3), k = Math.floor(u), f = u - k
-      let o = k, wb = 0
-      if (f < band && k > 0) { o = k - 1; wb = 0.5 * (1 - smooth(f / band)) }
-      else if (1 - f < band && k < ch.length - 1) { o = k + 1; wb = 0.5 * (1 - smooth((1 - f) / band)) }
-      skinIndex[4 * v] = ch[k]; skinIndex[4 * v + 1] = ch[o]
-      skinWeight[4 * v] = 1 - wb; skinWeight[4 * v + 1] = wb
-    }
-  } else {
-    for (let v = 0; v < nv; v++) { skinIndex[4 * v] = 1; skinWeight[4 * v] = 1 }
   }
 
   const geo = new THREE.BufferGeometry()
@@ -524,6 +828,28 @@ function bind(art, plan, racer) {
     if (b) bodyMatrix(rest.xpos, rest.xquat, b, m, q, p)
     restM.push(m); restInv.push(m.clone().invert())
   }
+  // the steady bone of a legless body: centre of the chain, pointing from tail to head
+  const mean = new THREE.Vector3(), aim = new THREE.Vector3(), aim0 = new THREE.Vector3()
+  const average = (xpos) => {
+    const a = 3 * spine[0], z = 3 * spine[spine.length - 1]
+    mean.set(0, 0, 0)
+    for (const b of spine) { mean.x += xpos[3 * b]; mean.y += xpos[3 * b + 1]; mean.z += xpos[3 * b + 2] }
+    mean.multiplyScalar(1 / spine.length)
+    aim.set(xpos[a] - xpos[z], xpos[a + 1] - xpos[z + 1], xpos[a + 2] - xpos[z + 2]).normalize()
+  }
+  if (spine) {
+    average(rest.xpos)
+    aim0.copy(aim)
+    const m = new THREE.Matrix4().makeTranslation(mean.x, mean.y, mean.z)
+    restM.push(m); restInv.push(m.clone().invert())
+  }
+  // one bone per wheel: it rides the torso and turns about its axle
+  const firstWheel = restM.length
+  for (const w of rolling) {
+    const m = new THREE.Matrix4().makeTranslation(w.x, 0, w.z)
+    w.local = restInv[1].clone().multiply(m)
+    restM.push(m); restInv.push(m.clone().invert())
+  }
   const bones = restM.map((m) => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorld.copy(m); return b })
   const skeleton = new THREE.Skeleton(bones, restInv)
   const object3D = new THREE.Group()
@@ -538,23 +864,52 @@ function bind(art, plan, racer) {
     meshes.push(m)
   }
   add(geo, felt)
-  let mode = legless ? 'chain' : 'rigid'
-  if (!legless) {
+  if (!legless && (!clay || clay.size)) {
     const col = (c) => new THREE.Color(hex(c))
-    const legGeo = clayLegs(body, rest, col(art.main), col(art.second))
+    // slim legs in the drawing's own colour, feet a shade darker
+    const legGeo = clayLegs(body, rest, col(art.grey ? art.edge : mix(art.main, art.tint, 0.2)), col(mix(art.grey ? art.edge : art.main, [0, 0, 0], 0.22)), clay, tuck)
     if (legGeo) {
-      const clay = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 })
-      materials.push(clay)
-      add(legGeo, clay)
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 })
+      materials.push(mat)
+      add(legGeo, mat)
     }
   }
 
+  let wheelMap = null
+  if (rolling.length) {
+    const { geo: discs, atlas } = wheelDiscs(art, rolling, sgn, firstWheel)
+    wheelMap = new THREE.CanvasTexture(atlas)
+    wheelMap.colorSpace = THREE.SRGBColorSpace
+    const rubber = new THREE.MeshStandardMaterial({ map: wheelMap, roughness: 0.85, metalness: 0, side: THREE.DoubleSide })
+    materials.push(rubber)
+    add(discs, rubber)
+  }
+
   const data = racer.data, nb = body.nb
+  const torso = new THREE.Matrix4(), turn = new THREE.Matrix4()
+  let lastX = data.xpos[3]
   function update() {
     try {
       object3D.updateWorldMatrix(true, false)
       const W0 = object3D.matrixWorld, xpos = data.xpos, xquat = data.xquat
       for (let b = 1; b < nb; b++) bones[b].matrixWorld.multiplyMatrices(W0, bodyMatrix(xpos, xquat, b, tmp, q, p))
+      if (spine) {
+        average(xpos)
+        if (aim.lengthSq() > 0.5) bones[nb].matrixWorld.multiplyMatrices(W0, tmp.compose(mean, q.setFromUnitVectors(aim0, aim), ONE))
+      }
+      if (rolling.length) {
+        // wheels roll with the distance travelled; a jump in x is a respawn, not a roll
+        let dx = xpos[3] - lastX
+        lastX = xpos[3]
+        if (!(Math.abs(dx) < 0.5)) dx = 0
+        bodyMatrix(xpos, xquat, 1, torso, q, p)
+        for (let i = 0; i < rolling.length; i++) {
+          const w = rolling[i]
+          w.angle = (w.angle + dx / w.radius) % (Math.PI * 2)
+          tmp.multiplyMatrices(torso, w.local).multiply(turn.makeRotationY(w.angle))
+          bones[firstWheel + i].matrixWorld.multiplyMatrices(W0, tmp)
+        }
+      }
     } catch (e) { /* keep the last pose */ }
   }
   function dispose() {
@@ -563,10 +918,11 @@ function bind(art, plan, racer) {
       meshes.forEach((m) => m.geometry.dispose())
       materials.forEach((m) => m.dispose())
       map.dispose()
+      if (wheelMap) wheelMap.dispose()
       skeleton.dispose()
     } catch (e) { /* already gone */ }
   }
   update()
-  const report = { mode, mirrored: mirror, open: art.open, triangles: index.length / 3, vertices: nv, ms: 0 }
+  const report = { mode, mirrored: mirror, open: art.open, triangles: index.length / 3, vertices: nv, ms: 0, debug }
   return { object3D, update, dispose, report }
 }
