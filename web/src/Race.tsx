@@ -10,6 +10,7 @@ import {
   silence,
   effect,
   loadClips,
+  startClock,
   spokenLine,
   type Creature,
   type Finish,
@@ -361,6 +362,7 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
     current.current = s
     input.gear = best(s.player)
     setSession(s)
+    startClock(team[0].id)
     return () => {
       if(!complete.current)s.mic.stop()
     }

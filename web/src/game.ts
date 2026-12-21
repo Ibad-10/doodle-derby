@@ -1,3 +1,4 @@
+import script from './lines.json'
 export const title = 'Doodle Derby'
 export const api = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
 export type Course = { id: string; text: string; texts?: string[]; hint?: string; track: [string, number][] }
@@ -402,15 +403,16 @@ const moods: Record<Cue, Mood> = {
   terrain: 'coach',
   pace: 'roast',
 }
-async function renderSpeech(text: string, mood: Mood) {
+async function renderSpeech(text: string, mood: Mood, id: string) {
   try {
     const res = await fetch(`${api}/speak`, {
       method: 'POST',
-      body: JSON.stringify({ text, mood }),
+      body: JSON.stringify({ text, mood, id }),
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(12000),
     })
     if (res.ok) return await res.blob()
+    if (res.status === 403) return // only this line was refused, so later lines may still be voiced
   } catch {
     /* Captions are always available. */
   } finally {
@@ -418,18 +420,19 @@ async function renderSpeech(text: string, mood: Mood) {
   }
   nextSpeech=Infinity
 }
-function prepare(text: string, mood: Mood) {
+function prepare(text: string, mood: Mood, id: string) {
   if(!api||muted||document.hidden||announcement)return
   if(clips.has(text))return clips.get(text)
   if(rendering||Date.now()<nextSpeech)return
   rendering=true
   nextSpeech=Date.now()+5000
   if(clips.size>=48)clips.delete(clips.keys().next().value!)
-  const result=renderSpeech(text,mood)
+  const result=renderSpeech(text,mood,id)
   clips.set(text,result)
   return result
 }
-export function speak(text:string,mood:Mood,finish=false){
+/** id: the creature this line is about. The server checks that the line was written for it. */
+export function speak(text:string,mood:Mood,id:string,finish=false){
   if(document.hidden||announcement)return false
   if(!finish&&(loadingVoice||narrator||Date.now()<quietUntil))return false
   if(finish)cancelSpeech()
@@ -443,7 +446,7 @@ export function speak(text:string,mood:Mood,finish=false){
     fallback()
     return true
   }
-  const request=prepare(text,mood)
+  const request=prepare(text,mood,id)
   if(!request){
     if(finish)fallback()
     return finish
@@ -458,77 +461,37 @@ export function speak(text:string,mood:Mood,finish=false){
   })
   return true
 }
-const lines = {
-  won: ['First place! Art teachers everywhere are furious.', 'Ugly, but quick!'],
-  snow: ['Direct hit! Free ice cream!', 'Snow delivery, signed for!'],
-  last: ['Last! To be fair, it was drawn that way.', 'The snowman is judging you, and he has no legs.'],
-  stretch: ['Last stretch! The cocoa is getting cold!', 'Sprint! The ribbon is right there!'],
-  pace: [
-    'Which class are you in? Asking for your art teacher.',
-    'Need a drawing teacher? Call me after the race.',
-    'Somewhere, a real {guess} is calling its lawyer.',
-    'Drawn with confidence. Not accuracy, but confidence.',
-  ],
-  hit: [
-    'That bauble had better outlines than you.',
-    'Bonk! That is one way to fix the proportions.',
-    'Even the snowball is better drawn.',
-  ],
-  start: ['Is that a {guess}? I beg to disagree.', 'Our judges were told it is a {guess}. They want proof.'],
-  pass: [
-    'Gift wrapped that pass!',
-    'One less tail to chase.',
-    'A very merry shortcut!',
-    'That counts as flying.',
-    'Look at those knees go!',
-    'Signed, sealed, overtaken.',
-  ],
-  lost: [
-    'A rival slips by!',
-    'Follow those footprints.',
-    'Someone had extra cocoa.',
-    'Time to sprint?',
-    'They found another gear!',
-    'A little festive traffic.',
-  ],
-  fall: [
-    'Down it goes! Blame the artist.',
-    'The legs were only ever a suggestion.',
-    'Have you tried an eraser?',
-  ],
-  terrain: [
-    'New ground, new rhythm!',
-    'Check those gears.',
-    'Fresh tracks ahead.',
-    'How is the grip?',
-    'Watch your footing!',
-    'Time to change steps?',
-  ],
-  wrong: [
-    'Try the matching gear.',
-    'Those feet need a shift!',
-    'Check the surface label!',
-    'Wrong shoes for the party.',
-    'Give the other gait a go.',
-    'Match the gear to the ground!',
-  ],
-  finish: ['A {guess}, allegedly, has finished!'],
-}
+// Shared with server/app.py: /speak only voices these lines and what the coach wrote for this creature.
+const lines = script.race
 export type Cue = keyof typeof lines
+export function podiumLine(f: Finish, name: string) {
+  const { closed, first, second, third, fourth } = script.podium
+  return (f.dnf ? closed : [first, second, third, fourth][f.place - 1])[0].replaceAll('{guess}', () => name)
+}
+/** Tell the server a race began, so it can check the finish time against its own clock. */
+export function startClock(id: string) {
+  if (!api || !/^[0-9a-f]{32}$/.test(id)) return
+  void fetch(`${api}/races`, {
+    method: 'POST',
+    body: JSON.stringify({ id }),
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(12000),
+  }).catch(() => {}) // without it the race still runs, only the leaderboard is skipped
+}
 function deck(name: string) {
-  const script = new Map<Cue, string[]>()
+  const cards = new Map<Cue, string[]>()
   for (const key of Object.keys(lines) as Cue[]) {
     const choices = lines[key].map((text) => text.replaceAll('{guess}', () => name))
     for (let i = choices.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[choices[i], choices[j]] = [choices[j], choices[i]]
     }
-    script.set(key, choices)
+    cards.set(key, choices)
   }
-  return script
+  return cards
 }
 export function commentary(c: Creature) {
-  const script = deck(c.name)
+  const cards = deck(c.name)
   const original = [...new Set(c.roasts ?? [])].filter((text) => !c.heard?.includes(text))
   const custom = new Set(original)
   const heard=new Set<string>()
@@ -539,8 +502,8 @@ export function commentary(c: Creature) {
       if(key==='fall'&&Date.now()<nextFall)return
       const fresh=(line:string)=>!heard.has(line)
       const text=((key==='pace'||key==='fall')?original.find(fresh):undefined)
-        ??script.get(key)?.find(fresh)??script.get('pace')?.find(fresh)
-      if(!text||!speak(text,custom.has(text)?'roast':moods[key],key==='won'||key==='finish'))return
+        ??cards.get(key)?.find(fresh)??cards.get('pace')?.find(fresh)
+      if(!text||!speak(text,custom.has(text)?'roast':moods[key],c.id,key==='won'||key==='finish'))return
       heard.add(text)
       if(key==='fall')nextFall=Date.now()+8000
       return text

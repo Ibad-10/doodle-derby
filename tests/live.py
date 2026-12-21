@@ -24,4 +24,4 @@ while c.get("skin_url") and time.time() - t < 120:
     if r.status == 200:
         print("sculpture %.1fs after Done, %d KB" % (time.time() - t, len(b) // 1024), b[:4]); break
     time.sleep(2)
-t = time.time(); a = call("/speak", {"text": "And the camel is down! Gravity remains undefeated."}); print("voice", len(a), "bytes %.1fs" % (time.time() - t), a[:3])
+t = time.time(); a = call("/speak", {"text": "Down it goes! Blame the artist.", "mood": "fall", "id": cid}); print("voice", len(a), "bytes %.1fs" % (time.time() - t), a[:3])

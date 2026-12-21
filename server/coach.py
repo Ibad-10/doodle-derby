@@ -194,8 +194,8 @@ def plan_round(plan, worlds, past):
             r["max_freq"] = round(3.5 - (3.5 - r["max_freq"] + 0.3) % 1.2, 2)
         seen.add(tag)
     missing = [] if past else [w for w in worlds if w not in {t["world"] for t in tries}]
-    for w in missing:  # every surface needs at least one gait
-        tries = tries[:n - 1] + [{"world": w, "recipe": clean_recipe({"style": ok[0]}, plan), "refine": None}]
+    # Every surface needs at least one gait. Make room for all the missing ones at once, so they cannot push each other out.
+    tries = tries[:n - len(missing)] + [{"world": w, "recipe": clean_recipe({"style": ok[0]}, plan), "refine": None} for w in missing]
     return {"say": line(out.get("say"), 340) or "Testing a few ideas.", "tries": tries}
 
 
@@ -246,35 +246,37 @@ def run(plan, worlds, launch, emit, planner=plan_round, budget=75, idle=lambda: 
             step = plan_by_rules(plan, worlds, past)
         emit("decision", step["say"], data={"round": rnd})
         live = []
-        for t in step["tries"]:
-            key = f"r{rnd}-{len(live) + 1}-{t['world']}-{t['recipe']['style']}"
-            start = results[t["refine"]]["params"] if t["refine"] in results else None
-            h = launch(plan, t["world"], t["recipe"], start)
-            job = {"key": key, "style": t["recipe"]["style"], "world": t["world"], "call_id": h.id,
-                   "round": rnd, "why": t.get("why", ""), "from": t["refine"] if start else None,
-                   "recipe": {k: round(v, 2) for k, v in t["recipe"].items() if k != "style"}}
-            emit("modal_job", f"Train {job['style']} on {job['world']}" + (f", building on {t['refine']}" if start else ""), job=job)
-            live.append((job, h))
-        while live and time.time() - t0 < budget:
-            for job, h in list(live):
-                try:
-                    r = h.poll()
-                except Exception as e:
-                    live.remove((job, h))
-                    emit("error", f"{job['style']} on {job['world']} failed on Modal ({type(e).__name__}). Carrying on without it.", job=job)
-                    continue
-                if r is not None:
-                    live.remove((job, h))
-                    results[job["key"]] = r
-                    past.append(telemetry(job["key"], r))
-                    top = best_gears(results, [r["world"]])[0][0] == job["key"]
-                    emit("result", f"{job['style']} on {job['world']}: {r['distance']} m, fell in {round(r['fall_rate'] * 100)}% of attempts", job=job,
-                         data={**{k: r[k] for k in ("distance", "fall_rate", "fell_mostly", "wobble", "lean", "slip", "curve", "frames", "flop")}, "kept": top, "ran": r.get("ran")})
-            idle()
-            time.sleep(0.25)
-        if live:
+        try:
+            for t in step["tries"]:
+                key = f"r{rnd}-{len(live) + 1}-{t['world']}-{t['recipe']['style']}"
+                start = results[t["refine"]]["params"] if t["refine"] in results else None
+                h = launch(plan, t["world"], t["recipe"], start)
+                job = {"key": key, "style": t["recipe"]["style"], "world": t["world"], "call_id": h.id,
+                       "round": rnd, "why": t.get("why", ""), "from": t["refine"] if start else None,
+                       "recipe": {k: round(v, 2) for k, v in t["recipe"].items() if k != "style"}}
+                emit("modal_job", f"Train {job['style']} on {job['world']}" + (f", building on {t['refine']}" if start else ""), job=job)
+                live.append((job, h))
+            while live and time.time() - t0 < budget:
+                for job, h in list(live):
+                    try:
+                        r = h.poll()
+                    except Exception as e:
+                        live.remove((job, h))
+                        emit("error", f"{job['style']} on {job['world']} failed on Modal ({type(e).__name__}). Carrying on without it.", job=job)
+                        continue
+                    if r is not None:
+                        live.remove((job, h))
+                        results[job["key"]] = r
+                        past.append(telemetry(job["key"], r))
+                        top = best_gears(results, [r["world"]])[0][0] == job["key"]
+                        emit("result", f"{job['style']} on {job['world']}: {r['distance']} m, fell in {round(r['fall_rate'] * 100)}% of attempts", job=job,
+                             data={**{k: r[k] for k in ("distance", "fall_rate", "fell_mostly", "wobble", "lean", "slip", "curve", "frames", "flop")}, "kept": top, "ran": r.get("ran")})
+                idle()
+                time.sleep(0.25)
+        finally:  # out of time or crashed: nothing keeps running and billing
             for _, h in live:
                 h.cancel()
+        if live:
             emit("error", f"Out of time. Dropped {len(live)} unfinished tries.")
             break
         if not step["tries"]:
@@ -324,6 +326,12 @@ def claim(store, key, cap):
             return True
         n += 1
     return False
+
+
+def script(lines, names, extra=()):
+    """Every sentence the voice may say: the game's own lines with these names filled in, plus lines the coach wrote."""
+    fixed = [t for group in lines.values() for cue in group.values() for t in cue]
+    return {line(t.replace("{guess}", n), 200) for t in fixed for n in (names if "{guess}" in t else [""])} | {line(t, 200) for t in extra}
 
 
 def fastest(creature):

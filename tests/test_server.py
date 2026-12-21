@@ -187,3 +187,28 @@ def test_a_diving_gait_does_not_become_a_gear():
     runs = {"dive": {**r, "distance": 12.0, "lean": 54}, "walk": {**r, "distance": 9.0, "lean": 8}}
     assert coach.best_gears(runs, ["sand"])[0][0] == "walk"
     assert coach.best_gears({"dive": runs["dive"]}, ["sand"])[0][0] == "dive"
+
+
+def test_every_surface_gets_a_try_when_the_model_forgets_two(monkeypatch):
+    monkeypatch.setattr(coach, "ask", lambda *a, **k: {"say": "go", "tries": [{"world": "snow", "style": "trot", "crouch": i / 20} for i in range(8)]})
+    tries = coach.plan_round(sim.clean_plan({"legs": 4}), ["snow", "sand", "ice"], [])["tries"]
+    assert {t["world"] for t in tries} == {"snow", "sand", "ice"} and len(tries) == 8
+
+
+def test_a_crash_while_launching_cancels_the_jobs_already_running():
+    started, stopped = [], []
+
+    class Job:
+        id = "fc-x"
+        def poll(self): return None
+        def cancel(self): stopped.append(1)
+
+    def launch(*a):
+        if len(started) == 2:
+            raise ConnectionError
+        started.append(1)
+        return Job()
+
+    with pytest.raises(ConnectionError):
+        coach.run(sim.clean_plan({}), ["sand", "ice"], launch, lambda *a, **k: None, planner=coach.plan_by_rules)
+    assert len(stopped) == 2
