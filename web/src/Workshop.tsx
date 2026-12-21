@@ -64,7 +64,7 @@ async function train(
     for (const e of events) {
       if (e.type === 'guess' && !book.demo) book.call ??= voiceFor(book.id)
       if (e.type === 'roast' || e.type === 'decision')
-        void speak(e.text, e.type === 'roast' ? 'roast' : 'coach')
+        void speak(e.text, e.type === 'roast' ? 'roast' : 'coach', book.id)
       if (e.type === 'result') sound(e.data?.kept ? 'confirmation' : 'bong')
     }
     if (team[0] && !team[0].call) team[0].call = book.call ??= {}

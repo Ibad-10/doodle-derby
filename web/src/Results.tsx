@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
-import { api, ordinal, request, effect, hushMusic,narrating,silence,solo,speak, type Finish } from './game'
+import { api, ordinal, request, effect, hushMusic,narrating,silence,solo,speak,podiumLine, type Finish } from './game'
 import { Notebook, type Book } from './Workshop'
 import { Podium } from './Podium'
 import {addResult} from './gallery-store'
@@ -133,7 +133,7 @@ export function Results({
     const delay=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms))
     async function conduct(){
       if(!replay){
-        speak(f.dnf?'The cocoa is still warm!':f.place===1?'First place! Art teachers everywhere are furious.':`The ${book.team[0].name} finishes ${ordinal[f.place-1]}!`,'win',true)
+        speak(podiumLine(f,book.team[0].name),'win',book.team[0].id,true)
         while(!stopped&&narrating())await delay(50)
         await delay(500)
       }

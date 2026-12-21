@@ -26,7 +26,8 @@ base = modal.Image.debian_slim(python_version="3.12").pip_install("mujoco==4.1.0
 train_image = base.add_local_python_source("sim")
 web_image = base.pip_install("fastapi[standard]", "httpx", "pillow").add_local_python_source("sim", "coach")
 if modal.is_local():
-    for f in ["riddles.json"] + [f.name for f in sorted(FIXTURES.glob("rivals-*.json"))]:
+    web_image = web_image.add_local_file(HERE.parent / "web/src/lines.json", "/data/lines.json")
+    for f in ["riddles.json", "workshop.json"] + [f.name for f in sorted(FIXTURES.glob("rivals-*.json"))]:
         web_image = web_image.add_local_file(FIXTURES / f, f"/data/{f}")
 # Imported in global scope so memory snapshots capture them. That keeps the first visit fast after a quiet hour.
 with train_image.imports():
@@ -73,10 +74,13 @@ def start_sculpture(cid, png, plan, notes, colors):
 @app.function(image=web_image, cpu=0.25, timeout=240, max_containers=15, scaledown_window=60, secrets=secrets, enable_memory_snapshot=True)
 def coach_run(cid, png, colors, riddle, legs=None, cutout=None):
     build, clean_plan = sim.build, sim.clean_plan
-    t0, count = time.time(), 0
+    t0, count, said = time.time(), 0, []
 
     def emit(kind, text, **k):
         nonlocal count
+        if kind in ("roast", "decision"):  # /speak may voice these; written first, so the browser never asks too early
+            said.append(text)
+            store[f"{cid}:said"] = said
         store[f"{cid}:{count}"] = {"i": count, "t": round(time.time() - t0, 1), "type": kind, "text": text, **k}
         count += 1
         store[f"{cid}:n"] = count
@@ -166,6 +170,22 @@ def web():
     dice = random.SystemRandom()  # a plain seed would be frozen into the snapshot
     riddles = {r["id"]: r for r in json.loads(pathlib.Path("/data/riddles.json").read_text())}
     rivals = {i: json.loads(pathlib.Path(f"/data/rivals-{i}.json").read_text()) for i in riddles}
+
+    lines = json.loads(pathlib.Path("/data/lines.json").read_text(encoding="utf-8"))
+    api.state.lines = lines
+    recorded = json.loads(pathlib.Path("/data/workshop.json").read_text(encoding="utf-8"))
+    # Lines anyone may hear without a live creature: the recorded workshop and races with the practice animals.
+    common = coach.script(lines, {recorded["creature"]["name"], *(c["name"] for r in rivals.values() for c in r)},
+                          [*(recorded["creature"].get("roasts") or []), *(e["text"] for e in recorded["events"] if e["type"] in ("roast", "decision"))])
+
+    def scripted(text, cid):
+        """Did the game write this line, for this creature? Anything else is not voiced."""
+        if text in common:
+            return True
+        if not (len(cid) == 32 and cid.isalnum()):
+            return False
+        creature = store.get(f"{cid}:creature")
+        return text in coach.script(lines, [creature["name"]] if creature else [], [*store.get(f"{cid}:said", []), *(creature["roasts"] if creature else [])])
 
     def eleven(url, **k):
         """Post to ElevenLabs. It allows only a few requests at once, so wait a moment and try again when it is busy."""
@@ -302,6 +322,14 @@ def web():
             raise HTTPException(400, "unknown riddle")
         return coach.ranked(store.get(f"board:{riddle_id}", []))[:10]
 
+    @api.post("/races")
+    def race(id: str = Body(embed=True)):
+        """Start the server's clock for a creature. A restart starts it again."""
+        if not store.get(f"{known(id)}:creature"):
+            raise HTTPException(409, "still training")
+        store[f"{id}:race"] = time.time()
+        return {"ok": True}
+
     @api.post("/scores")
     def score(id: str = Body(), time_: float = Body(alias="time"), falls: int = Body(default=0, ge=0, le=999)):
         creature = store.get(f"{known(id)}:creature")
@@ -309,8 +337,13 @@ def web():
             raise HTTPException(409, "still training")
         track = creature["race"]["meta"]["track"]
         rid = next(r["id"] for r in riddles.values() if [w for w, _ in r["track"]] == [w for w, _ in track])
-        # The race runs in the browser, so times are claims. This only stops impossible ones.
-        if not coach.fastest(creature) < time_ < 600:
+        # The race runs in the browser, so times are claims. A claim needs a race that lasted at least that long on our clock,
+        # counts once, and cannot beat the creature's trained speed. A patient cheat can still shave time off above that floor.
+        try:
+            began = store.pop(f"{id}:race")
+        except KeyError:
+            raise HTTPException(409, "start a race first")
+        if not coach.fastest(creature) < time_ < min(600, time.time() - began + 5):  # 5 s: the start call can be slow to arrive
             raise HTTPException(400, "that time is not possible")
         # ponytail: read-then-write can lose a score if two arrive together; fine for a friendly board
         board, row = coach.add_score(store.get(f"board:{rid}", []), creature, round(time_, 2), falls)
@@ -318,10 +351,12 @@ def web():
         return row
 
     @api.post("/speak")
-    def speak(request: Request, text: str = Body(), mood: str = Body(default="")):
+    def speak(request: Request, text: str = Body(), mood: str = Body(default=""), id: str = Body(default="")):
         text = coach.line(text, 200)
         if not text:
             raise HTTPException(400, "nothing to say")
+        if not scripted(text, id):
+            raise HTTPException(403, "that line is not in the script")
         acted = coach.perform(text, mood)
         key = "voice4:" + hashlib.sha256(acted.encode()).hexdigest()
         audio = store.get(key)

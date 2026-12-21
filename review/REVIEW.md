@@ -12,6 +12,18 @@ Scope: `server/`, `web/src/`, `tests/`, `PLAN.md`. Every finding below was trace
 
 ---
 
+## Status, 21 December 2026
+
+Each finding was checked again against the code.
+
+- **Fixed before, confirmed:** CR-01, CR-02, CR-04, CR-05, CR-08, CR-09, CR-10.
+- **CR-03, fixed now:** `/speak` refuses (403) any line that the game or the coach did not write for that creature.
+- **CR-06, finished now:** jobs are also cancelled when the coach crashes, not only when time runs out.
+- **CR-07, reduced further:** a score needs a race started through `POST /races`, cannot be longer than the time since that start, and each race counts once. Not full proof: the race runs in the browser, so a cheat who waits can still claim a time above the floor. Proof would need the server to replay the race.
+- **CR-11, fixed now:** it was still present, and missing from issue #1.
+
+Tests: `tests/test_api.py` and `tests/test_server.py`.
+
 ## Findings
 
 ### CR-01: one script can spend the daily budget and lock everyone out
