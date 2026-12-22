@@ -212,3 +212,19 @@ def test_a_crash_while_launching_cancels_the_jobs_already_running():
     with pytest.raises(ConnectionError):
         coach.run(sim.clean_plan({}), ["sand", "ice"], launch, lambda *a, **k: None, planner=coach.plan_by_rules)
     assert len(stopped) == 2
+
+
+def test_a_small_sketch_fills_the_page_and_keeps_its_shape():
+    im = Image.new("RGB", (512, 512), "white")
+    ImageDraw.Draw(im).rectangle([20, 20, 119, 69], fill="#c0392b")  # twice as wide as it is tall
+    page = coach.read_png(coach.fill_page(coach.as_png(im)))[1]
+    x0, y0, x1, y1 = page.convert("L").point(lambda v: 255 if v < 235 else 0).getbbox()
+    assert x1 - x0 > 400 and abs((x1 - x0) / (y1 - y0) - 2) < 0.05 and abs(x0 + x1 - 512) < 6
+    blank = coach.as_png(Image.new("RGB", (64, 64), "white"))
+    assert coach.fill_page(blank) == blank
+
+
+def test_the_reader_sends_the_enlarged_drawing(monkeypatch):
+    sent = []
+    monkeypatch.setattr(coach, "ask", lambda m, **k: sent.append(m[1]["content"][1]["image_url"]) or {"guesses": [{"name": "dog", "confidence": 0.9}], "legs": 4})
+    assert coach.read_doodle(png())["guesses"][0]["name"] == "dog" and sent == [coach.fill_page(png())]

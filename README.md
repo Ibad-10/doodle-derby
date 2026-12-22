@@ -174,6 +174,7 @@ Tests:
 
 ```sh
 python -m pytest tests     # body limits, coach loop, spending limits
+python tests/reader.py      # does the drawing reader name real drawings? asks Mistral, needs .env
 node tests/parity.mjs      # browser physics against Modal
 node tests/race.mjs        # every rival finishes an obstacle race
 node tests/heading.mjs     # rivals run straight and stay upright (the snake's inchworm arches by design and fails this)

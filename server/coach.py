@@ -90,6 +90,20 @@ def as_png(im):
     return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
 
 
+def fill_page(png, size=512, margin=0.08):
+    """The same drawing, enlarged to fill the page. A small sketch in a corner is hard for the drawing reader. Proportions stay."""
+    im = Image.open(io.BytesIO(base64.b64decode(png.partition(",")[2]))).convert("RGB")
+    box = im.convert("L").point(lambda v: 255 if v < 235 else 0).getbbox()
+    if not box:
+        return png
+    im = im.crop(box)
+    k = size * (1 - 2 * margin) / max(im.size)
+    im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+    page = Image.new("RGB", (size, size), "white")
+    page.paste(im, ((size - im.width) // 2, (size - im.height) // 2))
+    return as_png(page)
+
+
 def small_jpeg(png):
     im = Image.open(io.BytesIO(png)).convert("RGB")
     im.thumbnail((480, 480))
@@ -128,11 +142,14 @@ def read_doodle(png):
         '{"look":str (walk along the outline and list every part that sticks out: where it starts, which way it points, long or short, even if it is one thin line), '
         '"guesses":[{"name":str,"confidence":0-1}] (top 3), "legs":int, "notes":str (max 12 words about the drawn body), "roasts":[4 str],\n'
         '"body":{"leg_length":0.25-1.1,"leg_thickness":0.03-0.09,"foot_size":0.04-0.13,"body_length":0.4-1.4,"body_height":0.2-0.6,"neck":0-0.8,"head":0.07-0.24,"tail":0-0.8}}\n'
-        "legs: from your look list, count every part that sticks out downwards from the body or bends down to the ground. Thin or tiny ones count. Wings, fins, arms, horns and tails are not legs. "
+        "guesses: the everyday name a friend would shout at first sight. Players draw badly and leave gaps in outlines, so picture the gaps closed and see one whole creature. "
+        "Weigh every part together (head, neck, humps, ears, antlers, shell, tail, legs) and prefer a common animal or object that explains all of them. "
+        "Name a special animal only if you can see what makes it special: a turtle needs a shell, a giraffe a very long neck. Name a snake, worm or eel only if nothing sticks out of the body. "
+        "legs: a leg drawn with two lines is one leg. From your look list, count every part that sticks out downwards from the body or bends down to the ground. Thin or tiny ones count. Wings, fins, arms, horns and tails are not legs. "
         "Snakes, fish and bodies drawn without legs have 0. Players may draw objects too: name them plainly (car, sofa, snowman), never by brand. Every wheel or furniture leg counts as a leg: a car seen from the side shows 2 wheels, so answer 4; a bicycle has 2. An object with no legs or wheels has 0. Tentacles and crab legs that reach the ground count. In a side view of a four-legged animal that shows only its 2 near legs, answer 4. "
         "Body numbers are relative: an ordinary dog is leg_length 0.5, body_length 0.9, body_height 0.36, neck 0.2, tail 0.3. "
         "Exaggerate whatever the drawing exaggerates. roasts: four different spoken lines, max 18 words each, best first. The tone: 'Is that a camel? I beg to disagree.', 'Which class are you in? Your art teacher would like a word.', 'Four legs, and not one of them agrees with the others.' Write new ones about this drawing; do not copy these. For an object, enjoy that it now has to walk. " + KIND},
-        {"role": "user", "content": [{"type": "text", "text": "What did they draw?"}, {"type": "image_url", "image_url": png}]}], temperature=0.2)
+        {"role": "user", "content": [{"type": "text", "text": "What did they draw?"}, {"type": "image_url", "image_url": fill_page(png)}]}], temperature=0)
     guesses = []
     for g in (out.get("guesses") or [])[:3]:
         if isinstance(g, dict) and g.get("name"):
