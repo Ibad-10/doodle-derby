@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Road } from '../course.js'
+import { area, type Road } from '../course.js'
 import { Clay, cream, gold, ink, paint, random, red, teal } from './clay'
 
 const colors = { sand: '#ffbd67', mud: '#ba6945', snow: '#ebf8ff', ice: '#69cef7', grass: '#aad766', jelly: '#ff8d86' }
@@ -7,8 +7,13 @@ const runOut = 14
 
 function roadPaint(r: Road) {
   const rand = random(715)
-  return paint(512, 4096, c => {
-    c.scale(512 / r.width, 4096 / (r.length + runOut * 2))
+  // Fold the long strip into four columns without losing detail along the road.
+  return paint(1024, 1024, atlas => {
+    const strip = document.createElement('canvas')
+    strip.width = 256
+    strip.height = 4096
+    const c = strip.getContext('2d')!
+    c.scale(256 / r.width, 4096 / (r.length + runOut * 2))
     c.translate(r.width / 2, runOut)
     const w = r.width / 2
     c.fillStyle = colors[r.surface(0)]
@@ -66,41 +71,73 @@ function roadPaint(r: Road) {
     for (const a of [0, .07, .93, 1]) edge.addColorStop(a, a === 0 || a === 1 ? '#59283570' : '#59283500')
     c.fillStyle = edge
     c.fillRect(-w, -runOut, r.width, r.length + runOut * 2)
-    for (const { kind, s, side } of r.course.obstacles) {
+    for (const o of r.obstacles) {
+      const { kind, s, side } = o
+      const [from, to] = area(o)
+      const launch = o.parts[0].role === 'launch'
       c.save()
       c.translate(side ?? 0, s)
-      if (kind === 'beetle' || kind === 'geyser') {
-        c.lineWidth = .26
+      function arrow(x: number, y: number, angle: number) {
+        c.save()
+        c.translate(x, y)
+        c.rotate(angle)
         c.lineJoin = 'round'
-        for (const y of [-3, -2.3]) {
+        c.beginPath()
+        c.moveTo(-.46, -.22)
+        c.lineTo(0, .22)
+        c.lineTo(.46, -.22)
+        for (const width of [.4, .2]) {
+          c.lineWidth = width
+          c.strokeStyle = width === .4 ? ink : launch ? cream : gold
+          c.stroke()
+        }
+        c.restore()
+      }
+      function mark(x: number, y: number, span: number, length: number) {
+        c.fillStyle = launch ? '#00888196' : '#52294426'
+        c.fillRect(x - span, y, 2 * span, length)
+        c.fillStyle = launch ? teal : ink
+        c.fillRect(x - span, y - .3, 2 * span, .3)
+        for (let i = x - span + .04; i < x + span - .39; i += .6) {
+          c.fillStyle = launch ? cream : gold
           c.beginPath()
-          c.moveTo(-1.12, y)
-          c.lineTo(0, y + .5)
-          c.lineTo(1.12, y)
-          c.lineWidth = .46
-          c.strokeStyle = '#006666'
-          c.stroke()
-          c.lineWidth = .26
-          c.strokeStyle = cream
-          c.stroke()
+          c.moveTo(i, y - .3)
+          c.lineTo(i + .26, y - .3)
+          c.lineTo(i + .41, y)
+          c.lineTo(i + .15, y)
+          c.fill()
+        }
+      }
+      if (kind === 'boots' || kind === 'buckets') {
+        for (let i = 0; i < 4; i++) {
+          const x = 3.6 - i * 2.4, y = kind === 'boots' ? i % 2 * 1.6 : 0
+          mark(x, y - .84, .8, 1.68)
+          arrow(x, y, Math.PI)
+        }
+      } else if (kind === 'geyser' || kind === 'pots') {
+        for (const d of [-1, 0, 1]) {
+          const x = d * (launch ? 2.7 : 3)
+          mark(x + (launch ? 0 : .64), -.99, launch ? .86 : 1.23, 1.97)
+          if (launch) {
+            for (const [i, color] of [gold, teal].entries()) {
+              c.fillStyle = color
+              c.beginPath()
+              c.arc(x, 0, .85 - .13 * i, 0, 2 * Math.PI)
+              c.fill()
+            }
+            arrow(x, 0, 0)
+          }
+          arrow(x, -1.93, launch ? 0 : -Math.PI / 2)
+        }
+      } else if (kind === 'zipper' || kind === 'plough') {
+        for (const d of [-1, 1]) {
+          const y = kind === 'zipper' ? -.87 : -5.45 + (d < 0 ? 3.2 : 0)
+          mark(d * 2.88, y, 1.99, kind === 'zipper' ? 1.74 : 10.9)
+          arrow(d * 2.55, y - 1.02, kind === 'zipper' ? d * Math.PI / 2 : 0)
         }
       } else {
-        const span = kind === 'snowball' ? 2.8 : kind === 'boots' ? 3 : w - .55
-        c.fillStyle = '#52294425'
-        c.fillRect(-span, -1.4, span * 2, 2.55)
-        for (const y of [-1.65, 1.15]) {
-          c.fillStyle = ink
-          c.fillRect(-span, y, span * 2, .28)
-          for (let x = -span + .1; x < span - .36; x += .62) {
-            c.fillStyle = gold
-            c.beginPath()
-            c.moveTo(x, y)
-            c.lineTo(x + .28, y)
-            c.lineTo(x + .46, y + .28)
-            c.lineTo(x + .18, y + .28)
-            c.fill()
-          }
-        }
+        mark(0, from - s, w - .38, to - from)
+        for (const d of [-1, 1]) arrow(d * 1.48, from - s - 1, launch || to - from > 16 ? 0 : d * Math.PI / 2)
       }
       c.restore()
     }
@@ -108,21 +145,25 @@ function roadPaint(r: Road) {
       c.fillStyle = (i + j) % 2 ? ink : '#fffefa'
       c.fillRect(-w + j * r.width / 20, s - .45 + .45 * i, r.width / 20 + .012, .46)
     }
+    for (let j = 0; j < 4; j++) atlas.drawImage(strip, 0, j * 1024, 256, 1024, j * 256, 0, 256, 1024)
   })
 }
 
-export function deck(r: Road, snow: boolean, material: T.MeshPhongMaterial) {
+export function deck(r: Road, snow: boolean, material: T.MeshPhongMaterial, low: boolean) {
   const w = r.width / 2, end = r.length + runOut
   const pos: number[] = [], uv: number[] = [], index: number[] = []
-  const edges = new Clay()
-  for (let s = -runOut; s <= end; s += .5) {
+  const edges = new Clay(low)
+  const column = (end + runOut) / 4, segments = Math.ceil(column * 2)
+  for (let j = 0; j < 4; j++) for (let i = 0; i <= segments; i++) {
+    const t = i * column / segments
+    const s = j * column + t - runOut
     const k = pos.length / 3
     for (const side of [-w, w]) {
       const p = r.at(s, side)
       pos.push(p.x, p.y, p.z)
-      uv.push(.5 + side / r.width, 1 - (s + runOut) / (end + runOut))
+      uv.push((j + .5 + .99 * side / r.width) / 4, 1 - t / column)
     }
-    if (s < end) index.push(k, k + 2, k + 1, k + 1, k + 2, k + 3)
+    if (i < segments) index.push(k, k + 2, k + 1, k + 1, k + 2, k + 3)
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
@@ -135,20 +176,21 @@ export function deck(r: Road, snow: boolean, material: T.MeshPhongMaterial) {
   const accent = snow ? red : teal
   for (const sign of [-1, 1]) {
     // Continuous half-round piping. Join each pair of cross-sections even on tight turns.
+    const n = low ? 2 : 4
     for (let s = -runOut; s < end; s += 2) {
       const color = new T.Color(s % 4 ? accent : cream)
-      for (const t of [s, s + 1, s + 2]) for (let i = 0; i <= 4; i++) {
+      for (const t of [s, s + 1, s + 2]) for (let i = 0; i <= n; i++) {
         const p = r.at(t, sign * w)
-        const angle = i * Math.PI / 4, a = Math.cos(angle), b = Math.sin(angle)
+        const angle = i * Math.PI / n, a = Math.cos(angle), b = Math.sin(angle)
         const dx = -a * Math.sin(p.yaw), dy = a * Math.cos(p.yaw)
         const k = edges.positions.length / 3
         edges.positions.push(p.x + .175 * dx, p.y + .175 * dy, p.z + .16 * b)
         edges.normals.push(dx, dy, b)
         edges.colors.push(color.r, color.g, color.b)
-        if (i < 4 && t < s + 2) edges.indices.push(k, k + 1, k + 5, k + 1, k + 6, k + 5)
+        if (i < n && t < s + 2) edges.indices.push(k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1)
       }
     }
-    for (let s = 4; s < r.length - 2; s += 7) {
+    for (let s = 4; s < r.length - 2; s += low ? 14 : 7) {
       edges.at(r, s, sign * (w + .1))
       edges.tube(ink, [0, 0, .78], .046, .04, 1.75, undefined, 6)
       edges.ball(gold, [0, 0, 1.68], [.084, .084, .09], undefined, 4)

@@ -4,6 +4,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import { title } from './game'
 import { COURSES, road, STARTS, type Road } from './course/course.js'
+import { mix } from './course/mix.js'
 import { Scene, type Quality } from './course/scene'
 import { Clay, cream, dispose, gold, half, red, teal } from './course/scene/clay'
 import { follow } from './course/scene/follow'
@@ -11,12 +12,12 @@ import { follow } from './course/scene/follow'
 document.title = `${title} | Course tour`
 
 // Scale references for the viewer only. The race supplies its own animals.
-function pack() {
+function pack(level: Quality) {
   const group = new T.Group()
   group.rotation.x = -half
   const mat = new T.MeshPhongMaterial({ vertexColors: true, toneMapped: false })
   for (const [i, color] of [teal, red, '#9651cd', '#5ca842', gold].entries()) {
-    const k = new Clay()
+    const k = new Clay(level === 0 || level === 'low')
     k.ball(color, [0, 0, .53], [.46, .38, .46])
     k.ball(color, [.14, 0, .98], [.39, .44, .4])
     k.ball(cream, [-.43, 0, .46], [.14, .14, .14], undefined, 6)
@@ -38,7 +39,7 @@ function pack() {
 function Tour({ r, quality, view, report }: {
   r: Road; quality: Quality; view: View; report: (text: string) => void
 }) {
-  const packRoot = useMemo(pack, [])
+  const packRoot = useMemo(() => pack(quality), [quality])
   const racers = useMemo(() => STARTS.map(side => ({ side, s: 0 })), [])
   const clock = useRef(0)
   const meter = useRef({ elapsed: 0, frames: 0 })
@@ -47,7 +48,7 @@ function Tour({ r, quality, view, report }: {
     if (!(camera instanceof T.PerspectiveCamera)) return
     if (!view.paused) clock.current += Math.min(dt, .1)
     if (view.running) {
-      view.s = Math.min(r.length, view.s + Math.min(dt, .1) * 2.5)
+      view.s = Math.min(r.length + 6, view.s + Math.min(dt, .1) * 2.5)
       view.move(view.s)
     }
     const { eye, target, fov } = follow(r, view.s, size.width < size.height, view.angle, view.height)
@@ -58,7 +59,7 @@ function Tour({ r, quality, view, report }: {
       camera.updateProjectionMatrix()
     }
     for (const [i, runner] of racers.entries()) {
-      runner.s = view.s + Math.min(1, view.s / 4, (r.length - view.s) / 4) * [0, 3, 1.4, 2, 4][i]
+      runner.s = view.s + Math.min(1, view.s / 4, Math.max(-.4, (r.length - 4 - view.s) / 6)) * [0, 3, 1.4, 2, 4][i]
       const p = r.at(runner.s, runner.side)
       const body = packRoot.children[i]
       body.position.set(p.x, p.y, p.z + (view.running ? .095 * Math.abs(Math.sin(clock.current * 10 + i)) : 0))
@@ -88,6 +89,8 @@ function Viewer() {
   const [stats, report] = useState('')
   const [distance, setDistance] = useState(0)
   const [play, setPlay] = useState(false)
+  const [seed, setSeed] = useState<number>()
+  const end = r.length + 6
   const view = useRef<View>({ s: 0, angle: 0, height: 0, running: false,
     paused: matchMedia('(prefers-reduced-motion: reduce)').matches, move: setDistance }).current
   function run(value: boolean) {
@@ -97,10 +100,16 @@ function Viewer() {
   }
   function jump(value: number) {
     run(false)
-    view.s = Math.max(0, Math.min(r.length, value))
+    view.s = Math.max(0, Math.min(end, value))
     setDistance(view.s)
   }
-  useEffect(() => { if (distance >= r.length && play) run(false) }, [distance, play, r])
+  function course(id: string, next?: number) {
+    jump(0)
+    view.angle = view.height = 0
+    setSeed(next)
+    change(road(next === undefined ? COURSES[id] : mix(id === 'mountain' ? id : 'desert', next)))
+  }
+  useEffect(() => { if (distance >= end && play) run(false) }, [distance, play, end])
   return <>
     <Canvas shadows={{ type: T.PCFShadowMap }} dpr={1} camera={{ far: 240 }} gl={{ antialias: true }}
       onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
@@ -112,26 +121,23 @@ function Viewer() {
       <Tour r={r} quality={quality} view={view} report={report} />
     </Canvas>
     <header>
-      <select aria-label="Course" value={r.course.id} onChange={e => {
-        jump(0)
-        view.angle = view.height = 0
-        change(road(COURSES[e.target.value]))
-      }}>
+      <select aria-label="Course" value={r.course.id} onChange={e => course(e.target.value)}>
         {Object.values(COURSES).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
       <select aria-label="Quality" value={quality} onChange={e => setQuality(e.target.value as Quality)}>
         <option value="auto">Auto</option><option value="high">High</option>
         <option value="medium">Medium</option><option value="low">Low</option>
       </select>
-      <output>{stats}</output>
+      <button className="shuffle" onClick={() => course(r.course.id, Math.floor(Math.random() * 1000000))}>New course</button>
+      <output>{seed !== undefined && <b>Seed {seed} </b>}{stats}</output>
     </header>
     <nav aria-label="Course tour">
-      <button onClick={() => { if (distance >= r.length) jump(0); run(!play) }}>{play ? 'Stop' : 'Ride'}</button>
+      <button onClick={() => { if (distance >= end) jump(0); run(!play) }}>{play ? 'Stop' : 'Ride'}</button>
       <button disabled={distance === 0} onClick={() => jump(distance - 10)}>-10</button>
-      <input aria-label="Metres" type="range" min={0} max={r.length} step=".1" value={distance}
+      <input aria-label="Metres" type="range" min={0} max={end} step=".1" value={distance}
         onChange={e => jump(e.target.valueAsNumber)} />
       <span>{Math.round(distance)} m</span>
-      <button disabled={distance >= r.length} onClick={() => jump(distance + 10)}>+10</button>
+      <button disabled={distance >= end} onClick={() => jump(distance + 10)}>+10</button>
       <button title="Drag to look around. Tap to face forward." onClick={() => { view.angle = view.height = 0 }}>Reset</button>
     </nav>
   </>

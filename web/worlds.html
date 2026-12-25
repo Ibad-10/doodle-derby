@@ -16,7 +16,9 @@
     header{top:max(12px,env(safe-area-inset-top));flex-wrap:wrap;justify-content:center}
     nav{bottom:max(14px,env(safe-area-inset-bottom));background:var(--ink);padding:6px;border-radius:21px;box-shadow:0 5px 10px #321b2950}
     select,button{font:inherit;border:0;background:var(--paper);color:inherit;padding:0 13px;border-radius:14px;min-height:44px;min-width:44px;cursor:pointer}
-    select{border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+    select,.shuffle{border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+    .shuffle{background:var(--sun)}
+    b{color:var(--sun)}
     button:first-child{background:var(--sun)}
     button:hover:not(:disabled),select:hover{background:#ffe19c}
     button:disabled{opacity:.65;cursor:default}
@@ -25,7 +27,8 @@
     output,span{color:var(--paper);text-align:center}
     output{background:var(--ink);padding:7px 14px;border-radius:15px;font:600 14px/1.2 ui-monospace,monospace}
     span{min-width:51px}
-    @media(max-width:680px){button{padding:0 7px}nav{gap:4px}select{font-size:17px}output{font-size:12px}input{width:20vw}}
+    @media(max-width:900px){button,select{padding:0 7px}nav{gap:4px}select,.shuffle{font-size:16px}output{font-size:12px;padding:6px 8px}input{width:20vw}}
+    @media(max-width:680px){header{row-gap:10px;column-gap:4px}output{flex-basis:100%;font-size:11px}select{max-width:43vw;padding:0 4px}.shuffle{padding:0 5px}}
     @media(max-width:360px){button,span,select{font-size:15px}input{width:16vw}}
   </style>
 </head>

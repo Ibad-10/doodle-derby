@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Road } from '../course.js'
 import { Clay, half, paint, random } from './clay'
 import type { Level } from './follow'
+import { locate } from './place'
 
 export type Runner = { s?: number; side?: number; x?: number; y?: number }
 
@@ -17,13 +18,13 @@ export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) 
   })
   const blobs = new T.InstancedMesh(new T.PlaneGeometry(), new T.MeshBasicMaterial({
     map: shadow, transparent: true, depthWrite: false, color: snow ? '#233779' : '#6e2832',
-  }), 160)
+  }), 200)
   const tracks = new T.InstancedMesh(new T.CircleGeometry(1, 8), new T.MeshBasicMaterial({
     transparent: true, depthWrite: false, opacity: .36, color: snow ? '#417cb9' : '#995033',
   }), 60)
-  const dust = new T.InstancedMesh(new T.IcosahedronGeometry(1), new T.MeshBasicMaterial({
+  const dust = new T.InstancedMesh(quality ? new T.IcosahedronGeometry(1) : new T.OctahedronGeometry(1), new T.MeshBasicMaterial({
     transparent: true, depthWrite: false, opacity: .52, color: snow ? '#ffffff' : '#ffe1a1',
-  }), 60)
+  }), 108)
   for (const m of [blobs, tracks, dust]) {
     m.frustumCulled = false
     group.add(m)
@@ -51,12 +52,16 @@ export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) 
   flakes.frustumCulled = false
   group.add(flakes)
   const feet = Array.from({ length: 5 }, () => ({ s: -Infinity, side: 0, left: 1 }))
-  const prints: { s: number; side: number; t: number }[] = []
-  let previous = 0
-  function update(racers: readonly Runner[], time: number, still: boolean, eye: T.Vector3) {
+  const prints = Array.from({ length: 60 }, () => ({ s: 0, side: 0, t: -Infinity }))
+  const impacts = Array.from({ length: 4 }, () => ({ s: 0, side: 0, t: -Infinity }))
+  let previous = 0, next = 0, burst = 0, last = 0
+  function impact(s: number, side: number) {
+    Object.assign(impacts[burst++ % impacts.length], { s, side, t: previous })
+  }
+  function update(racers: readonly Runner[], time: number, still: boolean, eye: T.Vector3, cheer: number) {
     blobs.count = tracks.count = dust.count = 0
     if (time < previous) {
-      prints.length = 0
+      for (const p of [...prints, ...impacts]) p.t = -Infinity
       for (const foot of feet) foot.s = -Infinity
     }
     const dt = Math.min(.08, Math.max(0, time - previous))
@@ -71,21 +76,23 @@ export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) 
     }
     tumble.visible = !snow
     if (!snow) {
-      const s = 36 + 4 * Math.sin(time * .62), side = -r.width / 2 - .82
+      const s = 36 + (still ? 0 : 4 * Math.sin(time * .62)), side = -r.width / 2 - .82
       const p = r.at(s, side)
       tumble.position.set(p.x, p.y, p.z + .49)
       tumble.rotation.set(.3, s * 2, p.yaw)
       contact(s, side, 1.43, 1.2)
     }
+    let lead = -Infinity
     for (let i = 0; i < Math.min(racers.length, feet.length); i++) {
       const a = racers[i], foot = feet[i]
       const { s, side } = a.s !== undefined ? { s: a.s, side: a.side ?? 0 }
-        : r.find(a.x ?? 0, a.y ?? 0, Number.isFinite(foot.s) ? foot.s : a.x ?? 0)
+        : locate(r, a.x ?? 0, a.y ?? 0)
+      lead = Math.max(lead, s)
+      if (!i && cheer > last && !still) impact(s, side)
       contact(s, side, 1.88, 1.45)
       if (Math.abs(foot.s - s) + Math.abs(foot.side - side) < .37) continue
       if (!still && Math.abs(foot.s - s) < 1.9) {
-        if (prints.length === 60) prints.shift()
-        prints.push({ s: s - .24, side: side + foot.left * .19, t: time })
+        Object.assign(prints[next++ % prints.length], { s: s - .24, side: side + foot.left * .19, t: time })
       }
       foot.s = s
       foot.side = side
@@ -103,9 +110,23 @@ export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) 
       dummy.updateMatrix()
       dust.setMatrixAt(dust.count++, dummy.matrix)
     }
-    for (let s = 4; s < r.length - 2; s += 7)
+    last = cheer
+    if (!still) for (const hit of impacts) {
+      const age = time - hit.t
+      if (age < 0 || age >= .52) continue
+      for (let i = 0; i < 12; i++) {
+        const radius = .24 + age * 2.5
+        const p = r.at(hit.s + Math.cos(i * 2.4) * radius, hit.side + Math.sin(i * 2.4) * radius)
+        dummy.position.set(p.x, p.y, p.z + .13 + age * (.52 - age) * (5 + i % 5))
+        dummy.scale.setScalar(.23 * (1 - age / .52))
+        dummy.updateMatrix()
+        dust.setMatrixAt(dust.count++, dummy.matrix)
+      }
+    }
+    for (let s = 4; s < r.length - 2; s += quality ? 7 : 14)
       for (const d of [-1, 1]) contact(s, d * (r.width / 2 + .1), .8, .54)
     for (const m of [blobs, tracks, dust]) m.instanceMatrix.needsUpdate = true
+    return lead
   }
-  return { group, contact, update }
+  return { group, contact, impact, update }
 }
