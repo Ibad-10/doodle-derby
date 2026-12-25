@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import type { World as Landscape } from '../../shared/worlds'
+import { CourseWorld } from './course/setting'
 import confetti from 'canvas-confetti'
 import { useModels, type Model } from './Toy'
 import { useClay } from './Sculpture'
@@ -53,14 +55,15 @@ function Photos({team,save}:{team:Creature[];save:(i:number,p:Portrait)=>void}) 
 
 type Choice = { name:string; action:()=>void } | { name:string; content:ReactNode }
 type Props = {
-  team:Creature[]; order:number[]; mine:number; world:'desert'|'mountain'; seed?:number
+  team:Creature[]; order:number[]; mine:number; world:Landscape; seed?:number
   headline:ReactNode; time?:number|null; dnf?:boolean; line?:string; tip?:string; spotlight?:number
   labels?:string[]; points?:number[]; missed?:boolean[]; choices:Choice[]; initial?:string
   again?:()=>void; mainLabel?:string; home?:()=>void; room?:()=>void
 }
 
-export function Podium({team,order,mine,world,seed,headline,time,dnf,line,tip,spotlight,
+export function Podium({team,order,mine,world:fallback,seed,headline,time,dnf,line,tip,spotlight,
   labels,points,missed,choices,initial,again,mainLabel,home,room}:Props) {
+  const world = useContext(CourseWorld) ?? fallback
   const still = useStill()
   const [photos,set] = useState<Portrait[]>([])
   const [second,pair] = useState(false)

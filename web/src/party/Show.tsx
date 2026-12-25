@@ -1,6 +1,7 @@
 // The end of a round, and of the match: Podium.tsx with what the room decided.
 import { useEffect, useMemo, useState } from 'react'
 import { ROUNDS } from '../../../shared/protocol'
+import type { World } from '../../../shared/worlds'
 import { colourPicture } from '../Crayon'
 import { roll, silence, hushMusic, voiceFor, type Creature } from '../game'
 import script from '../lines.json'
@@ -10,7 +11,7 @@ import { quit, voting, type RoomClient, type Snapshot } from '../room'
 import { clay, lent, picture, type Cast } from './cast'
 
 export default function Show({ client, snapshot, cast, world, home }: {
-  client: RoomClient; snapshot: Snapshot; cast: Cast; world: 'desert' | 'mountain'; home: () => void
+  client: RoomClient; snapshot: Snapshot; cast: Cast; world: World; home: () => void
 }) {
   const { you, drawings } = snapshot, room = snapshot.room!, { players, results = [], awards = [] } = room
   const champion = room.phase === 'champion', host = room.host === you

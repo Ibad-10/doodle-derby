@@ -5,7 +5,9 @@ import { mix } from '../course/mix.js'
 import { COURSES } from '../course/course.js'
 import type { Art } from '../Draw'
 import { isMuted, mute, watchMute, request, soundtrack, type Course } from '../game'
-import { Face, GuessStage, World } from '../guess/GuessStage'
+import { Face, GuessStage } from '../guess/GuessStage'
+import { World } from '../camp/Backdrop'
+import { CourseWorld } from '../course/setting'
 import type { GuessFeedItem } from '../guess/types'
 import { quit, type RoomClient, type Snapshot } from '../room'
 import { Recovery } from '../Recovery'
@@ -167,10 +169,10 @@ function Round({ client, snapshot, feed, react, guess, home, corner }: Props & {
   if (phase === 'race' && cast) raced.current = true
   const track = !!cast && (phase === 'race' || (phase === 'reveal' && (built.current || !guessing || room.doodle!.answer !== undefined)) || (ending && raced.current))
   built.current = track
-  return <>
+  return <CourseWorld value={worldFor(course.track)}>
     {track && <Page kind="race"><Live client={client} cast={cast} room={room} course={course} note={note}/>{phase !== 'reveal' && corner}</Page>}
     {(!track || phase === 'reveal') && screen()}
-  </>
+  </CourseWorld>
 
   function screen() {
     if (phase === 'riddle') return <Page kind="party">
@@ -189,6 +191,7 @@ function Round({ client, snapshot, feed, react, guess, home, corner }: Props & {
       return camp
     }
     if (phase === 'reveal' && room.doodle) return <div className="r-derby r-guess" data-left={players.flatMap((p, i) => quit(p) ? [i + 1] : []).join(' ')}>
+      <World mood="cheer"/>
       <GuessStage room={room} you={you} feed={feed} now={now} onLeave={home} onReact={react} onGuess={guess}/>
     </div>
     if ((phase === 'podium' || phase === 'champion') && cast && over) return <Page kind="party"><Show client={client} snapshot={snapshot} cast={cast} world={worldFor(course.track)} home={home}/>{corner}</Page>

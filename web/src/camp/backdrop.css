@@ -1,0 +1,8 @@
+.round-land {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  z-index: -1; pointer-events: none;
+}
+.r-guess > .round-land { z-index: 0 }
+.r-guess > .round-land + .g-stage { background: transparent }
+.r-guess > .round-land + .g-stage .g-canyon,
+.r-guess > .round-land + .g-stage .g-clouds { display: none }

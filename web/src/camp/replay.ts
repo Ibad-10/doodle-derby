@@ -1,11 +1,13 @@
 import type { Art } from '../Draw'
 import type { Creature, Course } from '../game'
 import type { Entry } from '../Workshop'
+import { worldFor } from '../../../shared/worlds.ts'
 
 export function setting(course: Pick<Course, 'id'> & Partial<Pick<Course, 'track'>>) {
-  if (course.id === 'desert') return 'desert'
+  if (course.id === 'desert' || course.id === 'jungle' || course.id === 'candy') return course.id
   if (course.id === 'mountain' || course.id === 'snow') return 'snow'
-  return ['snow', 'ice'].includes(course.track?.[0]?.[0] ?? '') ? 'snow' : 'desert'
+  const world = worldFor(course.track ?? [])
+  return world === 'mountain' ? 'snow' : world
 }
 
 // The first poll gives a leg count, not the race XML. Match sim.py's joint order

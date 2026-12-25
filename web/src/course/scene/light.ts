@@ -3,11 +3,12 @@ import type { Level } from './follow'
 
 const sun = new T.Vector3(.45, .81, -.54).normalize()
 
-export function daylight(snow: boolean, quality: Level) {
-  const haze = new T.Color(snow ? '#c5e8ff' : '#ffdbad')
+export function daylight(snow: boolean, quality: Level, id = '') {
+  const jungle = id === 'jungle', candy = id === 'candy'
+  const haze = new T.Color(jungle ? '#b6efd4' : candy ? '#ffdfed' : snow ? '#c5e8ff' : '#ffdbad')
   const uniforms = {
     air: { value: haze }, toward: { value: sun },
-    blue: { value: new T.Color(snow ? '#2374c9' : '#139ab5') },
+    blue: { value: new T.Color(jungle ? '#27bfc1' : candy ? '#a799f6' : snow ? '#2374c9' : '#139ab5') },
   }
   const sky = new T.Mesh(new T.SphereGeometry(175, 12, 7), new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, uniforms,
@@ -29,7 +30,7 @@ export function daylight(snow: boolean, quality: Level) {
       }`,
   }))
   sky.renderOrder = 1
-  const light = new T.DirectionalLight(snow ? '#fff8ec' : '#fff1d6', 2.08)
+  const light = new T.DirectionalLight(jungle ? '#fff3b6' : candy ? '#fff8fc' : snow ? '#fff8ec' : '#fff1d6', 2.08)
   light.castShadow = quality > 0
   const size = quality === 2 ? 1024 : 512
   light.shadow.mapSize.set(size, size)
@@ -39,6 +40,10 @@ export function daylight(snow: boolean, quality: Level) {
   Object.assign(light.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: .5, far: 46 })
   light.shadow.camera.updateProjectionMatrix()
   const fill = new T.HemisphereLight(snow ? '#cee3ff' : '#fff0dd', snow ? '#8aade6' : '#ffb694', 1.72)
+  if (jungle || candy) {
+    fill.color.set(jungle ? '#deffed' : '#e1e0ff')
+    fill.groundColor.set(jungle ? '#60ad85' : '#ffadda')
+  }
 
   // Limit haze and the high-quality colour curve to our materials, not global shader chunks.
   function finish(vertexColors = true) {

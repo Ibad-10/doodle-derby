@@ -5,8 +5,9 @@ import { COURSES, road } from '../course/course.js'
 import { mix } from '../course/mix.js'
 import { Scene } from '../course/scene'
 import { follow } from '../course/scene/follow'
+import type { World as Landscape } from '../../../shared/worlds'
 
-type View = { world: 'desert' | 'mountain'; still: boolean; finish?: boolean; seed?: number }
+type View = { world: Landscape; still: boolean; finish?: boolean; seed?: number }
 
 function Camera({ world, still, finish, seed }: View) {
   const route = useMemo(() => road(seed == null ? COURSES[world] : mix(world,seed)), [world,seed])

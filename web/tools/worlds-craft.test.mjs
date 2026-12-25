@@ -15,6 +15,7 @@ registerHooks({ resolve(id, context, next) {
 const scene = name => import(`../src/course/scene/${name}.ts`)
 const assets = new URL('../public/assets/toys/', import.meta.url)
 const finish = () => new T.MeshPhongMaterial({ vertexColors: true })
+const kits = {}
 let library
 test('the complete toy library fits in 1.5 MB and has articulated models', async () => {
   const files = await readdir(assets)
@@ -29,6 +30,13 @@ test('the complete toy library fits in 1.5 MB and has articulated models', async
   const additions = await (await scene('models')).decode(verge.buffer.slice(verge.byteOffset, verge.byteOffset + verge.length))
   assert.deepEqual(Object.keys(additions).filter(name => library[name]).sort(), ['Blade','BladeLow','Boot','BootLow'])
   Object.assign(library, additions)
+  for (const id of ['jungle', 'candy']) {
+    kits[id] = { ...library, ...(await scene(id)).models }
+    const parts = id === 'jungle' ? ['Shell', 'Head', 'Wing'] : ['Pail']
+    for (const name of ['Tree', 'Border', 'Hill', 'Rock', 'Log', 'Pot', 'Jet', ...parts]) {
+      assert.ok(kits[id][name]?.attributes.color && kits[id][name] !== library[name], `${id}: ${name}`)
+    }
+  }
   for (const name of ['Wheel', 'Sail', 'Pail', 'Collar', 'Spring', 'Wing', 'Rabbit', 'Bear', 'Frog', 'Leg', 'Motor', 'Beacon', 'Curl']) {
     assert.ok(library[name]?.attributes.color, name)
   }
@@ -65,9 +73,10 @@ function instances(group) {
 test('loaded toys fit physics including wheels, moving cloth, boots and opened wings', async () => {
   const { rig } = await scene('rig')
   const failures = new Set()
-  for (const level of [0, 2]) for (const kind in PARTS) {
-    const r = road({ ...COURSES.desert, sections: [[40, 0, 0, 'sand']], obstacles: [{ kind, s: 20 }] })
-    const o = r.obstacles[0], toys = rig(r, finish, level, library)
+  for (const [id, models] of Object.entries({ desert: library, ...kits }))
+  for (const level of [0, 2]) for (const kind of id === 'desert' ? Object.keys(PARTS) : new Set(COURSES[id].obstacles.map(o => o.kind))) {
+    const r = road({ ...COURSES[id], sections: [[40, 0, 0, COURSES[id].sections[0][3]]], obstacles: [{ kind, s: 20 }] })
+    const o = r.obstacles[0], toys = rig(r, finish, level, models)
     for (let frame = -1; frame <= 96; frame++) {
       const time = frame / 12
       toys.update(time, new T.Vector3(11, 4, 0), new T.Vector3(1, 0, 0), () => {}, undefined, false, true)
@@ -132,8 +141,9 @@ test('12 seconds of moving meshes clear scenery and other mechanisms on 20 seeds
   const failures = new Map(), kinds = new Set()
   for (const id in COURSES) for (let seed = 1; seed <= 20; seed++) {
     const r = road(mix(id, seed)), snow = id === 'mountain'
-    const toys = rig(r, finish, 2, library)
-    const hills = land(r, snow, 2, finish(), library)
+    const models = kits[id] ?? library
+    const toys = rig(r, finish, 2, models)
+    const hills = land(r, snow, 2, finish(), models)
     const people = spectators(r)
     for (const [j, a] of people.entries()) for (const b of people.slice(j + 1))
       assert.ok(Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y) >= .45 * (a.size + b.size), `seats ${id} ${seed}`)

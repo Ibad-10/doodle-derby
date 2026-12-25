@@ -1,4 +1,4 @@
-// race.html: the race by itself, with every computer animal. ?course=desert|mountain, ?seed=7, ?racers=1..5, ?shapes, ?stats.
+// race.html: the race by itself, with every computer animal. ?course=desert|mountain|jungle|candy, ?seed=7, ?racers=1..5, ?shapes, ?stats.
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { fixtures, mute, ordinal, request, soundtrack, title, type Creature, type Finish } from './game'
@@ -62,7 +62,7 @@ function Tryout() {
       <Suspense fallback={<b className="paper">Setting the track...</b>}>
         {result ? (
           <section className="tryout-end" data-result={JSON.stringify(result)}>
-            <Podium team={team} order={result.order} mine={0} world={course.id === 'mountain' ? 'mountain' : 'desert'} seed={course.seed} time={result.time} dnf={result.dnf} labels={labels}
+            <Podium team={team} order={result.order} mine={0} world={course.id} seed={course.seed} time={result.time} dnf={result.dnf} labels={labels}
               headline={result.dnf ? 'Out of time!' : `You came ${ordinal[result.place - 1] ?? result.place + 'th'}!`}
               again={restart} choices={[{ name: 'New course', action: () => fresh() }]} />
           </section>

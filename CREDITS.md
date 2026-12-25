@@ -1,8 +1,12 @@
 # Course art
 
-The two worlds use the project's track sketches as references. The original
+The desert and mountain use the project's track sketches as references. The original
 Blender models in `art/blender/` ship as `web/public/assets/toys/course.glb`.
 The game draws the older shapes below while that file loads.
+
+Hippo Hollow and Jam Jamboree use original clay models built in
+`web/src/course/scene/jungle.ts` and `candy.ts`. They reuse the fans and
+moving hardware from `course.glb`. The road paint and paper scenery are original.
 
 ## Ground sources
 

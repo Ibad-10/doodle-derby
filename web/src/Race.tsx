@@ -1,4 +1,4 @@
-import { Suspense, memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Vector3 } from 'three'
 import {
@@ -26,6 +26,7 @@ import { makeFeel } from './course/feel'
 import { makeBursts } from './course/bursts'
 import { budget, ladder, RUNGS } from './course/quality'
 import { Prepare } from './course/Prepare'
+import { CourseWorld } from './course/setting'
 import { Extras, Runner } from './course/Runner'
 import { Shapes } from './course/Shapes'
 import { Scene as Scenery } from './course/scene'
@@ -269,7 +270,7 @@ const Stage = memo(function Stage({ team, session, input, go, report, prepared, 
   return (
     <>
       <Scenery {...scenery} />
-      <Prepare level={level} late={() => go.current && heat.clock > (live ? -5 : -2.5)} lighter={() => { setLevel(0); keepRung(3) }} done={prepared} />
+      <Prepare world={road.course.id} level={level} late={() => go.current && heat.clock > (live ? -5 : -2.5)} lighter={() => { setLevel(0); keepRung(3) }} done={prepared} />
       <group rotation-x={-Math.PI / 2}>
         {plain && <Shapes road={road} time={time} />}
         <Extras heat={heat} feel={feel} bursts={bursts} still={still} low={level === 0} />
@@ -415,7 +416,7 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin, room }
           {hud.watching !== mine && <div className="race-watch">{name(hud.watching)} is still running!</div>}
           {hud.clock < 1 && <Countdown beat={Math.ceil(-hud.clock)} />}
           {pilot && <TouchControls {...hold} toss={() => session?.heat.toss()} ammo={hud.ammo} target={hud.target} energy={hud.energy} way={hud.way} shift={hud.shift}
-            sand={road.course.id === 'desert'} away={hud.done} />}
+            sand={road.course.id !== 'mountain'} away={hud.done} />}
         </>
       )}
       {!ready && <Controls start={begin} />}
@@ -427,7 +428,8 @@ export default function Race({ course, room, ...props }: Props) {
   const restart = useRef(() => set((x) => x + 1)).current
   const [ready, start] = useState(!!room)
   const begin = useRef(() => start(true)).current
-  const [picked] = useState(() => course ?? chooseCourse(query, worldFor(props.team[0].race.meta.track)))
+  const world = useContext(CourseWorld)
+  const [picked] = useState(() => course ?? chooseCourse(query, world ?? worldFor(props.team[0].race.meta.track)))
   const road = useMemo(() => lay(picked), [picked])
   return <Heat {...props} room={room} road={road} seed={picked.seed ?? 1} ready={ready} begin={begin} restart={restart} key={n} />
 }

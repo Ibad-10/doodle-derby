@@ -6,6 +6,8 @@ import type { Book } from './Workshop'
 import { Recovery } from './Recovery'
 import type { Art } from './Draw'
 import { Title } from './party/Title'
+import { CourseWorld, requestedWorld } from './course/setting'
+import { worldFor } from '../../shared/worlds'
 import type { Scene } from './party/fake'
 import { accounts, bringsGuests, currentPlayer, restorePlayer, watchPlayer } from './player'
 import './draw.css'
@@ -23,6 +25,7 @@ const scene = (preview ? query.get('scene') ?? 'title' : 'title') as Scene
 const Draw = lazy(async () => ({ default: (await import('./Draw')).Draw }))
 const Riddle = lazy(async () => ({ default: (await import('./Draw')).Riddle }))
 const Valley = lazy(async () => ({ default: (await import('./Valley')).Valley }))
+const Backdrop = lazy(async () => ({ default: (await import('./camp/Backdrop')).World }))
 const Party = lazy(() => import('./party/Party')) // scripted scenes, for looking at screens
 const RealParty = lazy(() => import('./party/RealParty'))
 const GuessGame = lazy(async () => ({ default: (await import('./guess/GuessGame')).GuessGame }))
@@ -35,6 +38,7 @@ const Results = lazy(async () => ({ default: (await loadDerby()).Results }))
 const stagePreview = location.pathname.endsWith('/stage.html')
 const stageScene = stagePreview ? query.get('scene') : null
 const stageWorld = stagePreview ? query.get('world') === 'mountain' ? 'mountain' : 'desert' : undefined
+const previewWorld = stagePreview || preview ? requestedWorld(query.get('world')) : undefined
 const Account = lazy(() => import('./Account'))
 void restorePlayer().then(async () => {
   if (bringsGuests()) await (await import('./gallery-store')).bringGuests()
@@ -191,13 +195,14 @@ function App() {
     </Recovery>
   )
   return (
+    <CourseWorld value={page === 'party' ? previewWorld : requestedWorld(query.get('course')) ?? previewWorld ?? (course ? worldFor(course.track) : undefined)}>
     <div
       className={'stage page-' + page}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest('button')) sound('click')
       }}
     >
-      {page !== 'title' && page !== 'results' && <Suspense fallback={null}><Valley /></Suspense>}
+      {page !== 'title' && page !== 'results' && <Suspense fallback={null}>{page === 'party' && previewWorld ? <Backdrop/> : <Valley />}</Suspense>}
       {page!=='title'&&page!=='results'&&!shelf&&<button className="home-button" aria-label={title + ' home'} onClick={()=>{
         if(['draw','workshop','race'].includes(page)&&!confirm('Go home and leave this game?'))return
         goHome()
@@ -340,6 +345,7 @@ function App() {
         </Suspense>
       </Recovery>}
     </div>
+    </CourseWorld>
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)

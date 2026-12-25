@@ -1,8 +1,36 @@
 import * as T from 'three'
 
 // The road is z-up. Sample in metres, independent of the folded paint atlas.
-export function surface(road: T.Mesh<T.BufferGeometry, T.MeshPhongMaterial>, snow: boolean, low: boolean) {
+export function surface(road: T.Mesh<T.BufferGeometry, T.MeshPhongMaterial>, snow: boolean, low: boolean, id: string) {
   const m = road.material, finish = m.onBeforeCompile, key = m.customProgramCacheKey()
+  if (id === 'jungle' || id === 'candy') {
+    road.userData.ready = Promise.resolve(true)
+    m.customProgramCacheKey = () => `${key}-${id}`
+    m.onBeforeCompile = (shader, renderer) => {
+      finish.call(m, shader, renderer)
+      shader.vertexShader = 'attribute vec3 lane; varying vec3 path;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\npath = lane;')
+      shader.fragmentShader = 'varying vec3 path;\n' + shader.fragmentShader.replace('#include <envmap_fragment>', `
+        #include <envmap_fragment>
+        vec2 p = path.xy;
+        float patchMix = smoothstep(.08,.92,path.z);
+        vec2 cell = floor(p * 42.);
+        float grain = fract(52.982*fract(dot(cell,vec2(.06711,.005837))))-.5;
+        float nearGrain = grain * (1.-smoothstep(4.,15.,length(vViewPosition)));
+        ${id === 'jungle' ? `
+          float canopy = sin(p.x*1.7 + sin(p.y*2.3)) + cos(p.y*2.7+p.x*.74) + .4*sin(p.x*5.+p.y*4.);
+          outgoingLight *= vec3(.68,.81,.78) + .34*smoothstep(-1.4,.6,canopy) + .24*nearGrain;
+        ` : `
+          vec3 eye = normalize(vViewPosition);
+          float rim = pow(1.-max(0.,dot(eye,normal)),3.);
+          float ripple = .5+.5*cos(4.*p.y+sin(p.x*2.)+eye.y*9.);
+          outgoingLight += vec3(1.,.81,.95)*(1.-patchMix)*(.29*rim+.09*pow(ripple,5.));
+          outgoingLight *= 1.+patchMix*nearGrain*.65;
+        `}
+      `)
+    }
+    return
+  }
   const maps = ['grain', 'baseSlope', 'patchSlope'].map(() => ({ value: null as T.Texture | null }))
   const ready = { value: 0 }
   let disposed = false

@@ -25,6 +25,24 @@ export const COURSES = {
       { kind: 'plough', s: 70 }, { kind: 'snowball', s: 76 },
     ],
   },
+  jungle: {
+    id: 'jungle', name: 'Hippo Hollow', width: 10,
+    sections: [[8, 0, 0, 'grass'], [16, -45, 1, 'grass'], [14, 15, .6, 'grass'], [14, 45, -1, 'grass'],
+      [12, 25, 0, 'mud'], [16, -45, .6, 'grass'], [12, -20, -1.2, 'grass'], [10, 0, 0, 'grass']],
+    obstacles: [
+      { kind: 'boulder', s: 14 }, { kind: 'pots', s: 26 }, { kind: 'logs', s: 40 }, { kind: 'beetle', s: 56 },
+      { kind: 'geyser', s: 68 }, { kind: 'boulder', s: 80 }, { kind: 'pots', s: 92 },
+    ],
+  },
+  candy: {
+    id: 'candy', name: 'Jam Jamboree', width: 10,
+    sections: [[8, 0, 0, 'jelly'], [12, 25, .6, 'jelly'], [16, 40, .6, 'jelly'], [14, -35, 0, 'sand'],
+      [16, -45, -1.2, 'jelly'], [14, 15, 1, 'jelly'], [12, 30, -1, 'jelly'], [8, 0, 0, 'jelly']],
+    obstacles: [
+      { kind: 'pots', s: 14 }, { kind: 'geyser', s: 25 }, { kind: 'boulder', s: 39 }, { kind: 'buckets', s: 53 },
+      { kind: 'logs', s: 67 }, { kind: 'geyser', s: 79 }, { kind: 'boulder', s: 91 },
+    ],
+  },
 }
 
 /** Samples a course every 25 cm. points: { s, x, y, z, yaw }. */
