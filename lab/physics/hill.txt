@@ -1,0 +1,26 @@
+HILL: 5 m flat, 8 m up, 3 m flat, 8 m down, 6 m flat; uphill help 0
+Camel    sand  0deg  11s f0      6deg  11s f0      10deg 15s f0      15deg 18s f1      20deg 28s f2      25deg NO x11 f1   
+Penguin  sand  0deg  9s f0       6deg  9s f0       10deg 10s f0      15deg 12s f0      20deg 29s f0      25deg NO x11 f0   
+Spider   sand  0deg  12s f0      6deg  12s f0      10deg 14s f0      15deg 26s f1      20deg NO x10 f0   25deg NO x7 f1    
+Snake    sand  0deg  14s f0      6deg  14s f0      10deg 14s f0      15deg 15s f0      20deg 15s f0      25deg 22s f0      
+Camel    snow  0deg  10s f0      6deg  19s f0      10deg 24s f0      15deg 23s f0      20deg NO x9 f0    25deg NO x6 f0    
+Penguin  snow  0deg  24s f0      6deg  24s f0      10deg 27s f0      15deg NO x22 f0   20deg NO x11 f0   25deg NO x6 f1    
+Spider   snow  0deg  11s f0      6deg  12s f0      10deg 13s f0      15deg 24s f0      20deg 26s f0      25deg NO x10 f0   
+Snake    snow  0deg  20s f0      6deg  21s f0      10deg 22s f0      15deg 25s f0      20deg 32s f0      25deg NO x12 f0   
+Camel    ice   0deg  14s f0      6deg  22s f0      10deg 33s f7      15deg NO x9 f0    20deg NO x5 f0    25deg NO x5 f0    
+Penguin  ice   0deg  13s f0      6deg  16s f0      10deg NO x8 f0    15deg NO x8 f4    20deg NO x6 f1    25deg NO x7 f6    
+Spider   ice   0deg  12s f0      6deg  19s f0      10deg 28s f0      15deg 36s f0      20deg NO x6 f0    25deg NO x5 f0    
+Snake    ice   0deg  14s f0      6deg  15s f0      10deg 16s f0      15deg 20s f0      20deg 35s f0      25deg 35s f0      
+HILL: 5 m flat, 8 m up, 3 m flat, 8 m down, 6 m flat; uphill help 0.7
+Camel    sand  0deg  11s f0      6deg  11s f0      10deg 11s f0      15deg 12s f2      20deg 12s f1      25deg NO x12 f5   
+Penguin  sand  0deg  9s f0       6deg  9s f0       10deg 10s f0      15deg 11s f0      20deg 15s f0      25deg NO x12 f0   
+Spider   sand  0deg  12s f0      6deg  11s f0      10deg 11s f0      15deg 12s f0      20deg 14s f1      25deg 14s f2      
+Snake    sand  0deg  14s f0      6deg  14s f0      10deg 14s f0      15deg 14s f0      20deg 13s f0      25deg 16s f0      
+Camel    snow  0deg  10s f0      6deg  26s f0      10deg 16s f0      15deg 21s f0      20deg NO x13 f0   25deg NO x11 f0   
+Penguin  snow  0deg  24s f0      6deg  21s f0      10deg 22s f0      15deg 25s f0      20deg NO x19 f0   25deg 38s f1      
+Spider   snow  0deg  11s f0      6deg  11s f0      10deg 11s f0      15deg 11s f0      20deg 11s f0      25deg 12s f0      
+Snake    snow  0deg  20s f0      6deg  20s f0      10deg 20s f0      15deg 20s f0      20deg 21s f0      25deg 24s f0      
+Camel    ice   0deg  14s f0      6deg  14s f0      10deg 14s f0      15deg 23s f6      20deg 20s f1      25deg NO x9 f0    
+Penguin  ice   0deg  13s f0      6deg  12s f0      10deg 12s f0      15deg 13s f1      20deg NO x12 f2   25deg NO x9 f2    
+Spider   ice   0deg  12s f0      6deg  12s f0      10deg 12s f0      15deg 15s f0      20deg 25s f1      25deg NO x13 f2459
+Snake    ice   0deg  14s f0      6deg  14s f0      10deg 14s f0      15deg 14s f0      20deg 14s f0      25deg 17s f0      

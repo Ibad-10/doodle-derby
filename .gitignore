@@ -24,3 +24,5 @@ skin/demo/shots/
 skin/out*/
 skin/test-*.json
 video/
+agents/*/devin.log
+lab/**/devin.log

@@ -1,0 +1,43 @@
+# Features
+
+**What it is:** a party game for phones. Friends join a room, draw an animal for the same riddle, guess each other's doodles while the animals train, then race them live.
+**Hero moment:** your wobbly doodle, alive in clay, is thrown across a desert by a boulder and still wins in front of its own drawing.
+
+Status: `todo`, `building`, `done`. "Done when" is something anybody can check.
+
+## Must have
+| ID | Feature | Why | Done when | Status |
+|---|---|---|---|---|
+| M1 | Desert and snow courses with real bends and gentle hills | The race is the weakest part today | Every bot finishes both; a race takes 30 to 60 s | designing |
+| M2 | Obstacles that suit each world, seen in advance, funny when they hit | Today they are the same three balls and sticks | At least 5 kinds a course; none traps anyone | designing |
+| M3 | Camera behind and above; animals run by themselves; gears are automatic | Most people play on a phone | A full race with one thumb at 390 x 844 | todo |
+| M4 | Rooms by code, 5 racers, bots in empty places | The point of the new version | 5 robot players finish 3 rounds; one drops and a bot takes over; all see the same order | building |
+| M5 | Guess the Doodle, during training and as its own mode | Fills the wait; fun alone | A full round works alone and with friends; no answer leaks | building |
+| M6 | Lower Modal cost by cutting idle time only, never quality | Idle machines cost more than work | Training machines stop about 30 s after use; nothing wakes in a lobby; training effort and clay quality are unchanged | building |
+| M8 | Clay for every player, and no dull waits | The clay is what makes it look good | Every human's animal races in clay when the sculptor works; the game opens in under 5 s on ordinary 4G; nobody looks at a loading screen for more than 5 s | building |
+| M7 | Training camp animation instead of the coach's notebook | Players do not care about jobs | No server words or numbers on screen | designing |
+
+## Should have
+| ID | Feature | Done when | Status |
+|---|---|---|---|
+| S1 | 8 to 12 more bots, picked at random | No repeats inside a match | todo |
+| S2 | Podium for 5 with doodles beside animals, votes, points and awards | Works in rooms and alone | building |
+| S3 | Share card for Twitter | One tap saves a picture with doodle, animal and place | building |
+| S4 | Animals shove each other when close | Never traps or throws anyone off the course | todo |
+| S5 | Better drawing reader (`fix/drawing-reader`) | Scores clearly better than today's | todo |
+| S6 | Jungle and candy worlds | Same checks as M1 | todo |
+
+## Nice to have
+| ID | Feature | Status |
+|---|---|---|
+| N1 | Emoji reactions | building |
+| N2 | Photo-finish replay of the last 3 seconds | todo |
+| N3 | Daily riddle | todo |
+| N4 | Weekly leaderboards and best guessers | todo |
+| N5 | Doodle gallery, once there is moderation | todo |
+| N6 | Hats and colours | todo |
+| N7 | Watching a full room | todo |
+
+**Owner's rule (25 December): quality and smooth play come before cost.** Save money on idle machines, never on clay, training or looks.
+
+Before a tweet: new name, limits and budgets set, load test.

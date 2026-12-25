@@ -1,0 +1,26 @@
+GAP: 6 m run-up, hole of this width, jump pressed 0.5 m before; 8 m landing. hump = 1.5 m ramp at 12 degrees first
+Camel    sand  0.6m 5s f0       1m   5s f0       1.5m 6s f0       hump1.5m NO x8 f1    
+Penguin  sand  0.6m 5s f0       1m   6s f0       1.5m 6s f0       hump1.5m NO x8 f0    
+Spider   sand  0.6m 7s f0       1m   NO x7 f0    1.5m NO x7 f0    hump1.5m NO x8 f0    
+Snake    sand  0.6m 7s f0       1m   8s f0       1.5m NO x8 f0    hump1.5m NO x8 f0    
+Camel    snow  0.6m 5s f0       1m   6s f0       1.5m 7s f0       hump1.5m NO x7 f0    
+Penguin  snow  0.6m 15s f1      1m   NO x7 f0    1.5m NO x7 f0    hump1.5m NO x7 f0    
+Spider   snow  0.6m 6s f0       1m   6s f0       1.5m NO x8 f0    hump1.5m NO x8 f0    
+Snake    snow  0.6m 10s f0      1m   NO x7 f0    1.5m NO x7 f0    hump1.5m NO x8 f0    
+Camel    ice   0.6m 8s f0       1m   NO x7 f0    1.5m NO x7 f1    hump1.5m NO x8 f0    
+Penguin  ice   0.6m 8s f0       1m   9s f0       1.5m NO x7 f0    hump1.5m NO x8 f0    
+Spider   ice   0.6m 8s f0       1m   9s f0       1.5m NO x7 f0    hump1.5m NO x8 f0    
+Snake    ice   0.6m 7s f0       1m   NO x7 f0    1.5m NO x8 f0    hump1.5m NO x9 f0    
+MOGULS: six bumps of 10 degrees
+Camel    sand  9s f0       
+Penguin  sand  8s f0       
+Spider   sand  12s f0      
+Snake    sand  12s f0      
+Camel    snow  29s f0      
+Penguin  snow  21s f0      
+Spider   snow  10s f0      
+Snake    snow  17s f0      
+Camel    ice   25s f3      
+Penguin  ice   19s f1      
+Spider   ice   12s f0      
+Snake    ice   12s f0      

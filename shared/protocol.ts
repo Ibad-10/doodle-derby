@@ -1,0 +1,75 @@
+// Messages between the game and a room. The room is the referee: it owns phases, timers, guesses and points.
+// Used by rooms/ (Cloudflare) and web/. Change it only through the lead.
+export const RACERS = 5
+export const CODE = /^[A-HJ-NP-Z]{4}$/ // no I or O
+export const NAME_MAX = 12
+export const ROUNDS = 3
+
+export type Phase = 'lobby' | 'riddle' | 'draw' | 'reveal' | 'race' | 'podium' | 'champion'
+/** One pen stroke: whole-number points on a 512 x 512 board, [x0, y0, x1, y1, ...]. */
+export type Stroke = { color: string; size: number; points: number[] }
+
+export type Player = {
+  id: string
+  name: string
+  bot: boolean
+  skill?: number // bots only, 0.5 to 0.95
+  connected: boolean
+  drawn: boolean
+  ready: boolean // animal and, when possible, its clay are loaded
+  creatureId?: string // Modal id or a bot id. Sent to everyone once drawn
+  points: number
+}
+export type Doodle = {
+  artist: string // player id
+  strokes: Stroke[]
+  startsAt: number // server time, ms; it redraws itself from here
+  endsAt: number
+  index: number
+  of: number
+  solved: string[] // player ids that guessed it
+  answer?: string // only after endsAt
+}
+export type Award = { kind: 'votes' | 'falls' | 'comeback' | 'hardest' | 'sniper'; player: string; text: string }
+export type Result = { player: string; place: number; time: number | null; falls: number; points: number }
+export type Room = {
+  code: string
+  host: string
+  round: number // from 1
+  phase: Phase
+  phaseEndsAt: number | null // server time, ms
+  courseId?: string
+  riddle?: string
+  players: Player[] // order = start position
+  doodle?: Doodle // during reveal
+  raceStartsAt?: number // server time, ms
+  results?: Result[]
+  awards?: Award[]
+}
+
+export type ToRoom =
+  | { t: 'join'; name: string; token?: string } // token: reconnect
+  | { t: 'start' } | { t: 'next' } // host only
+  | { t: 'stroke' } // once, at this player's first pen stroke
+  | { t: 'drawn'; creatureId: string; answer: string; strokes: Stroke[] }
+  | { t: 'ready' }
+  | { t: 'guess'; text: string }
+  | { t: 'vote'; player: string }
+  | { t: 'react'; emoji: string }
+  | { t: 'toss'; target: string }
+  | { t: 'finish'; time: number; falls: number; player?: string } // player: host reports a bot or a taken-over animal
+  | { t: 'ping'; at: number }
+
+export type FromRoom =
+  | { t: 'welcome'; you: string; token: string; now: number; room: Room }
+  | { t: 'state'; room: Room; now: number } // never holds an unsolved answer
+  | { t: 'guess'; player: string; text: string; right: boolean; close: boolean } // text is '' when right, so it does not leak
+  | { t: 'react'; player: string; emoji: string }
+  | { t: 'toss'; from: string; target: string }
+  | { t: 'takeover'; player: string; on: boolean } // the host's phone drives this animal while on
+  | { t: 'pong'; at: number; now: number }
+  | { t: 'error'; code: 'no-room' | 'full' | 'name' | 'busy' | 'version'; text: string }
+
+/** Race poses go as binary, about 10 a second: [u8 player index][u8 gear][u8 falls][u8 stamina 0..255][f32 race time][f32 qpos...], little-endian. */
+export const POSE_HEAD = 8
+export const POSE_MAX = POSE_HEAD + 4 * 64

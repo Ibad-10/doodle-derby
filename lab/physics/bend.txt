@@ -1,0 +1,13 @@
+BEND: follow a winding path (radius); speed, worst sideways miss, falls
+Camel    sand  Rinf 2.17m/s off1.3 f0    R10 2.34m/s off1.1 f0     R6 2.35m/s off1.3 f0      R4 1.89m/s off2.1 f0      
+Penguin  sand  Rinf 2.68m/s off0.9 f0    R10 2.29m/s off0.8 f0     R6 2.28m/s off1.2 f0      R4 2.29m/s off1.1 f0      
+Spider   sand  Rinf 2.63m/s off0.1 f0    R10 2.48m/s off0.3 f0     R6 2.27m/s off0.5 f0      R4 2.19m/s off0.5 f0      
+Snake    sand  Rinf 2.09m/s off0.0 f0    R10 1.80m/s off1.1 f0     R6 1.65m/s off1.3 f0      R4 1.62m/s off1.5 f0      
+Camel    snow  Rinf 0.51m/s off0.2 f0    R10 2.74m/s off1.4 f0     R6 1.05m/s off1.8 f1      R4 1.98m/s off1.9 f1      
+Penguin  snow  Rinf 1.24m/s off0.1 f0    R10 1.22m/s off0.1 f0     R6 1.19m/s off0.1 f0      R4 1.14m/s off0.2 f0      
+Spider   snow  Rinf 2.77m/s off0.3 f0    R10 2.63m/s off0.5 f0     R6 2.35m/s off1.0 f0      R4 2.06m/s off1.1 f0      
+Snake    snow  Rinf 1.44m/s off0.1 f0    R10 1.43m/s off0.2 f0     R6 1.43m/s off0.3 f0      R4 1.41m/s off0.4 f0      
+Camel    ice   Rinf 1.15m/s off2.0 f3    R10 0.84m/s off2.7 f6     R6 1.34m/s off1.5 f0      R4 0.55m/s off2.1 f1      
+Penguin  ice   Rinf 2.77m/s off0.1 f0    R10 1.69m/s off1.6 f0     R6 1.54m/s off1.5 f0      R4 1.13m/s off2.0 f0      
+Spider   ice   Rinf 2.99m/s off0.0 f0    R10 1.86m/s off1.9 f0     R6 1.42m/s off2.3 f0      R4 1.01m/s off2.4 f0      
+Snake    ice   Rinf 2.08m/s off0.0 f0    R10 2.06m/s off0.2 f0     R6 2.03m/s off0.3 f0      R4 1.99m/s off0.5 f0      
