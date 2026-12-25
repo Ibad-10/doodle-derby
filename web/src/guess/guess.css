@@ -1,598 +1,247 @@
-.guess-round {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  color: var(--ink, #233b43);
-  --keyboard: 0px;
+@font-face { font-family: Lilita; src: url(/assets/lilita.ttf); font-display: swap }
+@font-face { font-family: Patrick; src: url(/assets/patrick.ttf); font-display: swap }
+.g-stage {
+  --ink: #172d4b; --paper: #fff5db; --good: #006454; --gold: #ffce46; --mint: #c1f2d2;
+  --lift: 0 5px #d5af79, 0 13px 20px #1423433d;
+  --hand: Patrick, sans-serif; --face: Lilita, sans-serif;
+  position: fixed; inset: 0 0 auto; height: 100dvh; isolation: isolate; overflow: hidden;
+  container: stage / size; font: 18px/1.1 var(--face); color: var(--ink);
+  background: linear-gradient(#137c91, #67cacf 30%, #ffeeae 62%);
 }
-.guess-table {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 82px 12px 104px;
+.g-stage, .g-stage * { box-sizing: border-box }
+.g-stage :is(h1,h2,b,strong) { margin: 0; font: inherit }
+.g-stage svg { width: 24px; height: 24px; flex: none }
+.g-stage :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px white }
+.g-stage ::selection { background: var(--gold); color: var(--ink) }
+.g-stage button, .g-actions a {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
+  border: none; background: var(--paper); color: var(--ink); cursor: pointer; border-radius: 15px;
+  padding: 0 10px; font: 18px var(--face); transition: translate 90ms; touch-action: manipulation;
+  box-shadow: inset 0 3px #ffffff75, 0 4px #d5af79, 0 8px 10px #11264630;
 }
-.guess-hud {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  color: white;
-  font-family: Lilita, sans-serif;
-  font-size: 17px;
-  white-space: nowrap;
+.g-stage button:hover { filter: brightness(1.04); transform: none }
+.g-stage button:active { translate: 0 3px; transform: none; box-shadow: 0 1px #b47937 }
+.g-stage button.g-gold { background: var(--gold); outline: 2px dashed #a2592d70; outline-offset: -6px; box-shadow: inset 0 3px #ffffff75, 0 4px #bf701c, 0 8px 10px #11264630 }
+.g-stage button:disabled { cursor: default; color: #4b5b72; background: var(--paper); box-shadow: 0 3px #d5af79 }
+.g-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+/* A cut-paper canyon, with just the clouds and spectators moving. */
+.g-world, .g-canyon, .g-clouds { position: absolute; inset: 0; pointer-events: none }
+.g-world { z-index: -1; overflow: hidden }
+.g-canyon { background: url('./canyon.svg') center/100% 100% no-repeat }
+.g-clouds {
+  inset: 0 -8%; opacity: .8; animation: g-drift 35s ease-in-out infinite alternate;
+  background: radial-gradient(circle at 16% 22%, #fff5cb 0 4%, transparent 4.2%),
+    radial-gradient(ellipse 8% 3% at 15% 25%, #fff5cb 98%, transparent),
+    radial-gradient(ellipse 3% 5% at 11% 22%, #fff5cb 98%, transparent),
+    radial-gradient(ellipse 10% 2% at 77% 19%, #fff5cb 98%, transparent),
+    radial-gradient(ellipse 4% 6% at 78% 16%, #fff5cb 98%, transparent),
+    radial-gradient(ellipse 3% 4% at 73% 18%, #fff5cb 98%, transparent),
+    radial-gradient(circle at 89% 12%, #ffe796 0 3%, #fff4be66 3.2% 3.8%, transparent 4%);
 }
-.guess-hud span,
-.guess-hud b,
-.guess-hud strong {
-  background: #153440ed;
-  border-radius: 14px;
-  padding: 6px 12px;
-  box-shadow: 0 3px 8px #10263566;
+.g-fan { position: absolute; bottom: -1%; left: 2%; width: min(12cqw,21cqh); transform-origin: bottom; rotate: 6deg }
+.g-fan::before { content: ''; position: absolute; inset: 87% 1% 0; background: #96431959; border-radius: 50%; filter: blur(5px) }
+.g-fan img { display: block; width: 100%; filter: drop-shadow(1px 4px 2px #5b32242e); transform-origin: bottom; animation: g-turn 9s ease-in-out infinite }
+.g-fan > div { position: relative; transform-origin: bottom }
+.fan-1 { right: 2%; left: auto; width: min(10cqw,17cqh); rotate: -6deg }
+.fan-2 { left: 14%; bottom: 1%; width: min(10cqw,18cqh) }
+.fan-3 { left: auto; right: 12%; scale: -.74 .74; bottom: 0 }
+.fan-1 img, .fan-2 img { animation-delay: -4s }
+.g-fan .cheer { animation: g-cheer .42s ease-out 2 }
+.g-fan .gasp { animation: g-gasp .72s ease-out }
+.g-fan i { position: absolute; width: 14%; height: 16%; top: 18%; right: 18%; border: 2px solid #965335; border-radius: 50%; background: #f5bc73; animation: g-scratch 9s infinite }
+.fan-1 i, .fan-3 i { background: #27528a; border-color: #172d4b; right: 23%; animation-delay: -4s }
+.fan-2 i { display: none }
+@keyframes g-drift { to { translate: 6% 0 } }
+@keyframes g-turn { 35%,60% { transform: perspective(450px) rotateY(-22deg) rotate(-5deg) } 65%,70% { rotate: 3deg } }
+@keyframes g-scratch { 0%,62%,76%,100% { opacity: 0 } 64%,68%,72% { opacity: 1; translate: 0 -40% } 66%,70%,74% { opacity: 1; translate: 0 -10% } }
+@keyframes g-cheer { 45% { transform: translateY(-22%) rotate(-6deg) } }
+@keyframes g-gasp { 30%,60% { transform: scale(.89,1.12) rotate(6deg) } }
+
+.g-grid {
+  width: min(100%, 179cqh); height: 100%; margin: auto; padding: 2cqh 3cqw 2.6cqh;
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2.18fr) minmax(0,1fr);
+  grid-template-rows: 10cqh minmax(0,1fr) 10cqh 7.6cqh max(48px,8cqh);
+  grid-template-areas: 'top top top' 'players paper log' 'players paper robot' '. tiles .' '. entry .';
+  gap: 1.7cqh min(2cqw,3.4cqh);
 }
-.guess-hud b {
-  color: var(--gold, #ffcd54);
-  text-transform: capitalize;
+.g-grid > * { min-width: 0; min-height: 0 }
+.g-top, .g-top > span, .g-robot, .g-entry form, .g-recap, .g-actions, .g-best, .g-recap span { display: flex; align-items: center; gap: 8px }
+.g-top { grid-area: top; gap: clamp(7px,1.1cqw,22px) }
+.g-top h1, .g-menu h1 {
+  flex: 1; color: var(--paper); text-align: center; font-size: min(4.1cqw,6.9cqh); line-height: 1;
+  letter-spacing: -.025em; -webkit-text-stroke: .15em var(--ink); paint-order: stroke fill; text-shadow: 0 .11em var(--ink), 0 .18em .2em #15203a55;
 }
-.guess-hud strong {
-  min-width: 44px;
-  color: var(--gold, #ffcd54);
-  font-size: 22px;
-  text-align: center;
+.g-top em { font-style: normal; color: var(--gold) }
+.g-top > span { background: var(--ink); color: white; padding: .32em .53em; font-size: clamp(18px,3.4cqh,36px); border-radius: .55em; justify-content: center; white-space: nowrap }
+.g-top .g-clock { width: 4.1em; font-variant-numeric: tabular-nums }
+.g-clock svg { color: var(--gold) }
+.g-clock[data-late=true] { background: #a72b40; animation: g-pulse 1s ease-out infinite }
+.g-top .g-prize { background: var(--gold); color: var(--ink); font-size: clamp(21px,4.4cqh,48px); box-shadow: 0 4px #bd7329 }
+.g-prize > span { display: grid; width: 1.12em; gap: 1px }
+.g-prize i { height: .21em; min-height: 4px; border-radius: 40%; border: 1px solid #824417; background: linear-gradient(95deg,#ffd853,#fffbd4,#e39721); transition: transform .25s, opacity .25s }
+.g-prize i[data-empty=true] { transform: translateY(110%) scaleY(0); opacity: 0 }
+.g-streak svg { width: 1.12em; height: 1.12em; color: var(--gold); fill: #d56031 }
+.g-streak { animation: g-pulse .42s }
+.g-streak[data-heat='0'] svg { color: #c5cedf; fill: none; animation: g-puff .5s }
+.g-streak[data-heat='2'] svg { scale: 1.25; fill: #ff9f26 }
+.g-streak[data-heat='3'] svg { scale: 1.39; color: #ffb190; fill: #fb4857 }
+.g-streak[data-heat='5'] svg { scale: 1.55; color: #aefffa; fill: #349eff }
+@keyframes g-puff { from { translate: 0 -60%; opacity: 0 } }
+@keyframes g-pulse { 25% { scale: 1.08 } }
+.g-paper {
+  grid-area: paper; background: white; border-radius: 14px 11px 15px 12px; position: relative;
+  display: flex; flex-direction: column; padding: max(10px,2cqh) 10px 9px; box-shadow: 0 4px #eadcc2, 0 7px #bc925c, 0 13px 21px #11264640;
 }
-.guess-sheet {
-  position: relative;
-  width: min(84vw, 66dvh, 512px);
-  aspect-ratio: 1;
-  border-radius: 24px 18px 26px 20px;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.67' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' opacity='.14' filter='url(%23n)' d='M0 0h170v170H0z'/%3E%3C/svg%3E"),
-    #fff8e8;
-  box-shadow:
-    0 7px #d8b786,
-    0 18px 30px #10182652;
-  transform: rotate(-0.45deg);
+.g-paper::before {
+  content: ''; position: absolute; left: 36%; width: 28%; top: -1.25cqh; height: 2.8cqh; rotate: -3deg;
+  background: repeating-linear-gradient(110deg,#ffda6cd9 0 8px,#ffe694db 8px 16px); box-shadow: 0 2px 4px #74482124;
 }
-.guess-sheet:before {
-  content: '';
-  position: absolute;
-  inset: 9px;
-  z-index: 2;
-  border: 2px dashed #be733670;
-  border-radius: inherit;
-  pointer-events: none;
+.g-paper canvas { width: 100%; height: 100%; min-height: 0; object-fit: contain; display: block }
+.g-paper > span { font: 18px var(--hand) }
+.g-players, .g-log, .g-robot {
+  background: var(--paper); box-shadow: var(--lift); border-radius: 22px; padding: min(1.3cqw,2.1cqh);
+  font-size: clamp(17px,min(1.65cqw,2.8cqh),30px);
 }
-.guess-sheet canvas {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  height: 100%;
+.g-players, .g-log { display: flex; flex-direction: column; gap: 8px }
+.g-players { grid-area: players; height: fit-content; max-height: 100% }
+.g-grid h2 { font-size: 1.22em; display: flex; align-items: center; justify-content: space-between; padding-bottom: .4em; border-bottom: 2px dashed #dfbb88 }
+.g-log h2 small { font: max(14px,.68em) var(--hand) }
+.g-card {
+  flex: 1 1 auto; min-height: 0; position: relative; order: var(--rank); padding: .45em .32em;
+  display: grid; grid-template-columns: auto auto minmax(0,1fr) auto; gap: .08em .2em; align-items: center;
+  grid-template-areas: 'place face name points' 'place face state points';
+  background: #fffdf6; border-radius: 13px; box-shadow: 0 2px #dabe8f;
 }
-.guess-feed {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  overflow: hidden;
-  pointer-events: none;
-}
-.guess-feed span {
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  max-width: 52%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: white;
-  background: #153440ed;
-  border: 2px solid #ffffff32;
-  border-radius: 999px;
-  padding: 6px 11px;
-  font-size: 15px;
-  box-shadow: 0 4px 8px #17223355;
-  opacity: 0;
-  animation: guess-float var(--d) linear forwards;
-}
-.guess-feed span b {
-  color: var(--gold, #ffcd54);
-}
-.guess-feed span.right {
-  color: var(--ink, #233b43);
-  background: var(--gold, #ffcd54);
-}
-.guess-feed span.right b {
-  color: var(--red, #bc2935);
-}
-.guess-feed span.close {
-  background: var(--pine, #105247);
-}
-@keyframes guess-float {
-  8% {
-    opacity: 1;
-    transform: translate(0, 0) rotate(-1deg);
+.g-card[data-you=true] { background: #d6efff }
+.g-card[data-solved=true] { background: var(--mint); color: var(--good); animation: g-jump .38s ease-out }
+@keyframes g-jump { 38% { transform: translateY(-6px) rotate(-2deg) } }
+.g-place, .g-state { font-size: max(14px,.73em) }
+.g-place { grid-area: place }
+.g-state { grid-area: state; min-height: 1em }
+.g-name { grid-area: name; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.g-name svg { width: 1em; height: 1em; fill: var(--gold); vertical-align: bottom; margin-left: 3px }
+.g-points { grid-area: points; font-variant-numeric: tabular-nums }
+.g-portrait { grid-area: face; position: relative }
+.g-portrait .g-face { display: block; height: 2em; width: 2em }
+.g-portrait b { position: absolute; right: -3px; bottom: -2px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--good); color: white }
+.g-portrait b svg { width: 15px; height: 15px; stroke-width: 4 }
+.g-fly { position: absolute; z-index: 4; justify-self: center; align-self: center; background: var(--ink); padding: 5px 9px; border-radius: 12px; color: var(--gold); opacity: 0; pointer-events: none }
+.g-bubble { display: none }
+.g-best { order: 8; justify-content: center; padding: .68em .3em; background: var(--gold); border-radius: 12px }
+.g-best svg, .g-recap svg { fill: var(--gold) }
+.g-players p, .g-log p { font: 1.1em/1.15 var(--hand); margin: .35em 0; order: 9 }
+.g-log { grid-area: log; align-self: start; max-height: 100% }
+.g-log [role=log] { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #c89457 transparent; min-height: 0 }
+.g-line { display: flex; gap: .28em; align-items: flex-start; overflow-wrap: anywhere; font: 1.1em/1.15 var(--hand); padding: .18em 0; animation: g-pop .17s ease-out }
+.g-line .g-face { width: 1.22em; height: 1.22em }
+.g-line strong { font: .86em var(--face) }
+.g-line mark { color: var(--ink); background: var(--gold); border-radius: .4em; padding: .08em .35em; font: max(14px,.8em) var(--face); white-space: nowrap }
+.g-line.won { color: var(--good); font: 1em var(--face) }
+.g-robot { grid-area: robot; align-self: end; padding: 8px; border-radius: 17px; margin-bottom: 2px }
+.g-robot svg { width: clamp(38px,6cqh,70px); height: auto }
+.g-robot span { font: 1.12em/1.1 var(--hand); background: white; position: relative; padding: .28em .55em; border-radius: 12px; overflow-wrap: anywhere; flex: 1; animation: g-pop .25s; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.g-robot span::before { content: ''; position: absolute; left: -7px; top: 40%; border: 5px solid transparent; border-right-color: white }
+.g-robot button { background: var(--ink); font-size: 20px; box-shadow: 0 3px #101d31 }
+@keyframes g-pop { from { scale: .87 } }
+
+.g-tiles { grid-area: tiles; display: flex; align-items: center; justify-content: center; gap: .12em .58em; padding-top: 5px; font-size: clamp(16px, min(4.8cqh, 33cqw / var(--length)), 54px) }
+.g-word { display: flex; justify-content: center; gap: .12em; flex-wrap: wrap }
+.g-tiles[data-long=true] { flex-wrap: wrap; padding-top: 0; font-size: 14px; align-content: center; row-gap: 2px }
+.g-tiles[data-long=true] .g-word { flex-shrink: 0; max-width: 100%; gap: 2px }
+.g-tiles[data-long=true] .g-tile { width: 1em; height: 1.1em; box-shadow: 0 1px #bc8243 }
+.g-tile { display: grid; place-items: center; width: 1.15em; height: 1.25em; border-radius: .22em; background: #fff9e9; color: #577794; box-shadow: 0 4px #bc8243, 0 5px 8px #76362140; text-transform: uppercase; position: relative }
+.g-tile:empty::before { content: ''; width: 58%; height: .095em; background: var(--ink); position: absolute; bottom: 16%; border-radius: 4px }
+.g-known, .g-hit .g-tile { color: var(--good); background: var(--mint); animation: g-flip .24s ease-out backwards }
+.g-hit .g-tile:empty::before { width: .48em; height: .25em; border: solid var(--good); border-width: 0 0 .11em .11em; background: transparent; rotate: -45deg; bottom: 42% }
+@keyframes g-flip { from { transform: rotateX(90deg); background: var(--paper) } }
+.g-entry { grid-area: entry; display: grid; align-items: center; position: relative }
+.g-entry form { height: 100%; width: 100%; min-width: 0 }
+.g-entry input { height: 100%; min-height: 44px; flex: 1; min-width: 0; border: 2px solid var(--ink); border-radius: 16px; color: var(--ink); background: white; padding: 0 14px; font: clamp(21px,3.6cqh,34px) var(--hand); caret-color: var(--good); box-shadow: 0 4px #c58749 }
+.g-entry input::placeholder { color: #4b5b72; opacity: 1 }
+.g-entry input[readonly] { background: var(--mint) }
+.g-entry form button { width: max(55px,9cqh); height: 100% }
+.g-entry form svg { width: 28px; height: 28px }
+.g-recap, .g-notice { justify-content: center; background: var(--paper); border-radius: 15px; line-height: 1.2; padding: 5px 8px; text-align: center; overflow-wrap: anywhere; font-size: clamp(15px,2.8cqh,26px) }
+.g-recap span { min-width: 0; max-height: 2.4em; overflow: auto }
+.g-recap + form { position: absolute; inset: 0; opacity: 0; pointer-events: none }
+.g-confetti { position: absolute; inset: 0; pointer-events: none }
+.g-confetti i { width: 9px; height: 18px; background: currentColor; position: absolute; top: -22px; animation: g-shower 1.65s ease-in forwards }
+.g-confetti i:nth-child(odd) { border-radius: 50%; height: 10px; background: var(--gold) }
+@keyframes g-shower { to { transform: translate(2cqw,110cqh) rotate(440deg) } }
+.g-menu, .g-wait { display: grid; place-items: center; padding: 16px; overflow-y: auto }
+.g-menu section, .g-wait { background: var(--paper); width: min(100%,610px); margin: auto; padding: clamp(16px,4cqh,36px); box-shadow: var(--lift); text-align: center; border-radius: 24px; overflow-wrap: anywhere }
+.g-menu h1 { font-size: clamp(34px,7cqh,58px); color: var(--gold); margin-bottom: .4em }
+.g-menu p, .g-awards { font: clamp(20px,3cqh,28px)/1.25 var(--hand); margin: .5em auto }
+.g-awards { padding: .65em; border-block: 2px dashed #d5af79 }
+.g-menu .g-gold { width: 100%; font-size: 24px; min-height: 56px }
+.g-actions { margin-top: 14px; justify-content: center; flex-wrap: wrap }
+.g-actions a { box-shadow: none; text-underline-offset: 3px }
+
+@container stage (width < 980px) or (height < 640px) {
+  .g-grid {
+    width: min(100%,650px); gap: clamp(7px,1.45cqh,14px);
+    padding: max(5px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: 44px clamp(86px,14cqh,115px) minmax(0,1fr) clamp(44px,7cqh,58px) clamp(34px,6cqh,52px) clamp(44px,6cqh,56px);
+    grid-template-areas: 'top' 'players' 'paper' 'robot' 'tiles' 'entry';
   }
-  78% {
-    opacity: 1;
+  .g-top { gap: 4px; justify-content: space-between }
+  .g-top h1, .g-count span, .g-players h2, .g-players p, .g-place { display: none }
+  .g-top > span { padding: 7px; font-size: clamp(16px,4.6cqw,22px); gap: 3px; border-radius: 11px }
+  .g-top .g-prize { font-size: clamp(19px,5.2cqw,24px) }
+  .g-clock svg, .g-streak svg { width: 18px; height: 18px }
+  .g-top .g-clock { width: 3.45em }
+  .g-players { flex-direction: row; height: 100%; border-radius: 14px; padding: 3px; gap: 3px; align-items: stretch }
+  .g-card {
+    order: 0; flex: 1 1 0; min-width: 0; justify-items: center; text-align: center;
+    grid-template-columns: 100%; grid-template-rows: 20px 1fr 16px 16px;
+    grid-template-areas: 'state' 'face' 'name' 'points'; font-size: 14px; padding: 3px 0; gap: 0;
   }
-  100% {
-    opacity: 0;
-    transform: translate(44px, -92px) rotate(4deg);
+  .g-bubble { display: block; grid-area: state; align-self: center; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; overflow: hidden;
+    background: white; color: var(--ink); border-radius: 10px; padding: 2px 3px; animation: g-pop .2s; z-index: 1 }
+  .g-card:has(.g-bubble) .g-state { visibility: hidden }
+  .g-card[data-solved=true]:has(.g-bubble) .g-state { visibility: visible; animation: g-restore 2s both }
+  .g-card[data-solved=true] .g-bubble { color: var(--good); animation: g-burst 2s both }
+  .g-name { max-width: 100% }
+  .g-portrait .g-face { width: clamp(24px,5.6cqh,40px); height: clamp(24px,5.6cqh,40px) }
+  .g-portrait b { width: 15px; height: 15px }
+  .g-best { flex: 1.3; padding: 0 5px; font-size: 16px }
+  .g-log { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; padding: 0 }
+  .g-robot { padding: 0 4px; width: min(72%,330px); height: 100%; justify-self: center; align-self: center; gap: 4px; margin: 0 }
+  .g-robot span { font-size: 18px; padding: 2px 8px }
+  .g-robot button { padding: 0; border-radius: 14px }
+  .g-tiles { padding-top: 0; font-size: clamp(14px,min(4.5cqh,70cqw / var(--length)),36px) }
+  .g-fan { bottom: max(12cqh,62px); width: 14cqw; left: -1% }
+  .fan-1 { right: -1%; left: auto; width: 13cqw }
+  .fan-2,.fan-3 { display: none }
+  .g-paper { padding: 7px }
+}
+@container stage (width < 980px) and (height >= 730px) {
+  .g-grid { padding-top: max(60px,env(safe-area-inset-top)) }
+  .g-top h1 { display: block; position: absolute; top: 10px; left: 0; width: 100%; font-size: 36px }
+  .g-tiles { font-size: clamp(15px,min(4cqh,70cqw / var(--length)),34px) }
+}
+@container stage (width >= 660px) and (height < 640px) {
+  .g-grid {
+    width: 96%; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); gap: 7px 14px;
+    grid-template-rows: 44px 82px minmax(0,1fr) 34px 44px;
+    grid-template-areas: 'top top' 'players players' 'paper log' 'tiles log' 'entry robot';
   }
+  .g-top h1 { display: block; font-size: 26px }
+  .g-top { gap: 10px }
+  .g-log { position: static; width: auto; height: 100%; clip-path: none; padding: 9px; border-radius: 14px }
+  .g-log h2 { font-size: 18px }
+  .g-robot { width: 100% }
+  .g-players { justify-content: center; background: none; box-shadow: none; padding: 0; gap: 7px }
+  .g-card,.g-best { max-width: 170px }
+  .g-tiles { font-size: clamp(15px,min(22px,40cqw / var(--length)),24px) }
+  .g-fan { bottom: 0 }
 }
-.guess-reveal {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border-radius: inherit;
-  background: radial-gradient(circle, #fff4dad9 0 34%, #fff4da66 58%, transparent 74%);
-  pointer-events: none;
-}
-.guess-reveal > div {
-  position: relative;
-  z-index: 2;
-  max-width: 82%;
-  padding: 18px 24px;
-  text-align: center;
-  background: var(--cream, #fff4da);
-  border-radius: 18px 15px 20px 16px;
-  box-shadow:
-    0 5px #d8b786,
-    0 12px 20px #29314338;
-  animation: pop 0.36s ease-out;
-}
-.guess-reveal small {
-  color: var(--red, #bc2935);
-  font-family: Lilita, sans-serif;
-  letter-spacing: 0.04em;
-}
-.guess-reveal h2 {
-  margin: 0.15em 0 0;
-  color: var(--pine, #105247);
-  font-size: clamp(25px, 7vw, 42px);
-  line-height: 1;
-  overflow-wrap: anywhere;
-}
-.guess-reveal i {
-  position: absolute;
-  left: 50%;
-  top: 43%;
-  z-index: 1;
-  width: 10px;
-  height: 15px;
-  border-radius: 4px 4px 7px 7px;
-  background: var(--c);
-  transform: translate(-50%, -50%);
-  animation: guess-burst 0.95s ease-out forwards;
-}
-@keyframes guess-burst {
-  35% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(235deg) scale(0.82);
-  }
-}
-.guess-entry {
-  position: absolute;
-  left: 50%;
-  bottom: calc(10px + var(--keyboard));
-  z-index: 6;
-  width: min(94vw, 530px);
-  transform: translateX(-50%);
-  pointer-events: auto;
-}
-.guess-entry form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 5px 8px;
-  padding: 9px;
-  border-radius: 20px;
-  background: var(--cream, #fff4da);
-  box-shadow:
-    0 5px #d8b786,
-    0 12px 20px #1018264d;
-}
-.guess-entry form.wrong {
-  animation: guess-shake 0.24s linear;
-}
-.guess-entry label {
-  grid-column: 1 / -1;
-  padding-left: 8px;
-  color: var(--pine, #105247);
-  font-family: Lilita, sans-serif;
-  font-size: 15px;
-  line-height: 1;
-}
-.guess-entry input {
-  min-width: 0;
-  min-height: 48px;
-  border: 3px solid #bfd1c9;
-  border-radius: 14px;
-  outline: none;
-  padding: 5px 13px;
-  color: var(--ink, #233b43);
-  background: white;
-  font: 21px Patrick, sans-serif;
-}
-.guess-entry input:focus {
-  border-color: var(--pine, #105247);
-  box-shadow: 0 0 0 3px #13916e2c;
-}
-.guess-entry button {
-  min-width: 88px;
-  min-height: 48px;
-  padding: 8px 17px;
-  font-size: 20px;
-}
-.guess-entry button:disabled {
-  cursor: default;
-  filter: grayscale(0.5);
-  opacity: 0.62;
-  transform: none;
-}
-.guess-note {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
-  width: 100%;
-  min-height: 24px;
-  color: white;
-  font-family: Lilita, sans-serif;
-  font-size: 21px;
-  text-align: center;
-  text-shadow: 0 2px 4px #102635;
-  pointer-events: none;
-}
-.guess-note.close {
-  color: var(--gold, #ffcd54);
-  font-size: 28px;
-  text-transform: lowercase;
-}
-.guess-note.right {
-  color: #9effc7;
-}
-.guess-note.wrong {
-  color: #ffb3aa;
-}
-@keyframes guess-shake {
-  25% {
-    transform: translateX(-7px) rotate(-0.7deg);
-  }
-  70% {
-    transform: translateX(6px) rotate(0.7deg);
-  }
-}
-.guess-artist {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 14px 18px;
-  border-radius: 20px;
-  background: var(--cream, #fff4da);
-  box-shadow:
-    0 5px #d8b786,
-    0 12px 20px #1018264d;
-}
-.guess-artist b {
-  color: var(--pine, #105247);
-  font-size: 19px;
-}
-.guess-artist span {
-  color: var(--red, #bc2935);
-  font-family: Lilita, sans-serif;
-  white-space: nowrap;
-}
-.guess-game {
-  position: relative;
-  width: 100%;
-  height: 100dvh;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 80% 12%, #ffdf8a33 0 13%, transparent 28%),
-    linear-gradient(#4586ae, #a9dfe5 45%, #fff0c9 100%);
-}
-.guess-game:before {
-  content: '';
-  position: absolute;
-  inset: auto -6% -12% -6%;
-  height: 39%;
-  border-radius: 50% 50% 0 0;
-  background:
-    radial-gradient(ellipse at 16% 30%, #ffffff80 0 8%, transparent 9%),
-    radial-gradient(ellipse at 72% 20%, #ffffff70 0 7%, transparent 8%),
-    linear-gradient(#e8f5ed, #f8dfae);
-}
-.guess-solo-top {
-  position: absolute;
-  top: 9px;
-  left: 9px;
-  right: 9px;
-  z-index: 7;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  pointer-events: none;
-}
-.guess-solo-top button,
-.guess-solo-top span {
-  pointer-events: auto;
-}
-.guess-solo-top button {
-  position: absolute;
-  left: 0;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 7px 13px;
-  font-size: 16px;
-}
-.guess-solo-top span {
-  color: white;
-  background: #153440ed;
-  border-radius: 14px;
-  padding: 7px 13px;
-  font-family: Lilita, sans-serif;
-  font-size: 17px;
-  box-shadow: 0 3px 8px #10263566;
-}
-.guess-solo-top span b {
-  color: var(--gold, #ffcd54);
-  font-size: 21px;
-}
-.guess-game .guess-hud {
-  top: 57px;
-}
-.guess-points {
-  position: absolute;
-  top: 105px;
-  left: 50%;
-  z-index: 7;
-  transform: translateX(-50%) rotate(-3deg);
-  color: var(--gold, #ffcd54);
-  font-family: Lilita, sans-serif;
-  font-size: 48px;
-  text-shadow:
-    0 3px #9c5932,
-    0 7px 12px #10263588;
-  animation: pop 0.42s ease-out;
-  pointer-events: none;
-}
-.guess-empty {
-  height: auto;
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  padding: 18px;
-}
-.guess-paper {
-  width: min(620px, 94vw);
-  padding: 30px;
-}
-.guess-paper h1 {
-  margin-top: 0.2em;
-  color: var(--pine, #105247);
-  font-size: clamp(33px, 8vw, 58px);
-}
-.guess-paper small {
-  color: var(--red, #bc2935);
-  font-family: Lilita, sans-serif;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.guess-share {
-  margin: 18px auto;
-  padding: 13px 16px;
-  max-width: 440px;
-  border: 2px dashed #be733670;
-  border-radius: 14px;
-  background: white;
-  font-size: 20px;
-  line-height: 1.2;
-}
-.guess-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
-.guess-actions button {
-  min-height: 44px;
-  font-size: 17px;
-  padding: 9px 15px;
-}
-.guess-actions button:nth-child(2) {
-  background: var(--pine, #105247);
-  box-shadow:
-    inset 0 3px #ffffff48,
-    0 5px #113138,
-    0 8px 10px #27203538;
-}
-.guess-credit {
-  display: inline-block;
-  margin-top: 18px;
-  color: #466b68;
-  font-size: 13px;
-  text-decoration: none;
-}
-.guess-credit.in-game {
-  position: absolute;
-  right: 7px;
-  bottom: calc(78px + var(--keyboard, 0px));
-  z-index: 7;
-  margin: 0;
-  padding: 3px 7px;
-  border-radius: 9px;
-  color: #eefcff;
-  background: #153440a8;
-  font-size: 10px;
-}
-@media (max-width: 700px) {
-  .guess-table {
-    padding-top: 92px;
-    padding-bottom: 102px;
-  }
-  .guess-sheet {
-    width: min(92vw, 66dvh, 512px);
-  }
-  .guess-hud,
-  .guess-solo-top span {
-    font-size: 13px;
-  }
-  .guess-hud strong {
-    min-width: 36px;
-    font-size: 18px;
-  }
-  .guess-hud span,
-  .guess-hud b,
-  .guess-hud strong,
-  .guess-solo-top span {
-    padding: 5px 8px;
-  }
-  .guess-solo-top {
-    gap: 5px;
-  }
-  .guess-solo-top button {
-    font-size: 14px;
-    padding: 7px 10px;
-  }
-  .guess-feed span {
-    max-width: 68%;
-    font-size: 12px;
-    padding: 5px 8px;
-  }
-  .guess-credit.in-game {
-    display: none;
-  }
-}
-@media (max-height: 500px) and (orientation: landscape) {
-  .guess-table {
-    padding: 48px 45vw 16px 12px;
-  }
-  .guess-sheet {
-    width: min(42vw, 64dvh, 512px);
-  }
-  .guess-game .guess-hud {
-    top: 7px;
-    left: 12px;
-    right: 48vw;
-    transform: none;
-  }
-  .guess-solo-top {
-    justify-content: flex-end;
-  }
-  .guess-solo-top span {
-    font-size: 11px;
-    padding: 4px 7px;
-  }
-  .guess-solo-top button {
-    min-height: 44px;
-    font-size: 12px;
-  }
-  .guess-entry {
-    left: auto;
-    right: 7px;
-    width: min(42vw, 430px);
-    transform: none;
-  }
-  .guess-entry input,
-  .guess-entry button {
-    min-height: 44px;
-  }
-  .guess-entry label {
-    font-size: 12px;
-  }
-  .guess-points {
-    top: 54px;
-    font-size: 34px;
-  }
-  .guess-credit.in-game {
-    display: none;
-  }
-}
+@keyframes g-burst { from { scale: .86 } 10%,94% { scale: 1; opacity: 1 } to { opacity: 0 } }
+@keyframes g-restore { from,94% { opacity: 0 } to { opacity: 1 } }
 @media (prefers-reduced-motion: reduce) {
-  .guess-feed span,
-  .guess-reveal i,
-  .guess-reveal > div,
-  .guess-entry form.wrong,
-  .guess-points {
-    animation: none !important;
-  }
-  .guess-feed span {
-    opacity: 1;
-  }
-}
-.guess-demo-nav {
-  position: fixed;
-  left: 50%;
-  bottom: calc(9px + env(safe-area-inset-bottom));
-  z-index: 20;
-  display: flex;
-  gap: 8px;
-  transform: translateX(-50%);
-}
-.guess-demo-nav button {
-  min-height: 44px;
-  padding: 8px 13px;
-  font-size: 15px;
-  opacity: 0.9;
-}
-.guess-demo-nav button[aria-pressed='true'] {
-  color: var(--ink);
-  background: var(--gold);
-  box-shadow:
-    inset 0 3px #ffffff70,
-    0 5px #a66e2d,
-    0 8px 10px #27203538;
-}
-.guess-demo-layer {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background: #4586ae;
-}
-.guess-backdrop,
-.guess-backdrop canvas {
-  position: absolute !important;
-  inset: 0;
-  width: 100% !important;
-  height: 100% !important;
-}
-.guess-demo-page .guess-entry {
-  bottom: calc(64px + var(--keyboard) + env(safe-area-inset-bottom));
-}
-.guess-demo-page .guess-table {
-  padding-bottom: 158px;
-}
-@media (max-width: 700px) {
-  .guess-demo-nav button {
-    padding: 7px 9px;
-    font-size: 12px;
-  }
-}
-@media (max-height: 500px) and (orientation: landscape) {
-  .guess-demo-page .guess-entry {
-    bottom: calc(10px + var(--keyboard));
-  }
-  .guess-demo-page .guess-table {
-    padding-bottom: 16px;
-  }
-  .guess-demo-nav {
-    top: auto;
-    right: auto;
-    bottom: 7px;
-    left: 7px;
-    transform: none;
-  }
+  .g-stage *, .g-stage *::before { transition: none !important; animation: none !important }
+  .g-card[data-solved=true] .g-bubble { display: none }
+  .g-confetti, .g-fan i { display: none }
 }
