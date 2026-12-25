@@ -5,6 +5,8 @@ export const CODE = /^[A-HJ-NP-Z]{4}$/ // no I or O
 export const NAME_MAX = 12
 export const ROUNDS = 3
 
+/** derby: draw, guess and race. guess: only Guess the Doodle, with ready-made drawings (docs/GUESS.md). */
+export type Mode = 'derby' | 'guess'
 export type Phase = 'lobby' | 'riddle' | 'draw' | 'reveal' | 'race' | 'podium' | 'champion'
 /** One pen stroke: whole-number points on a 512 x 512 board, [x0, y0, x1, y1, ...]. */
 export type Stroke = { color: string; size: number; points: number[] }
@@ -21,7 +23,10 @@ export type Player = {
   points: number
 }
 export type Doodle = {
-  artist: string // player id
+  artist: string // player id; '' for a ready-made drawing
+  credit?: string // for a ready-made drawing: who or where it is from
+  robot?: { text: string; right: boolean } // what the robot thinks so far, in guess mode
+  closest?: { player: string; text: string; points: number }[] // only after endsAt: best near misses
   strokes: Stroke[]
   startsAt: number // server time, ms; it redraws itself from here
   endsAt: number
@@ -37,6 +42,7 @@ export type Room = {
   code: string
   host: string
   round: number // from 1
+  mode: Mode
   phase: Phase
   phaseEndsAt: number | null // server time, ms
   courseId?: string
@@ -51,10 +57,10 @@ export type Room = {
 
 export type ToRoom =
   | { t: 'join'; name: string; token?: string } // token: reconnect
-  | { t: 'start' } | { t: 'next' } // host only
+  | { t: 'start'; mode?: Mode } | { t: 'next' } // host only
   | { t: 'stroke' } // once, at this player's first pen stroke
-  | { t: 'drawn'; creatureId: string; answer: string; strokes: Stroke[] }
-  | { t: 'ready' }
+  | { t: 'drawn'; creatureId: string; answer: string; strokes: Stroke[] } // creatureId '': could not be trained, races a ready-made animal
+  | { t: 'ready'; clay?: boolean } // clay false: trained, but the clay is still in the oven
   | { t: 'guess'; text: string }
   | { t: 'vote'; player: string }
   | { t: 'react'; emoji: string }
