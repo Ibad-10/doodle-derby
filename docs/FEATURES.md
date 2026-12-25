@@ -33,15 +33,15 @@ Status: `todo`, `designing`, `building`, `built` (its own tests pass), `done` (t
 | S3 | Share card for Twitter | One tap saves a picture with doodle, animal and place | built |
 | S4 | Animals shove each other when close | Never traps or throws anyone off the course | built |
 | S5 | Better drawing reader (`fix/drawing-reader`) | Scores clearly better than today's | todo |
-| S6 | Jungle and candy worlds | Same checks as M1 | todo |
+| S6 | Jungle and candy worlds | Same checks as M1 | an agent is building them |
 
 ## Nice to have
 | ID | Feature | Status |
 |---|---|---|
 | N1 | Emoji reactions | built |
-| N2 | Photo-finish replay of the last 3 seconds | todo |
-| N3 | Daily riddle | todo |
-| N4 | Weekly leaderboards and best guessers | todo |
+| N2 | Photo-finish replay of the last 3 seconds | brief written (agents/replay) |
+| N3 | Daily riddle | built: the same riddle and road for everybody each day |
+| N4 | Weekly leaderboards and best guessers | daily top ten and the week's winners built, needs the new helper online; best guessers todo |
 | N5 | Doodle gallery, once there is moderation | todo |
 | N6 | Hats and colours | todo |
 | N7 | Watching a full room | late joiners can watch; the rest todo |

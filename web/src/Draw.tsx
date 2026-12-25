@@ -407,12 +407,14 @@ export function Riddle({
 }: {
   course: Course
   go: () => void
-  shuffle: (what: 'riddle' | 'terrain') => void
+  shuffle: (what: 'riddle' | 'terrain' | 'today') => void
 }) {
   useEffect(() => { void sound('close') }, [course])
   return <section className="ink-stage riddle" data-course={setting(course)}>
     <div className="ink-ticket">
       <div className="ink-note" key={course.text} aria-live="polite">
+        {course.day ? <p className="ink-today">Today’s race, the same for everybody</p> :
+          <button className="ink-today" onClick={() => shuffle('today')}>Today’s race</button>}
         <h1>{clue(course)}</h1>
         <Terrain course={course}/>
       </div>

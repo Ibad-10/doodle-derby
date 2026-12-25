@@ -9,11 +9,11 @@ import type { Art } from './Draw'
 type Review = { why: string[]; tip: string; roast: string }
 type Score = { rank: number; nickname: string; best: number }
 type Row = { rank: number; nickname: string; guess: string; time: number; falls: number }
-type Board = { player: Score; rows: Row[] }
-async function leaders(id: string, riddle: string, f: Finish, signal: AbortSignal): Promise<Board> {
-  const player = await request<Score>(api + '/scores', { id, time: f.time, falls: f.falls }, signal)
-  const rows = await request<Row[]>(
-    api + '/leaderboard?riddle_id=' + encodeURIComponent(riddle),
+type Board = { player: Score; rows: Row[]; week: (Row & { day: number })[] }
+async function leaders(id: string, day: number, f: Finish, signal: AbortSignal): Promise<Board> {
+  const player = await request<Score>(api + '/scores', { id, time: f.time, falls: f.falls, day }, signal)
+  const { today: rows, week } = await request<{ today: Row[]; week: Board['week'] }>(
+    api + '/leaderboard?day=' + day,
     undefined,
     signal,
   )
@@ -22,6 +22,7 @@ async function leaders(id: string, riddle: string, f: Finish, signal: AbortSigna
   if (!Number.isFinite(player.best)) player.best = f.time
   return {
     player,
+    week: Array.isArray(week) ? week.filter((x) => Number.isInteger(x?.day) && typeof x.nickname === 'string').slice(-7) : [],
     rows: rows
       .filter(
         (row) =>
@@ -31,14 +32,14 @@ async function leaders(id: string, riddle: string, f: Finish, signal: AbortSigna
   }
 }
 function Leaderboard({ board }: { board: Board }) {
-  const { player, rows } = board
+  const { player, rows, week } = board
   return (
     <section className="board">
-      <h2>Fastest doodles</h2>
+      <h2>Fastest today</h2>
       <div className="your-best">
         You: #{player.rank} {player.nickname} &middot; {player.best.toFixed(2)}s
       </div>
-      <div className="scores" tabIndex={0} aria-label="Top ten for this riddle">
+      <div className="scores" tabIndex={0} aria-label="Top ten of today's race">
         <table>
           <thead>
             <tr>
@@ -62,6 +63,8 @@ function Leaderboard({ board }: { board: Board }) {
           </tbody>
         </table>
       </div>
+      {week.length > 1 && <><h2>This week’s winners</h2><ul className="week">{week.map((x) => <li key={x.day}>
+        <span>{new Date(x.day * 864e5).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}</span><b>{x.nickname}</b><span>{String(x.guess ?? '')}</span></li>)}</ul></>}
     </section>
   )
 }
@@ -100,6 +103,7 @@ export function Results({
   next,
   home,
   riddleId,
+  day,
   track,
   gallery,browsing,
 }: {
@@ -112,6 +116,7 @@ export function Results({
   next: () => void
   home: () => void
   riddleId: string
+  day?: number
   track: Course['track']
   gallery?:()=>void
   browsing?:boolean
@@ -143,13 +148,13 @@ export function Results({
     if(!preview&&!f.dnf)void addResult(book.team[0].id,{track:riddleId,time:f.time,place:f.place})
   },[book,f,riddleId,preview])
   useEffect(() => {
-    if (!api || book.demo || f.dnf || import.meta.env.VITE_TEST_COPY) return // a test copy stays off the public board
+    if (!api || !day || book.demo || f.dnf || import.meta.env.VITE_TEST_COPY) return // only one road a day is the same for everybody. A test copy stays off the public board
     const ctrl = new AbortController()
-    void leaders(book.id, riddleId, f, ctrl.signal)
+    void leaders(book.id, day, f, ctrl.signal)
       .then(setBoard)
       .catch(() => {})
     return () => ctrl.abort()
-  }, [book, f, riddleId])
+  }, [book, f, day])
   useEffect(() => {
     const ctrl = new AbortController()
     const fallback = () => {
@@ -198,7 +203,7 @@ export function Results({
       </div>},
       ...(book.events.length?[{name:"Coach's notebook",action:()=>read(true)}]:[]),
       ...(me.call?.generated||me.call?.recorded?[{name:'Hear it again',action:()=>repeat(n=>n+1)}]:[]),
-      ...(board?[{name:'Top ten',content:<Leaderboard board={board}/>}]:[]),
+      ...(board?[{name:'Today’s top ten',content:<Leaderboard board={board}/>}]:[]),
       ...(gallery?[{name:'My creatures',action:gallery}]:[]),
     ]}/>
 }

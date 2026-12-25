@@ -64,6 +64,8 @@ body:has(.ink-stage) { overflow: hidden; overscroll-behavior: none }
   content: ''; position: absolute; left: 36%; width: 28%; height: 21px; top: -10px; rotate: -3deg;
   background: repeating-linear-gradient(110deg,#ffe599ec 0 9px,#ffda73ed 9px 16px);
 }
+.ink-today { position: relative; margin: 0 auto 10px; color: var(--danger); font: 16px/1.2 Patrick,sans-serif }
+.ink-stage button.ink-today { width: auto; min-height: 44px; margin-bottom: 14px; padding: 4px 16px; font-size: 17px }
 .ink-note h1 { font: clamp(20px,5.5vw,36px)/1.14 Patrick,sans-serif }
 .ink-note .ink-ground { margin-top: clamp(16px,3dvh,32px) }
 .ink-note .ink-ground span { width: 26% }

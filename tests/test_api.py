@@ -1,5 +1,5 @@
 """The public API, run locally against a stand-in for Modal. Needs: pip install "fastapi[standard]" httpx"""
-import re, time, pathlib
+import json, re, time, pathlib
 
 import pytest
 
@@ -117,3 +117,25 @@ def test_a_stranger_can_only_wake_one_players_worth_a_few_times(machines):
 def test_the_warm_up_job_does_no_training():
     app, _, _ = fake_modal.load()
     assert app.gait_try(None, None, None) is None
+
+
+def test_the_race_of_the_day_has_its_own_board_and_a_list_of_winners(api):
+    web, store, _ = api
+    turns = re.search(r"TURNS = (\[.*?\])", (pathlib.Path(__file__).parent.parent / "shared/worlds.ts").read_text(encoding="utf-8"))[1].replace("'", '"')
+    riddles, now = {r["id"]: r for r in json.loads((pathlib.Path(__file__).parent.parent / "web/public/fixtures/riddles.json").read_text(encoding="utf-8"))}, int(time.time() // 86400)
+    ground = lambda day: riddles[json.loads(turns)[day % 6]]["track"]
+    def race(day, seconds, track=None):
+        store[f"{ID}:creature"]["race"]["meta"]["track"] = track or ground(day)
+        web.post("/races", json={"id": ID})
+        store[f"{ID}:race"] = time.time() - 60
+        return web.post("/scores", json={"id": ID, "time": seconds, "falls": 0, "day": day})
+    store[f"board:day:{now - 3}"] = [{"id": "c", "nickname": "Old Winner", "creature": "Cat", "guess": "cat", "time": 21.0, "falls": 0}]
+    assert race(now, 30).json()["rank"] == 1
+    got = web.get(f"/leaderboard?day={now}").json()
+    assert [r["time"] for r in got["today"]] == [30]
+    assert [(w["day"], w["nickname"] == "Old Winner") for w in got["week"]] == [(now - 3, True), (now, False)]
+    assert race(now - 1, 30).status_code == 200, "a race that began before midnight"
+    assert race(now - 2, 30).status_code == race(now + 1, 30).status_code == 400
+    assert race(now, 30, ground(now + 1)).status_code == 400, "trained for another course"
+    assert web.get(f"/leaderboard?day={now - 5}").status_code == 400
+    assert not web.get(f"/leaderboard?riddle_id={json.loads(turns)[now % 6]}").json(), "the old boards stay apart"

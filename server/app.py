@@ -333,8 +333,15 @@ def web():
             raise HTTPException(404, "unknown rival")
         return sound_of(name, request)
 
+    today, TURNS = lambda: int(time.time() // 86400), ["lake", "peak", "garden", "ridge", "party", "village"]  # as in shared/worlds.ts
+
     @api.get("/leaderboard")
-    def leaderboard(riddle_id: str):
+    def leaderboard(riddle_id: str = "", day: int | None = None):
+        if day is not None:  # the race of the day: its top ten, and who won on each of the last seven days
+            if not today() - 1 <= day <= today():
+                raise HTTPException(400, "that race is over")
+            boards = {d: store.get(f"board:day:{d}", []) for d in range(day - 6, day + 1)}
+            return {"today": coach.ranked(boards[day])[:10], "week": [{"day": d, **coach.ranked(b)[0]} for d, b in boards.items() if b]}
         if riddle_id not in riddles:
             raise HTTPException(400, "unknown riddle")
         return coach.ranked(store.get(f"board:{riddle_id}", []))[:10]
@@ -348,12 +355,16 @@ def web():
         return {"ok": True}
 
     @api.post("/scores")
-    def score(id: str = Body(), time_: float = Body(alias="time"), falls: int = Body(default=0, ge=0, le=999)):
+    def score(id: str = Body(), time_: float = Body(alias="time"), falls: int = Body(default=0, ge=0, le=999), day: int | None = Body(default=None)):
         creature = store.get(f"{known(id)}:creature")
         if not creature:
             raise HTTPException(409, "still training")
         track = creature["race"]["meta"]["track"]
         rid = next(r["id"] for r in riddles.values() if [w for w, _ in r["track"]] == [w for w, _ in track])
+        # A race that began just before midnight still counts for its day.
+        if day is not None and (not today() - 1 <= day <= today() or TURNS[day % len(TURNS)] != rid):
+            raise HTTPException(400, "that is not the race of the day")
+        key = f"board:{rid}" if day is None else f"board:day:{day}"
         # The race runs in the browser, so times are claims. A claim needs a race that lasted at least that long on our clock,
         # counts once, and cannot beat the creature's trained speed. A patient cheat can still shave time off above that floor.
         try:
@@ -363,8 +374,8 @@ def web():
         if not coach.fastest(creature) < time_ < min(600, time.time() - began + 5):  # 5 s: the start call can be slow to arrive
             raise HTTPException(400, "that time is not possible")
         # ponytail: read-then-write can lose a score if two arrive together; fine for a friendly board
-        board, row = coach.add_score(store.get(f"board:{rid}", []), creature, round(time_, 2), falls)
-        store[f"board:{rid}"] = board
+        board, row = coach.add_score(store.get(key, []), creature, round(time_, 2), falls)
+        store[key] = board
         return row
 
     @api.post("/speak")

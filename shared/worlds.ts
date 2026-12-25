@@ -9,6 +9,11 @@ export function worldFor(track: [string, number][]): World {
 /** The ground in each world, as the course draws it. */
 export const GROUND: Record<World, string[]> = { desert: ['sand', 'mud'], mountain: ['snow', 'ice'] }
 
+/** Days since 1970, in UTC. Everybody gets the same riddle and the same road on one day, so their times can be compared. server/app.py counts the same way. */
+export const today = (now = Date.now()) => Math.floor(now / 864e5)
+/** Their turns. No world comes two days running once each has its own. */
+export const TURNS = ['lake', 'peak', 'garden', 'ridge', 'party', 'village']
+
 /** Three for each of a world's three courses, then a spare. */
 export const RIDDLES: Record<World, string[]> = {
   desert: [

@@ -1,7 +1,7 @@
 import script from './lines.json'
 export const title = 'Doodle Derby'
 export const api = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
-export type Course = { id: string; text: string; texts?: string[]; hint?: string; track: [string, number][] }
+export type Course = { id: string; text: string; texts?: string[]; hint?: string; track: [string, number][]; day?: number } // day: this is the race of that day, see today()
 export type Creature = {
   roasts?: string[]
   heard?: string[]

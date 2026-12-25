@@ -37,6 +37,7 @@ type Props = {
   recover: () => void
   /** Without one, a course that suits the animal, new every race. */
   course?: CourseDef & { seed?: number }
+  day?: number // the race of that day: the same road for everybody
   room?: Shared
 }
 /** A race in a room: it starts and runs on the room's clock, and the room decides when it is over. */
@@ -422,12 +423,12 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin, room }
     </div>
   )
 }
-export default function Race({ course, room, ...props }: Props) {
+export default function Race({ course, day, room, ...props }: Props) {
   const [n, set] = useState(0)
   const restart = useRef(() => set((x) => x + 1)).current
   const [ready, start] = useState(!!room)
   const begin = useRef(() => start(true)).current
-  const [picked] = useState(() => course ?? chooseCourse(query, worldFor(props.team[0].race.meta.track)))
+  const [picked] = useState(() => course ?? chooseCourse(day ? new URLSearchParams({ seed: `${day}` }) : query, worldFor(props.team[0].race.meta.track)))
   const road = useMemo(() => lay(picked), [picked])
   return <Heat {...props} room={room} road={road} seed={picked.seed ?? 1} ready={ready} begin={begin} restart={restart} key={n} />
 }

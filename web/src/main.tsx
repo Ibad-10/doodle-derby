@@ -8,6 +8,7 @@ import type { Art } from './Draw'
 import { Title } from './party/Title'
 import type { Scene } from './party/fake'
 import { saved } from './room'
+import { today, TURNS } from '../../shared/worlds'
 import { accounts, bringsGuests, currentPlayer, restorePlayer, watchPlayer } from './player'
 import './draw.css'
 import './style.css'
@@ -56,6 +57,13 @@ function FinishCaption(){
 }
 // The page was reloaded in a room: straight back to the same place, which still has the player's name.
 const back = !preview && saved((query.get('room') ?? '').toUpperCase()) ? query.get('room')!.toUpperCase() : ''
+/** The last race of the day finished on this device. */
+function raced(day?: number) {
+  try {
+    if (day) localStorage.setItem('raced', `${day}`)
+    return Number(localStorage.getItem('raced'))
+  } catch { return 0 } // private mode
+}
 function App() {
   const [room, setRoom] = useState(back ? { scene, name: '', code: back } : { scene, name: 'Sprout', code: 'WXYZ' })
   const [page, show] = useState(back ? 'room' : ['title','help','join'].includes(scene) ? 'title' : 'party'),
@@ -78,8 +86,13 @@ function App() {
     }
     show('title')
   }
-  async function shuffle(what: 'riddle' | 'terrain') {
+  function ofToday(all: Course[]): Course {
+    const day = today(), c = all.find((r) => r.id === TURNS[day % TURNS.length]) ?? all[0]
+    return { ...c, text: c.texts?.[Math.floor(day / TURNS.length) % c.texts.length] ?? c.text, day }
+  }
+  async function shuffle(what: 'riddle' | 'terrain' | 'today') {
     const all = await routes
+    if (what === 'today') return setCourse(ofToday(all))
     const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]
     const where =
       what === 'terrain' ? pick(all.filter((r) => r.id !== course?.id)) : (all.find((r) => r.id === course?.id) ?? all[0])
@@ -161,25 +174,14 @@ function App() {
     setArt(a)
     show('workshop')
   }
-  async function play() {
+  /** From the title: today's race, until it was raced once on this device. After that, and for a new riddle, any other. */
+  async function play(fresh = false) {
     effect('bells')
     void import('./Draw')
     show('loading')
-    let next: Course | undefined
-    if (api)
-      next = await request<Course>(api + '/riddle', undefined, AbortSignal.timeout(900)).catch(
-        () => undefined,
-      )
-    const others = (await routes).filter((r) => r.id !== course?.id)
-    const choice =
-      next?.text && next.text !== course?.text && Array.isArray(next.track)
-        ? next
-        : others[Math.floor(Math.random() * others.length)]
-    const lines = choice === next ? undefined : choice.texts?.filter((line) => line !== course?.text)
-    setCourse({
-      ...choice,
-      text: lines?.length ? lines[Math.floor(Math.random() * lines.length)] : choice.text,
-    })
+    const all = await routes, others = all.filter((r) => r.id !== course?.id), choice = others[Math.floor(Math.random() * others.length)]
+    const lines = choice.texts ?? [choice.text]
+    setCourse(!fresh && raced() !== today() ? ofToday(all) : { ...choice, text: lines[Math.floor(Math.random() * lines.length)] })
     fallback(!api)
     show('riddle')
   }
@@ -189,7 +191,7 @@ function App() {
       <Suspense fallback={null}>
         {page === 'room' ? <RealParty name={room.name} code={room.code} home={goHome} ask={() => show('title')}
             opened={code => { query.set('room', code); history.replaceState(null, '', '?room=' + code) }}/> :
-          page === 'guess' ? <GuessGame onExit={goHome} onRace={play}/> : <Credits onBack={goHome}/>}
+          page === 'guess' ? <GuessGame onExit={goHome} onRace={() => void play()}/> : <Credits onBack={goHome}/>}
       </Suspense>
     </Recovery>
   )
@@ -238,7 +240,7 @@ function App() {
         </Recovery>
       )}
       {page === 'title' && !shelf && (
-        <Title play={play} world={stageWorld} help={() => explain(true)}
+        <Title play={() => void play()} world={stageWorld} help={() => explain(true)}
           invite={scene === 'join' ? '' : query.get('room')}
           enter={(scene,name,code) => { if (scene === 'guess') return show('guess'); setRoom({scene,name,code}); show(preview ? 'party' : 'room') }}/>)}
       {help && (
@@ -264,7 +266,7 @@ function App() {
         }
       >
         <Suspense fallback={<button onClick={goHome}>Back to title</button>}>
-          {page === 'party' && <Party {...room} home={goHome} play={play}
+          {page === 'party' && <Party {...room} home={goHome} play={() => void play()}
             retry={() => { query.set('room', ''); show('title') }}/>}
           {page === 'riddle' && <Riddle course={course!} go={() => show('draw')} shuffle={shuffle} />}
           {page === 'draw' && <Draw course={course!} done={submit}/>}
@@ -307,7 +309,9 @@ function App() {
               <Race
                 recover={recover}
                 team={book!.team}
+                day={course?.day}
                 finish={(f) => {
+                  raced(course?.day)
                   setResult(f)
                   show('results')
                 }}
@@ -320,6 +324,7 @@ function App() {
               browsing={shelf}
               riddleId={course!.id}
               track={course!.track}
+              day={course!.day}
               book={book!}
               art={art!}
               f={result!}
@@ -330,7 +335,7 @@ function App() {
                 show('race')
               }}
               again={() => show('draw')}
-              next={play}
+              next={() => void play(true)}
               home={goHome}
             />
           )}
