@@ -58,8 +58,7 @@ export function Title({ play, enter, help, invite, world }: {
   const [error, warn] = useState('')
   function room(create = false) {
     if (!create && !CODE.test(code)) return warn('Use four letters. Skip I and O.')
-    enter(create ? 'lobby' : code === 'FULL' ? 'full' : code === 'WXYZ' ? 'guest' : 'wrong',
-      name.trim() || 'Sprout', create ? 'WXYZ' : code)
+    enter(create ? 'lobby' : 'guest', name.trim() || 'Sprout', create ? '' : code)
   }
   return <main className="lineup">
     <Parade world={world}/>

@@ -4,7 +4,7 @@
   --ink: #172d4b; --paper: #fff5db; --good: #006454; --gold: #ffce46; --mint: #c1f2d2;
   --lift: 0 5px #d5af79, 0 13px 20px #1423433d;
   --hand: Patrick, sans-serif; --face: Lilita, sans-serif;
-  position: fixed; inset: 0 0 auto; height: 100dvh; isolation: isolate; overflow: hidden;
+  position: fixed; inset: 0 0 auto; width: 100%; max-width: none; height: 100dvh; aspect-ratio: auto; isolation: isolate; overflow: hidden;
   container: stage / size; font: 18px/1.1 var(--face); color: var(--ink);
   background: linear-gradient(#137c91, #67cacf 30%, #ffeeae 62%);
 }

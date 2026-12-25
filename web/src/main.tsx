@@ -23,7 +23,8 @@ const scene = (preview ? query.get('scene') ?? 'title' : 'title') as Scene
 const Draw = lazy(async () => ({ default: (await import('./Draw')).Draw }))
 const Riddle = lazy(async () => ({ default: (await import('./Draw')).Riddle }))
 const Valley = lazy(async () => ({ default: (await import('./Valley')).Valley }))
-const Party = lazy(() => import('./party/Party'))
+const Party = lazy(() => import('./party/Party')) // scripted scenes, for looking at screens
+const RealParty = lazy(() => import('./party/RealParty'))
 const GuessGame = lazy(async () => ({ default: (await import('./guess/GuessGame')).GuessGame }))
 const Credits = lazy(async () => ({ default: (await import('./Credits')).Credits }))
 const SoloTouch = lazy(async () => ({ default: (await import('./Controls')).SoloTouch }))
@@ -181,11 +182,13 @@ function App() {
     fallback(!api)
     show('riddle')
   }
-  // These two bring their own background, sound button and way home.
-  if (page === 'guess' || page === 'credits') return (
+  // These bring their own background, sound button and way home.
+  if (page === 'guess' || page === 'credits' || page === 'room') return (
     <Recovery fallback={<section className="paper"><p>This page could not load.</p><button onClick={() => location.reload()}>Reload game</button></section>}>
       <Suspense fallback={null}>
-        {page === 'guess' ? <GuessGame onExit={goHome} onRace={play}/> : <Credits onBack={goHome}/>}
+        {page === 'room' ? <RealParty name={room.name} code={room.code} home={goHome}
+            opened={code => { query.set('room', code); history.replaceState(null, '', '?room=' + code) }}/> :
+          page === 'guess' ? <GuessGame onExit={goHome} onRace={play}/> : <Credits onBack={goHome}/>}
       </Suspense>
     </Recovery>
   )
@@ -236,7 +239,7 @@ function App() {
       {page === 'title' && !shelf && (
         <Title play={play} world={stageWorld} help={() => explain(true)}
           invite={scene === 'join' ? '' : query.get('room')}
-          enter={(scene,name,code) => { if (scene === 'guess') return show('guess'); setRoom({scene,name,code}); show('party') }}/>)}
+          enter={(scene,name,code) => { if (scene === 'guess') return show('guess'); setRoom({scene,name,code}); show(preview ? 'party' : 'room') }}/>)}
       {help && (
         <div className="veil">
           <section className="paper">

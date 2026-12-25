@@ -46,7 +46,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
     strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]}/></svg>
 }
-function Face({ seat }: { seat: number }) {
+export function Face({ seat }: { seat: number }) {
   return <svg className="g-face" aria-hidden="true" viewBox="0 0 40 40" stroke="#172d4b" strokeWidth="2.4">
     <path fill={colors[seat]} d={shapes[seat]}/>
     <g strokeLinecap="round" transform={seat === 1 ? 'translate(0 3)' : undefined}>
