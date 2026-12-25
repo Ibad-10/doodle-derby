@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from '
 import { getStroke } from 'perfect-freehand'
 import { motion, useReducedMotion } from 'motion/react'
 import { sound, effect, cue, loadClips, stopCues, type Course } from './game'
+import { strokes, type Op, type Pour } from './party/strokes'
+import type { Stroke } from '../../shared/protocol'
 import './draw.css'
 
-export type Art = { doodle: string; colors: string[] }
+export type Art = { doodle: string; colors: string[]; strokes?: Stroke[]; idea?: string }
 
 const N = 512
 const crayons: [string, string][] = [
@@ -46,15 +48,6 @@ const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d={d} />
   </svg>
-)
-
-type Pour = { mask: Uint8Array; from: number[]; box: number[] }
-type Op = { group?: number } & (
-  | { kind: 'pen'; color: string; size: number; points: number[][]; mirror: boolean; erase: boolean }
-  | { kind: 'shape'; shape: 'line' | 'circle' | 'rect'; color: string; size: number; a: number[]; b: number[]; mirror: boolean }
-  | { kind: 'path'; color: string; size: number; points: number[][]; close: boolean }
-  | { kind: 'fill'; color: string; pours: Pour[] }
-  | { kind: 'clear' }
 )
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
@@ -461,7 +454,14 @@ export function Riddle({
 
 type Board = { base: HTMLCanvasElement; ops: Op[]; undone: Op[][]; live: Op | null; pointer: number | null; group: number; end: number }
 
-export function Draw({ course, done }: { course: Course; done: (a: Art) => void }) {
+type RoomClock = { end: number; now: () => number; faces: ReactNode; first: () => void }
+export function Draw({ course, done, clock }: { course: Course; done: (a: Art) => void; clock?: RoomClock }) {
+  const started = useRef(false)
+  const ideaName = useRef<string>(undefined)
+  function first() {
+    if (!started.current) clock?.first()
+    started.current = true
+  }
   const reduced = useReducedMotion()
   const [hatch, fold] = useState<Art>()
   const canvas = useRef<HTMLCanvasElement>(null!),
@@ -480,7 +480,7 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
     [color, select] = useState(crayons[0][1]),
     [size, width] = useState(sizes[1]),
     [mirror, reflect] = useState(false)
-  const [left, set] = useState(90),
+  const [left, set] = useState(() => clock ? Math.max(0, Math.ceil((clock.end - clock.now()) / 1000)) : 90),
     [message, alert] = useState(''),
     [tracing, trace] = useState(-1),
     [menu, open] = useState(false),
@@ -528,6 +528,7 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
   }
   const cleared = board.ops.at(-1)?.kind === 'clear'
   function clear() {
+    ideaName.current = undefined
     if (cleared) undo()
     else if (board.ops.length) commit({ kind: 'clear' })
   }
@@ -550,30 +551,34 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
     for (let i = 0; i < d.length; i += 4) if (d[i] < 243 || d[i + 1] < 243 || d[i + 2] < 243) return true
     return false
   }
-  function submit() {
+  function submit(expired = false) {
     if (board.live) {
       commit(board.live)
       board.live = null
       board.pointer = null
     }
-    if (!inked()) {
+    const blank = !inked()
+    if (blank && !(clock && expired)) {
       alert('Even a little squiggle can race!')
       return false
     }
     const from = lastClear()
     const used = board.ops.slice(from + 1).flatMap((o) => (o.kind === 'clear' || (o.kind === 'pen' && o.erase) ? [] : [o.color]))
-    const art = { doodle: board.base.toDataURL('image/png'), colors: [...new Set(used.length ? used : [crayons[0][1]])] }
-    if (reduced) done(art)
+    const art = { doodle: board.base.toDataURL('image/png'), colors: [...new Set(used.length ? used : [crayons[0][1]])],
+      strokes: blank ? [] : strokes(board.ops.slice(from + 1)), idea: ideaName.current }
+    if (clock || reduced) done(art)
     else fold(art)
     return true
   }
   /** Draws one of the ideas for the player, in random colours, as a single step that Undo takes back. */
   function surprise() {
+    first()
     const idea = ideas[Math.floor(Math.random() * ideas.length)],
       group = ++board.group
     const bright = crayons.slice(1, 16).map((c) => c[1])
     const any = () => bright.splice(Math.floor(Math.random() * bright.length), 1)[0]
     const body = any()
+    ideaName.current = idea.name
     if (board.ops.length && !cleared) commit({ kind: 'clear', group })
     for (const l of idea.lines)
       commit({ kind: 'path', color: l.detail ? crayons[0][1] : body, size: l.detail ? 7 : 9, points: l.points, close: !!l.close, group })
@@ -595,7 +600,7 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
       }
     }
     show()
-    board.end = Date.now() + 90000
+    board.end = clock?.end ?? Date.now() + 90000
     void loadClips('draw')
     // run the fill once on a spare page while the player is still looking, so the first real fill is quick
     const warm = setTimeout(() => {
@@ -609,7 +614,7 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
     }, 400)
     let previous = 180
     const timer = setInterval(() => {
-      const halves = Math.max(0, Math.ceil((board.end - Date.now()) / 500))
+      const halves = Math.max(0, Math.ceil((board.end - (clock?.now() ?? Date.now())) / 500))
       if (halves === previous) return
       const n = Math.ceil(halves / 2)
       if (halves < previous && n > 0) {
@@ -620,7 +625,7 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
       previous = halves
       set(n)
       if (!n) {
-        if (submit()) {
+        if (submit(true)) {
           clearInterval(timer)
           cue('time')
         } else {
@@ -633,7 +638,7 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
       clearInterval(timer)
       clearTimeout(warm)
     }
-  }, [hatch])
+  }, [hatch, clock?.end])
   useEffect(() => {
     const g = guide.current?.getContext('2d')
     if (!g) return
@@ -681,6 +686,7 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
   }
   function down(e: PointerEvent<HTMLCanvasElement>) {
     if (board.pointer !== null) return
+    if (tool === 'pen') first()
     const [x, y] = at(e)
     alert('')
     open(false)
@@ -805,6 +811,7 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
                   type="button"
                   aria-pressed={tracing === i}
                   onClick={() => {
+                    ideaName.current = tracing === i ? undefined : idea.name
                     trace(tracing === i ? -1 : i)
                     open(false)
                   }}
@@ -824,7 +831,7 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
             <i style={{ width: 4 + size * 0.6 }} />
           </span>
           <strong role="timer" key={left} className={left <= 10 ? 'urgent' : ''}>{left}s</strong>
-          <button
+          {clock ? clock.faces : <button
             type="button"
             aria-label="Add 30 seconds"
             onClick={() => {
@@ -834,7 +841,7 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
             }}
           >
             +30 s
-          </button>
+          </button>}
         </div>
         <div className="board-colours" role="group" aria-label="Colours">
           {crayons.map(([name, c]) => (
@@ -870,7 +877,7 @@ export function Draw({ course, done }: { course: Course; done: (a: Art) => void 
           <button type="button" onClick={surprise}>
             Surprise me
           </button>
-          <button type="button" className="board-done" onClick={submit}>
+          <button type="button" className="board-done" onClick={() => submit()}>
             Done
           </button>
         </div>

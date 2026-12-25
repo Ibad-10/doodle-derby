@@ -1,0 +1,242 @@
+.stage { --deep: #123d53; --honey: #ffda72 }
+.stage button { min-height: 44px; min-width: 44px }
+.stage :focus-visible { outline: 3px solid #157aa3; outline-offset: 3px }
+.stage button:disabled { cursor: default }
+.stage ::selection { color: var(--deep); background: var(--gold) }
+.stage.page-title {
+  background:
+    radial-gradient(ellipse 77% 29% at 83% 110%, #fcfffa 98%, transparent 99%),
+    radial-gradient(ellipse 86% 36% at 12% 108%, #d6edf5 98%, transparent 99%),
+    radial-gradient(circle, #fff9df 1px, transparent 2px) 6px 8px / 65px 93px,
+    radial-gradient(circle, #fff8de 2px, transparent 3px) 5px 14px / 153px 115px,
+    radial-gradient(ellipse 62% 58% at 28% 93%, #9df7dc, transparent),
+    linear-gradient(165deg, #092542 4%, #125876 58%, #f4d7b1);
+  overflow: auto;
+}
+.stage.page-title:before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(160deg, #b3e6e7, #30708d 73%, #183f5c);
+  clip-path: polygon(0 48%, 12% 72%, 19% 62%, 30% 80%, 48% 59%, 61% 79%, 80% 50%, 88% 64%, 100% 36%, 100% 84%, 70% 90%, 0 76%);
+}
+.page-title .lineup {
+  width: min(1050px, 94vw); aspect-ratio: auto;
+  display: flex; align-items: center; justify-content: space-around;
+  text-align: center; padding: 64px 0 24px;
+}
+.bill { width: 50%; position: relative; display: grid; justify-items: center }
+.bill h1 {
+  font-size: min(11vw, 17vh, 144px); line-height: .82; margin: 0; rotate: -6deg;
+  color: var(--cream); letter-spacing: -.035em; text-shadow: 0 .055em #e9ad66, 0 .1em #102e40;
+  filter: drop-shadow(0 7px 6px #0f283b66);
+}
+.bill h1 span { display: block }
+.bill h1 span + span { color: #f74444; text-shadow: 0 .055em #a71a30, 0 .1em #122d41; -webkit-text-stroke: .08em #fff2d1; paint-order: stroke }
+.skate { padding: 0; width: min(100%, 68dvh); background: transparent; box-shadow: none; margin-top: 4dvh }
+.skater { display: block; width: 100%; filter: drop-shadow(0 7px 3px #09294240) }
+.back-ticket { position: fixed; bottom: 7%; z-index: 5 }
+.ticket.paper {
+  padding: 28px; width: min(92vw, 420px); font-size: 21px; line-height: 1.2;
+  box-shadow: 0 6px #e2b783, 4px 12px #a02735, 0 20px 24px #09213850;
+}
+.ticket.paper h1, .ticket.paper h2 { margin: 0 0 14px; font-size: clamp(28px, 5dvh, 38px); text-wrap: balance }
+.ticket label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px }
+.ticket input {
+  background: #fffdf4; color: var(--ink); border: 2px solid #ddbf93;
+  padding: 7px 12px; width: 100%; border-radius: 12px;
+  font: 21px Lilita; min-height: 46px; box-shadow: inset 0 3px #8d53261c;
+}
+.ticket label input { width: 65% }
+.ticket input::placeholder { color: #607479 }
+.code-entry { letter-spacing: .14em }
+.ticket [role=alert] { color: var(--red) }
+.ticket button, .stage .honey { padding: 8px 10px; font-size: 19px; line-height: 1.1 }
+.ticket button.big {
+  display: block; width: 100%; margin: 15px 0 4px;
+  background: linear-gradient(#f44b45, #cd2234);
+  outline: 2px dashed #ffcf84; outline-offset: -7px; font-size: 30px; padding: 13px;
+  text-shadow: 0 2px #872537;
+}
+.ticket button.big:focus-visible { outline: 3px solid var(--deep); outline-offset: 5px }
+.pair { display: flex; align-items: stretch; justify-content: center; gap: 10px; margin-top: 15px }
+.pair>* { flex: 1 }
+.stage .honey {
+  color: #17443f; background: var(--honey); box-shadow: inset 0 3px #fff4, 0 4px #b76732;
+}
+.ticket .tear { padding-top: 5px; margin-top: 20px; border-top: 2px dashed #c99464 }
+.stage .link { display: block; background: transparent; color: var(--pine); box-shadow: none; padding: 4px; font-size: 17px; margin: 0 auto }
+.stage .link:hover { text-decoration: underline }
+.ticket .tear .link:first-child { flex: 1.45; color: #a92e37 }
+.page-party .ticket { width: min(94vw, 590px); overflow-wrap: anywhere }
+.page-party .ticket.lobby { width: min(94vw, 660px) }
+.lobby .pair, .lobby button.big { max-width: 350px; margin-inline: auto }
+.lobby .room-code {
+  font: clamp(50px, 10dvh, 78px)/1 Lilita; letter-spacing: .07em; color: var(--red);
+  text-shadow: 0 3px #edb36c; user-select: all;
+}
+.lobby p { font-size: 19px; margin: 18px 0 }
+.faces { display: flex; justify-content: space-evenly; gap: 3px; align-items: start }
+.faces>div { flex: 1; display: grid; justify-items: center; min-width: 0; gap: 3px; font-size: 17px }
+.faces b { overflow-wrap: anywhere; max-width: 100% }
+.faces small { font-size: 16px }
+.bean {
+  width: min(13vw, 76px); aspect-ratio: 1.1; position: relative; border-radius: 50% 50% 42% 42%;
+  background: radial-gradient(at 33% 18%, #fff9, transparent 45%), var(--gum, #ffbc3a);
+  box-shadow: inset 0 -5px 4px #581d2145, 0 4px 3px #5a381331; margin-bottom: 5px;
+}
+.faces>div:nth-child(2) { --gum: #66d8aa }
+.faces>div:nth-child(3) { --gum: #ff9388 }
+.faces>div:nth-child(4) { --gum: #7ac4ed }
+.faces>div:nth-child(5) { --gum: #da9bce }
+.bean:before, .bean:after {
+  content: ''; position: absolute; top: 33%; left: 25%; width: 12%; height: 21%;
+  border-radius: 50%; background: #162c3d;
+}
+.bean:after { left: auto; right: 25% }
+.bean i { position: absolute; top: 50%; left: 38%; width: 24%; height: 19%; border-radius: 0 0 50% 50%; border-bottom: 3px solid #162c3d }
+.bean.asleep:before, .bean.asleep:after { height: 6%; width: 16%; top: 48% }
+.bean.asleep i:after { content: 'Zz'; position: absolute; bottom: 165%; font: 17px Lilita; rotate: 16deg; color: var(--deep) }
+.tiny { gap: 3px; justify-content: center }
+.tiny>div { flex: none }
+.tiny .bean { width: 25px; margin: 0; box-shadow: inset 0 -2px #0002 }
+.tiny .bean b { position: absolute; bottom: -9px; right: -2px; font: bold 13px sans-serif; background: var(--pine); color: white; border-radius: 50%; padding: 1px }
+.emotes { display: flex; position: relative; justify-content: center; gap: 10px; margin: 21px auto }
+.emotes button { font-size: 23px; padding: 5px; background: white; box-shadow: 0 3px #dcb87f; border-radius: 50% }
+.emotes output { position: absolute; left: 0; bottom: 52px; font-size: 36px; pointer-events: none }
+.page-party .veil { z-index: 25; pointer-events: auto; background: #102d46c9 }
+.page-party .veil .ticket { width: min(92vw, 400px) }
+.veil .ticket .link { margin-top: 12px }
+.clue p { font-size: clamp(24px, 4dvh, 32px) }
+.ticket [role=timer] { font: 26px Lilita; color: var(--red) }
+.polaroid { width: min(100%, 30dvh); display: block; margin: 0 auto 16px; rotate: -3deg; box-shadow: 0 4px 9px #6a432e36 }
+.postcard input, .postcard .tiny { margin-top: 14px }
+.camp .skater { width: min(100%, 41dvh); margin: auto }
+.heat { width: min(92vw,820px); position: absolute; top: 58px; bottom: 170px; text-align: center }
+.heat h1 { color: var(--cream); font-size: clamp(19px, 4dvh, 32px); text-shadow: 0 2px 4px #13304d }
+.lanes {
+  height: calc(100% - 70px); border-radius: 21px; display: flex;
+  background: repeating-linear-gradient(90deg, #d4f9ffea, #f7ffffed 19.6%, #47a6c7 19.7% 20%);
+  border-top: 14px dashed #16405b; box-shadow: 0 5px #457391;
+}
+.lanes>div { flex: 1; min-width: 0; position: relative; top: 45%; height: fit-content; font-size: clamp(24px, 6vw, 53px) }
+.lanes span, .lanes b { display: block; overflow-wrap: anywhere }
+.lanes b { font-size: 16px }
+@media (prefers-reduced-motion: no-preference) {
+  .lanes>div { animation: dash 10s linear both }
+  @keyframes dash { from { top: 72% } to { top: 5% } }
+}
+.stage.page-party .ticket.finish { width: min(94vw, 1050px) }
+.spread { display: grid; grid-template-columns: 1.85fr 1fr; gap: 22px; align-items: center }
+.spread>div { min-width: 0 }
+.spread .rostrum { width: 100% }
+.spread .rostrum>div:first-child { height: min(29dvh, 220px) !important }
+.spread .rostrum+button { margin-top: 14px; font-size: 17px; background: var(--pine); box-shadow: 0 4px #12382f }
+.medals>span { display: flex; flex-direction: column; align-items: center; gap: 3px; overflow: visible; overflow-wrap: anywhere; padding: 4px 1px }
+.medals>span span { max-width: 100% }
+.medals img { width: min(85%, 8dvh); aspect-ratio: 1; object-fit: contain; box-shadow: 0 3px 5px #73432040; rotate: -4deg; background: white }
+.medals .lit img { outline: 3px solid var(--red) }
+.medals strong { color: var(--red) }
+.medals b { color: #112d37 }
+.rostrum .hear-again { position: relative; min-height: 44px; margin-top: 6px }
+.tabs, .ballot { display: flex; align-items: stretch; justify-content: center; gap: 4px; margin-bottom: 15px }
+.ticket .tabs button, .ticket .ballot button {
+  background: white; color: var(--ink); font-size: 16px; border-radius: 12px;
+  flex: 1; min-width: 0; padding: 4px; box-shadow: 0 3px #c39c69;
+}
+.ticket .tabs button[aria-pressed=true], .ticket .ballot button[aria-pressed=true] { background: var(--honey) }
+.ticket .ballot img { display: block; width: min(100%, 90px); margin: auto }
+.ticket.finish h2 { font-size: 22px }
+.score-line { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed #bd915b; text-align: left; padding: 5px; font-size: 18px }
+.score-line b { color: var(--pine); text-align: right }
+.prizes { max-height: 24dvh; overflow: auto }
+.stage .results footer { flex-wrap: wrap }
+.stage .results { overflow: auto; max-height: calc(100dvh - 95px) }
+.stage:not(.page-title)>.paper.board { --cell: 44px; --side: 236px }
+.paper.board .board-head p { display: block; overflow: visible }
+.paper.board .board-clock:has(.tiny) { gap: 7px; padding: 0 }
+.paper.board .board-clock:has(.tiny) .board-now { display: none }
+.stage .paper.board .board-clock button { white-space: nowrap; padding-inline: 7px }
+.stage .paper.board .board-end button { height: 44px }
+.stage .paper.board .board-ideas div { grid-template-columns: repeat(auto-fit,minmax(44px,1fr)) }
+.stage .paper.board .board-ideas button { font-size: 10px }
+.stage .paper.board .board-head p { display: block; overflow: visible }
+.stage .hatch { height: min(420px, 90dvh) }
+.stage .hatch img { width: min(88%, 43dvh) }
+.stage .notebook:has(.coach-desk) header { padding-inline: 34px 42px }
+.stage .notebook .sidelines button { min-height: 44px }
+.stage.page-results .notebook header { padding-inline: 40px }
+.stage.page-results .notebook header button { flex: none }
+.stage .ticket .score-line { line-height: 1.15 }
+.stage.page-party:has(.board) .home-button { left: 5px }
+.stage:not(.page-title):not(:has(.race)) .demo { writing-mode: horizontal-tb }
+.stage:is(.page-results,.page-race,.page-draw,.page-workshop,.page-saved) .demo { display: none }
+@media (max-aspect-ratio: 1/1) {
+  .stage.page-results .notebook header { flex-wrap: wrap; justify-content: center }
+  .stage.page-results .notebook header h1 { width: 100%; text-align: center }
+  .stage.page-results .notebook header button { margin: auto }
+  .spread { grid-template-columns: 1fr; gap: 18px }
+  .spread .rostrum>div:first-child { height: min(15dvh, 155px) !important }
+  .spread .medals { font-size: 14px }
+  .ticket.finish h1 { font-size: 28px }
+  .stage .results .rostrum>div:first-child { height: 14dvh !important }
+  .page-title .lineup { flex-direction: column; padding: 68px 0 30px; gap: 10px }
+  .bill { width: 100% }
+  .bill h1 { font-size: min(21vw, 10dvh) }
+  .skate { width: min(60vw, 28dvh); margin-top: 22px }
+  .ticket.paper { padding: 22px 19px }
+  .ticket .honey { font-size: 17px }
+  .faces:not(.tiny)>div { font-size: 14px }
+  .paper.board .board-edits { order: -1 }
+  .paper.board .board-strip, .paper.board .board-colours { scroll-snap-type: x proximity }
+  .board-strip button, .board-colours button { scroll-snap-align: start }
+  .stage:not(.page-title)>.paper.board { --sheet: min(100vw - 36px, max(205px, 100dvh - 421px), 560px) }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .heat { top: 0; bottom: 92px; width: min(100vw - 245px, 580px) }
+  .lanes>div { font-size: 32px }
+  .stage.page-party .ticket.finish { width: min(100vw - 118px, 1060px); max-height: calc(100dvh - 22px); overflow: auto }
+  .spread { grid-template-columns: 1.7fr 1fr; gap: 12px }
+  .spread .rostrum>div:first-child { height: 26dvh !important }
+  .spread .rostrum+button { margin-top: 4px }
+  .ticket .tabs button, .ticket .ballot button, .spread .score-line { font-size: 15px }
+  .spread .tabs, .spread .ballot, .ticket.finish h2 { margin-bottom: 7px }
+  .prizes { max-height: 38dvh }
+  .stage .results .rostrum>div:first-child { height: 21dvh !important }
+  .page-title .lineup { padding: 58px 0 15px }
+  .bill h1 { font-size: 16dvh }
+  .skate { width: 52dvh; margin-top: 18px }
+  .ticket.paper { padding: 18px 22px }
+  .ticket.paper h1, .ticket.paper h2 { font-size: 25px; margin: 0 0 6px }
+  .ticket button.big { margin-top: 10px; font-size: 23px; padding: 10px }
+  .ticket .tear { padding-top: 0; margin-top: 12px }
+  .stage.page-party>.ticket:is(.postcard,.lobby) {
+    display: grid; grid-template-columns: 1fr 1.4fr; align-items: center; gap: 25px;
+    width: min(100vw - 128px, 840px);
+  }
+  .lobby .pair { flex-direction: column }
+  .lobby p { margin: 14px 0 0; font-size: 17px }
+  .lobby .bean { width: min(7vw, 64px) }
+  .polaroid { width: min(100%, 51dvh); margin: auto }
+  .stage:not(.page-title):not(:has(.race)) .demo { display: none }
+  .stage:not(.page-title)>.paper.board { --sheet: min(100dvh - 42px, 100vw - 2 * var(--side) - 36px); gap: 5px; padding: 7px }
+  .paper.board .board-left, .paper.board .board-right { gap: 5px }
+  .paper.board .board-head { padding-top: 23px }
+  .paper.board .board-head .terrain-hint span { display: none }
+  .paper.board .board-head h1 { display: none }
+  .stage .paper.board .board-clock { padding-right: 37px; gap: 3px; justify-content: start }
+  .stage .paper.board .board-clock strong { font-size: 25px }
+  .stage .paper.board .board-clock .tiny { gap: 2px }
+  .stage .paper.board .board-clock .bean { width: 23px }
+  .stage .paper.board .board-right { gap: 6px }
+  .stage .paper.board .board-head p { font-size: 14px; line-height: 1.1 }
+  .stage .paper.board .board-head { padding-top: 36px }
+  .paper.board .board-colours { row-gap: 2px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skate { animation: glide .72s cubic-bezier(.2,.7,.26,1.18) }
+  @keyframes glide { from { translate: -35% 0; rotate: -9deg } }
+  .emotes output { animation: cheer 1.2s ease-out both }
+  @keyframes cheer { to { translate: 15px -92px; rotate: 22deg; opacity: 0 } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage *, .stage *:before, .stage *:after { animation: none !important; transition: none !important }
+}
