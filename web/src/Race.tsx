@@ -1,8 +1,6 @@
-import { Suspense, memo, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { PerspectiveCamera, PCFShadowMap, Vector3 } from 'three'
-import { Clay, Track, Playthings } from './Track'
-import { Racer } from './sim.js'
+import { MathUtils, PCFShadowMap, PerspectiveCamera, Vector3 } from 'three'
 import {
   commentary,
   impact,
@@ -10,6 +8,7 @@ import {
   silence,
   effect,
   loadClips,
+  sound,
   startClock,
   spokenLine,
   type Creature,
@@ -17,316 +16,257 @@ import {
   type Cue,
 } from './game'
 import { useModels, type Model } from './Toy'
-import { Snowplay, snowplay, lane } from './Snowplay'
 import { Countdown } from './Countdown'
-import { Controls } from './Controls'
+import { Controls, TouchControls } from './Controls'
+import { road as lay, STARTS, type CourseDef, type Kind, type Road } from './course/course.js'
+import { makeCamera } from './course/camera.js'
+import { foresee } from './course/driver.js'
+import { chooseCourse, LIMIT, makeHeat, worldFor, type HeatEvent } from './course/heat'
+import { makeFeel } from './course/feel'
+import { makeBursts } from './course/bursts'
+import { budget, ladder, RUNGS } from './course/quality'
+import { Extras, Runner } from './course/Runner'
+import { Shapes } from './course/Shapes'
+import { Scene as Scenery } from './course/scene'
 
-type Props = { team: Creature[]; finish: (f: Finish) => void; recover: () => void }
-type Input = { keys: Set<string>; gear: number }
-const best = (r: Racer) =>
-  Math.max(
-    0,
-    r.gears.findIndex((g) => g.world === r.world),
-  )
-function setup(models: Model[], team: Creature[]) {
-  const racers = models.map((m) => m.r)
-  const player = racers[0]
-  const skills = [0.92, 0.7, 0.54]
-  let clock = -3,
-    previous = 0,
-    started = false,
-    last = -5,
-    rank = 1,
-    world = player.world,
-    split = 0
-  const splits: Finish['splits'] = []
-  let lastRival: number | undefined
-  const mic = commentary(team[0])
-  const air = racers.map(() => false)
-  const distance = (i: number) => Math.abs(racers[i].x - player.x)
-  const volume = (i: number) => (i ? 0.35 / (1 + distance(i) * 0.25) : 1)
-  const snow = snowplay(racers, (target, thrower) => {
-    if (thrower !== undefined) impact('snowball', volume(target))
-    if (thrower === 0) say('snow')
-    else if (!target) say('hit')
-  })
-  let stretch = false,
-    joke = false,
-    mismatch = 0
+type Props = {
+  team: Creature[]
+  finish: (f: Finish) => void
+  recover: () => void
+  /** Without one, a course that suits the animal, new every race. */
+  course?: CourseDef & { seed?: number }
+}
+type Input = { keys: Set<string>; steer: number; jump: boolean; sprint: boolean; tapped: Set<'jump' | 'sprint'> }
+const query = new URLSearchParams(location.search), stats = query.has('stats')
+const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches
+const colours = ['#64c7ff', '#ffb63e', '#ee93ce', '#42d6ac', '#c3afff']
+const knocks: Partial<Record<Kind, Parameters<typeof impact>[0]>> = { boulder: 'bauble', snowball: 'snowball', buckets: 'snowball', boots: 'drum', lift: 'snowball' }
+
+const RUNG = 'race-picture'
+function firstRung() {
+  try {
+    const kept = Number(localStorage.getItem(RUNG) ?? NaN)
+    if (RUNGS[kept]) return Math.min(kept, 3)
+  } catch { /* private window */ }
+  return navigator.hardwareConcurrency <= 4 ? 2 : matchMedia('(pointer: coarse)').matches ? 1 : 0
+}
+function keepRung(rung: number) {
+  try { localStorage.setItem(RUNG, String(rung)) } catch { /* private window */ }
+}
+
+/** The share of a second this phone needs for a second of race with everybody in it. Trying it also gets the engine warm. */
+function rehearse(racers: Model['r'][]) {
+  const [r] = racers, { dt } = r.meta, began = performance.now()
+  for (let i = 0; i < 60; i++) r.step({ throttle: 1 })
+  const half = performance.now()
+  for (let i = 0; i < 60; i++) r.step({ throttle: 1 })
+  const cost = Math.min(half - began, performance.now() - half) / 60
+  r.reset()
+  return (racers.length * cost) / (dt * 1000)
+}
+
+function setup(models: Model[], team: Creature[], road: Road, seed: number) {
+  const racers = models.map((m) => m.r), still = reduced()
+  const heat = makeHeat(racers, road, { seed }), feel = makeFeel(heat, still), bursts = makeBursts(road)
+  const afford = budget(rehearse(racers))
+  heat.race.reach = afford(0, 0)
+  const me = racers[0], mic = commentary(team[0])
+  let last = -5, joke = false, stretch = false, started = false, shown = 0, hint: ReturnType<typeof foresee> = null, cheer = 0
+  const volume = (i: number) => (i ? 0.35 / (1 + Math.abs(racers[i].s - me.s) * 0.25) : 1)
   function say(key: Cue) {
-    if (!['finish', 'won', 'fall', 'terrain', 'stretch', 'snow'].includes(key) && clock - last < 0.85) return
-    const next = mic.say(key)
-    if (!next) return
-    last = clock
+    if (!['finish', 'won', 'fall', 'terrain', 'stretch', 'snow'].includes(key) && heat.clock - last < 0.85) return
+    if (mic.say(key)) last = heat.clock
   }
-  function step(dt: number, { keys, gear }: Input) {
-    clock += Math.min(dt, 0.1)
-    const down = (...codes: string[]) => codes.some((c) => keys.has(c))
-    if (clock >= 0 && !player.finishedAt) {
-      if (!started&&clock>=1) {
-        started=true
-        say('start')
-      }
-      if(clock<dt){
-        effect('crowd')
-      }
-      snow.step(dt)
-      racers.forEach((r, i) => {
-        if (r.finishedAt) return
-        const events = r.update(
-          dt,
-          i
-            ? r.autopilot(dt, skills[i - 1])
-            : {
-                throttle: +down('KeyW', 'ArrowUp'),
-                steer: +down('KeyA', 'ArrowLeft') - +down('KeyD', 'ArrowRight'),
-                gear,
-                jump: down('Space'),
-                sprint: down('ShiftLeft', 'ShiftRight'),
-              },
-        )
-        // Soft lane edges stop a held turn from taking a racer off the finite floor.
-        if (Math.abs(r.y) > 1.5) {
-          r.data.qpos[1] = Math.sign(r.y) * 1.5
-          r.data.qvel[1] = 0
-        }
-        if (events.some((e) => e.type === 'hit')) snow.hit(i)
-        for (const e of events) {
-          if (e.type === 'hit') impact(e.kind ?? 'bauble', volume(i))
-          if (e.type === 'fall' || e.type === 'up' || e.type === 'gear') impact(e.type, volume(i))
-        }
-        if (r.data.qpos[2] > r.meta.z0 + 0.28) air[i] = true
-        if (air[i] && r.data.qpos[2] < r.meta.z0 + 0.06) {
-          impact('land', volume(i) * Math.min(1, 0.22 + Math.abs(r.speed) * 0.13))
-          air[i] = false
-        }
-        if (i) return
-        for (const e of events) {
-          if (e.type === 'fall') {
-            say('fall')
-          }
-          if (e.type === 'terrain' || e.type === 'finish') {
-            splits.push({ world, gear: r.gear, seconds: r.time - split })
-            split = r.time
-            world = r.world
-            if (e.type === 'terrain') say('terrain')
-          }
-        }
-      })
+  function react(e: HeatEvent, share: number) {
+    const r = racers[e.i], v = volume(e.i), mine = !e.i, up = Math.max(0.1, r.high)
+    const burst: typeof bursts.add = (kind, colour, s, side, h, n = 1, drift) => { if (!still && v > 0.06) bursts.add(kind, colour, s, side, h, n * share, drift) }
+    const ground = road.surface(r.s)
+    if (e.type === 'hit') {
+      const kind = e.kind as Kind
+      impact(knocks[kind] ?? 'cane', v)
+      burst('hit', kind === 'buckets' ? 'water' : ground, r.s, r.side, up, 1, 1)
+      if (mine) { cheer++; say('hit') }
     }
-    const order = racers
-      .map((_, i) => i)
-      .sort((a, b) => {
-        const l = racers[a],
-          r = racers[b]
-        return l.finishedAt || r.finishedAt
-          ? (l.finishedAt ?? Infinity) - (r.finishedAt ?? Infinity)
-          : r.x - l.x
-      })
-    const place = order.indexOf(0) + 1
-    if (clock > 0 && place < rank) {
-      impact('pass')
+    if (e.type === 'launch') {
+      impact('up', v)
+      burst('launch', 'gold', r.s, r.side, 0.2)
+      burst('launch', ground, r.s, r.side, 0.1, 0.5)
+      cheer += mine ? 2 : 1
+      if (mine) { effect('bells'); effect('crowd') }
     }
-    if (clock > 0 && !player.finishedAt) {
-      if (!stretch && player.progress > 0.8) {
-        stretch = true
-        say('stretch')
-      } else if (!joke && clock >= 5 && clock - last >= 1.2) {
-        joke = true
-        say('pace')
-      } else if (place !== rank && clock > 1.4) say(place < rank ? 'pass' : place === 4 ? 'last' : 'lost')
-      else if (clock - last > 4.5) say(place === 4 ? 'last' : 'pace')
+    if (e.type === 'land') {
+      impact('land', v * (0.3 + 0.7 * e.power))
+      burst('land', ground, r.s, r.side, 0.05, 0.5 + 0.8 * e.power)
     }
-    rank = place
-    mismatch =
-      !player.finishedAt && clock > 0 && player.gears[player.gear].world !== player.world ? mismatch + dt : 0
-    const hint = mismatch >= 1.5 ? best(player) : -1
-    if (clock < previous + 0.065 && previous) return
-    previous = clock
-    const time = player.finishedAt ?? player.time
-    if (!lastRival && racers.slice(1).every((r) => r.finishedAt !== null)) lastRival = time
-    const cutoff = Math.min(120, (lastRival ?? Infinity) + 30)
-    const dnf = !player.finishedAt && time >= cutoff
-    const hazard = player.threat(3)
-    const result = dnf
-      ? {
-          dnf: true,
-          place: 4,
-          time,
-          falls: player.falls,
-          splits,
-          order: [...order.filter((i) => i !== 0), 0],
-        }
-      : player.finishedAt && clock > time + 1.2
-        ? { place, time, falls: player.falls, splits, order }
-        : undefined
+    if (e.type === 'jump') { impact('up', v * 0.4); burst('jump', ground, r.s, r.side, 0.05) }
+    if (e.type === 'fall') { impact('fall', v); burst('land', ground, r.s, r.side, 0.05, 0.7); if (mine) say('fall') }
+    if (e.type === 'up' || e.type === 'gear') impact(e.type, v * 0.8)
+    if (e.type === 'boost') { impact('pass', v); burst('jump', 'gold', r.s, r.side, 0.2, 1.5) }
+    if (e.type === 'shove' && mine) impact('land', 0.5)
+    if (e.type === 'terrain' && mine && me.finishedAt === null) say('terrain')
+    if (e.type === 'ammo' && mine) sound('confirmation')
+    if (e.type === 'toss' && mine) sound('click')
+    if (e.type === 'snow' || e.type === 'miss') {
+      impact('snowball', v * (e.type === 'snow' ? 1 : 0.4))
+      burst('ball', road.course.id === 'mountain' ? 'snow' : 'sand', r.s, r.side, e.type === 'snow' ? up : 0.1)
+      if (e.type === 'snow' && !e.by) say('snow')
+      else if (e.type === 'snow' && mine) say('hit')
+    }
+    if (e.type === 'finish') {
+      burst('party', 'party', road.length, r.side, 0.4, mine ? 1.6 : 0.7)
+      cheer += mine ? 3 : 1
+      if (mine) { effect('crowd'); effect('bells') }
+    }
+    if (e.type === 'place' && heat.clock > 1.4) {
+      if (e.to < e.from) impact('pass', 0.7)
+      say(e.to < e.from ? 'pass' : e.to === racers.length ? 'last' : 'lost')
+    }
+  }
+  function step(dt: number, input: Input, low: boolean) {
+    const down = (...codes: string[]) => codes.some((c) => input.keys.has(c)), before = heat.clock
+    const began = performance.now(), events = heat.step(dt, {
+      steer: input.steer || +down('KeyA', 'ArrowLeft') - +down('KeyD', 'ArrowRight'),
+      jump: input.jump || down('Space') || input.tapped.has('jump'),
+      sprint: input.sprint || down('ShiftLeft', 'ShiftRight') || input.tapped.has('sprint'),
+    })
+    if (heat.clock > 0) { input.tapped.clear(); heat.race.reach = afford(performance.now() - began, dt * 1000) }
+    feel.step(dt, events)
+    for (const e of events) react(e, low ? 0.45 : 1)
+    if (before < 0 && heat.clock >= 0) effect('crowd')
+    if (!started && heat.clock >= 1) { started = true; say('start') }
+    if (heat.clock > 0 && me.finishedAt === null) {
+      if (!stretch && me.progress > 0.82) { stretch = true; say('stretch') }
+      else if (!joke && heat.clock >= 5 && heat.clock - last >= 1.2) { joke = true; say('pace') }
+      else if (heat.clock - last > 4.5) say(heat.place === racers.length ? 'last' : 'pace')
+    }
+    if (!heat.result && shown && heat.clock < shown + 0.09) return
+    shown = heat.clock
+    hint = heat.clock > 0 && me.finishedAt === null && me.hitWait <= 0 ? foresee(me) : null
+    // The road ahead changes soon, or just did: a tap on Sprint now gives a boost.
+    const next = me.road!.surfaces.find((f) => f.from > me.s), soon = next && (next.from - me.s) / Math.max(1, me.pace)
     return {
-      clock,
-      place,
-      time,
-      order,
-      world,
-      gear: player.gear,
-      hint,
-      energy: player.stamina,
-      ammo: snow.balls[0],
-      target: racers.slice(1).some((r) => !r.finishedAt && r.x > player.x),
-      remaining: Math.ceil(cutoff - time),
-      progress: player.progress,
-      spoken:spokenLine(),
-      caption:
-        hazard && !hazard.clear && clock - last > 0.85
-          ? hazard.kind === 'cane'
-            ? 'Jump the cane!'
-            : `Dodge the ${hazard.kind}!`
-          : !down('KeyW', 'ArrowUp')
-              ? 'Hold GO or W to run!'
-              : '',
-      result,
+      clock: heat.clock,
+      place: heat.place,
+      order: heat.order,
+      energy: me.stamina,
+      ammo: heat.ammo[0],
+      target: heat.target(0) >= 0,
+      progress: racers.map((r) => Math.min(1, Math.max(0, r.s / road.length))),
+      way: hint?.way ?? 0,
+      shift: me.finishedAt === null && heat.clock > 0 && ((soon !== undefined && soon < 0.4) || me.time - me.borderAt < 0.4),
+      done: me.finishedAt !== null,
+      remaining: Math.ceil(LIMIT - heat.clock),
+      spoken: spokenLine(),
+      result: heat.result,
     }
   }
-  return { models, racers, step, player, snow, mic, labels: [] as (HTMLSpanElement | null)[] }
+  return { models, heat, feel, bursts, mic, still, step, get cheer() { return cheer }, labels: [] as (HTMLSpanElement | null)[] }
 }
 type Session = ReturnType<typeof setup>
 type HUD = NonNullable<ReturnType<Session['step']>>
-const Scene = memo(function Scene({
-  team,
-  session,
-  input,
-  report,
-}: {
+
+const Stage = memo(function Stage({ team, session, input, go, report }: {
   team: Creature[]
   session: Session
   input: Input
-  report: (h: HUD) => void
+  go: { current: boolean }
+  /** Without news: the first picture is there. */
+  report: (h?: HUD) => void
 }) {
-  const focus = useRef(0)
-  const state = useRef({
-    falls: 0,
-    hit: -1,
-    shake: 0,
-    frames: 0,
-    total: 0,
-    finished: false,
-    clock: -3,
-    slow: 0,
-    retreat: 0,
-    anchor: new Vector3(),
-  }).current
-  const still = matchMedia('(prefers-reduced-motion:reduce)').matches
+  const { heat, feel, still, bursts } = session, { road } = heat
+  const [rung, setRung] = useState(firstRung), [cheer, setCheer] = useState(0)
+  const time = useRef(-3)
+  const plain = query.has('shapes')
+  // With plain shapes the scenery gets the same road without its own obstacles.
+  const land = useMemo(() => (plain ? { ...road, obstacles: [], course: { ...road.course, obstacles: [] } } : road), [road, plain])
+  const own = useRef({ pace: ladder(rung), follow: makeCamera(road, still), over: false, look: new Vector3(), from: new Vector3(), spot: new Vector3(), idle: 0 }).current
   useFrame(({ camera, size, setDpr, viewport, gl }, dt) => {
-    if (state.finished) return
-    state.total += dt
-    if (++state.frames === 24) {
-      if (state.total > 0.48) {
-        if (viewport.dpr > 0.7) setDpr(Math.max(0.65, viewport.dpr * 0.75))
-        if (gl.shadowMap.enabled) gl.shadowMap.enabled = false
-      }
-      state.frames = state.total = 0
+    if (own.over || !(camera instanceof PerspectiveCamera)) return
+    const next = own.pace(dt * 1000)
+    if (next !== rung) { setRung(next); keepRung(next) }
+    const dots = Math.min(devicePixelRatio, RUNGS[next].dpr)
+    if (viewport.dpr !== dots) setDpr(dots)
+    // A frame can be late, the clock cannot. Only a hidden tab stops the race.
+    const began = stats ? performance.now() : 0
+    const hud = go.current ? session.step(Math.min(dt, 1), input, RUNGS[next].level === 0) : undefined
+    if (hud) { own.over = !!hud.result; report(hud) } else if (!own.idle++) report()
+    if (session.cheer !== cheer) setCheer(session.cheer)
+    const cost = stats ? performance.now() - began : 0
+    time.current = heat.now
+    const r = heat.racers[0], portrait = size.height > size.width, view = own.follow(dt, r, portrait), [up, across] = feel.kick
+    const place = (to: Vector3, [x, y, z]: number[]) => to.set(x, z, -y)
+    place(camera.position, view.position)
+    place(own.look, view.target)
+    // Before GO the camera swings from the animals' faces to behind their backs.
+    const swing = still ? 0 : 1 - MathUtils.smoothstep(heat.clock, -2.7, -0.5)
+    if (swing > 0) {
+      const a = Math.PI * swing, reach = MathUtils.lerp(5.4, 4.7, swing), middle = road.at(0)
+      own.from.set(middle.x - Math.cos(a) * reach, middle.z + MathUtils.lerp(4.15, 1.75, swing), -(middle.y + Math.sin(a) * reach))
+      camera.position.lerp(own.from, Math.min(1, swing * 3))
+      own.look.lerp(own.spot.set(middle.x, middle.z + 0.62, -middle.y), Math.min(1, swing * 1.6))
     }
-    // Slow renders still get small physics steps, without catching up a hidden tab.
-    let pending = Math.min(0.25, dt)
-    let hud: HUD | undefined
-    while (pending > 0) {
-      const slice = Math.min(0.05, pending, state.slow || Infinity)
-      hud = session.step(slice * (state.slow > 0 ? 0.4 : 1), input) ?? hud
-      state.slow = Math.max(0, state.slow - slice)
-      if (session.player.falls !== state.falls) {
-        state.falls = session.player.falls
-        state.slow = 0.5
-        if (!still) state.shake = 0.095
-      }
-      pending -= slice
+    // It ducks under the arch, and once the line is crossed it comes round to see the winner's face, or the loser's.
+    const duck = MathUtils.smoothstep(r.s, road.length - 5, road.length + 0.5)
+    if (duck > 0) {
+      const at = road.at(r.s, r.side), since = r.finishedAt === null ? 0 : heat.clock - r.finishedAt, a = still ? 0 : 0.84 * Math.PI * MathUtils.smoothstep(since, 0.7, 2.4)
+      const turn = at.yaw + (r.side > 0 ? a : -a), reach = MathUtils.lerp(5.2, 4.1, a / Math.PI)
+      own.from.set(at.x - Math.cos(turn) * reach, at.z + MathUtils.lerp(2.2, 1.5, a / Math.PI), -(at.y - Math.sin(turn) * reach))
+      camera.position.lerp(own.from, duck)
+      own.look.lerp(own.spot.set(at.x, at.z + MathUtils.lerp(1.1, 0.75, a / Math.PI), -at.y), duck)
     }
-    if (hud) {
-      state.clock = hud.clock
-      state.finished = !!hud.result
-      report(hud)
-    }
-    const r = session.player
-    if (!still && session.snow.hits[0] !== state.hit) {
-      state.shake = 0.085
-      state.hit = session.snow.hits[0]
-    }
-    const tumbling = !still && state.slow > 0
-    state.retreat += ((tumbling ? 1 : 0) - state.retreat) * (1 - Math.exp(-(tumbling ? 14 : 4) * dt))
-    state.shake *= Math.exp(-8 * dt)
-    focus.current += (r.x - focus.current) * (1 - Math.exp(-8 * dt))
-    const zoom = Math.min(1.78, Math.max(1, (1.04 * size.height) / size.width))
-    const side = (33 * Math.PI) / 180
-    const distance = (5.15 + state.retreat * 1.1) * zoom
-    const y = -lane(r, 0)
-    const x = focus.current + (r.x - focus.current) * state.retreat
-    camera.position.set(
-      x - Math.cos(side) * distance,
-      (2.15 + state.retreat * 0.78) * zoom + state.shake * Math.sin(r.time * 65),
-      y + Math.sin(side) * distance,
-    )
-    const lead = (1 - state.retreat) / zoom
-    camera.lookAt(x + 1.12 * lead, 0.92 + (r.data.qpos[2] - 0.92) * state.retreat, y - 0.42 * lead)
-    if (!still && camera instanceof PerspectiveCamera) {
-      const sprint = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight')
-      camera.fov += ((sprint && r.stamina > 0.02 ? 56 : 48) - camera.fov) * (1 - Math.exp(-dt * 5))
-      camera.updateProjectionMatrix()
-    }
-    // Keep labels in the HUD's React tree. Nested DOM roots can race WebGL teardown.
+    camera.position.y += up
+    camera.lookAt(own.look)
+    camera.translateX(across)
+    const fov = view.fov + 7 * feel.rush
+    if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix() }
     camera.updateMatrixWorld()
     session.labels.forEach((el, i) => {
       if (!el) return
-      const runner = session.racers[i]
-      const a = state.anchor
-        .set(runner.x - (i ? 0 : 0.48), runner.meta.z0 + (i ? 0.94 : 1.36), -lane(runner, i))
-        .project(camera)
-      const coversPlayer=i!==0&&Math.abs(a.x)<.31&&a.y>-.54&&a.y<.2
-      el.style.visibility = Math.abs(a.z)<=1&&!coversPlayer?'visible':'hidden'
-      el.style.transform = `translate(${((a.x + 1) * size.width) / 2}px,${((1 - a.y) * size.height) / 2}px) translate(-50%,-50%)`
-      if (!i) el.style.opacity = String(Math.min(1, Math.max(0, (3 - r.time) * 3)))
+      const q = heat.racers[i].data.qpos, a = own.spot.set(q[0], q[2] + heat.racers[i].meta.z0 + 0.75, -q[1]).project(camera)
+      el.style.opacity = heat.clock > 0.3 || Math.abs(a.z) > 1 ? '0' : '1'
+      el.style.transform = `translate(${((a.x + 1) * size.width) / 2}px,${((1 - a.y) * size.height) / 2}px) translate(-50%,-100%)`
     })
+    const canvas = gl.domElement.dataset
+    if (stats) Object.assign(window, { heat, feel, cost })
+    if (stats) canvas.frame = `${gl.info.render.triangles},${gl.info.render.calls},${(dt * 1000).toFixed(1)},${next}`
   }, -1)
+  const scenery = { road: land, time, racers: heat.racers, quality: RUNGS[rung].level, cheer } // cheer: counts up at big moments, for the crowd
   return (
-    <group rotation-x={-Math.PI / 2}>
-      <Track racers={session.racers} />
-      <Snowplay game={session.snow} still={still} />
-      {!still && <Playthings racers={session.racers} />}
-      {session.racers.map((r, i) => (
-        <Clay
-          key={i}
-          r={r}
-          skin={session.models[i].skin}
-          index={i}
-          c={team[i]}
-          still={still}
-          hits={session.snow.hits}
-        />
-      ))}
-    </group>
+    <>
+      <Scenery {...scenery} />
+      <group rotation-x={-Math.PI / 2}>
+        {plain && <Shapes road={road} time={time} />}
+        <Extras heat={heat} feel={feel} bursts={bursts} still={still} low={RUNGS[rung].level === 0} />
+        {heat.racers.map((_, i) => (
+          <Runner key={i} heat={heat} feel={feel} i={i} c={team[i]} doodle={session.models[i].skin} still={still} />
+        ))}
+      </group>
+    </>
   )
 })
-function Heat({ team, finish, restart, recover }: Props & { restart: () => void }) {
-  const models = useModels(team)
+
+function Heat({ team, finish, restart, recover, road, seed, ready, begin }: Omit<Props, 'course'> & {
+  restart: () => void; road: Road; seed: number; ready: boolean; begin: () => void
+}) {
+  const entrants = useMemo(() => team.map((c, i) => ({ ...c, race: { ...c.race, road, side: STARTS[i] } })), [team, road])
+  const models = useModels(entrants)
   const stage = useRef<HTMLDivElement>(null!)
   const [session, setSession] = useState<Session>()
   const [hud, set] = useState<HUD>()
-  const [spark,flash]=useState(false)
-  const goTime=useRef(0)
-  const running = useRef(false),
-    complete = useRef(false)
-  const report = useCallback(
-    (h: HUD) => {
-      if(h.clock>=0&&!goTime.current)goTime.current=performance.now()
-      running.current = true
-      if (h.result) {
-        complete.current = true
-        finish(h.result)
-      } else set(h)
-    },
-    [finish],
-  )
-  const input = useRef<Input>({ keys: new Set(), gear: 0 }).current
-  function press(code:string){
-    if((code==='KeyW'||code==='ArrowUp')&&goTime.current&&performance.now()-goTime.current<350)flash(true)
-    input.keys.add(code)
-  }
+  const running = useRef(false), complete = useRef(false), go = useRef(false)
+  const report = useCallback((h?: HUD) => {
+    running.current = true
+    if (h?.result) {
+      complete.current = true
+      finish(h.result)
+    } else set(h)
+  }, [finish])
+  const input = useRef<Input>({ keys: new Set(), steer: 0, jump: false, sprint: false, tapped: new Set() }).current
+  const hold = useMemo(() => ({
+    steer: (v: number) => { input.steer = -v },
+    jump: (held: boolean) => { input.jump = held; if (held) input.tapped.add('jump') },
+    sprint: (held: boolean) => { input.sprint = held; if (held) input.tapped.add('sprint') },
+  }), [input])
   useLayoutEffect(() => {
     const root = stage.current
     let active = true
@@ -354,46 +294,36 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
     }
   }, [recover])
   const current = useRef<Session | undefined>(undefined)
-  const [soundsReady,loaded]=useState(false)
-  useLayoutEffect(()=>{void loadClips('race').then(()=>loaded(true))},[])
+  const [soundsReady, loaded] = useState(false)
+  useLayoutEffect(() => { void loadClips('race').then(() => loaded(true)) }, [])
   useLayoutEffect(() => {
-    if (!models||!soundsReady) return
-    const s = setup(models, team)
+    if (!models) return
+    const s = setup(models, team, road, seed)
     current.current = s
-    input.gear = best(s.player)
     setSession(s)
-    startClock(team[0].id)
     return () => {
-      if(!complete.current)s.mic.stop()
+      s.bursts.dispose()
+      if (!complete.current) s.mic.stop()
     }
-  }, [models, input, team,soundsReady])
+  }, [models, team, road, seed])
+  const off = ready && soundsReady && !!session
+  go.current = off
+  useLayoutEffect(() => { if (off) startClock(team[0].id) }, [off, team])
   useLayoutEffect(() => {
+    const used = ['KeyW', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight']
     function key(e: KeyboardEvent) {
-      if (e.code === 'KeyF' && e.type === 'keydown' && !e.repeat) return current.current?.snow.toss(0)
+      if (!go.current) return
+      if (e.code === 'KeyF' && e.type === 'keydown' && !e.repeat) return void current.current?.heat.toss()
       if (e.code === 'KeyR' && e.type === 'keydown' && !e.repeat) return restart()
-      if (
-        ![
-          'KeyW',
-          'KeyA',
-          'KeyD',
-          'ArrowUp',
-          'ArrowLeft',
-          'ArrowRight',
-          'Space',
-          'ShiftLeft',
-          'ShiftRight',
-          'Digit1',
-          'Digit2',
-          'Digit3',
-        ].includes(e.code)
-      )
-        return
+      if (!used.includes(e.code)) return
       e.preventDefault()
-      if (e.type === 'keyup') input.keys.delete(e.code)
-      else if (e.code.startsWith('Digit')) input.gear = Number(e.code.at(-1)) - 1
-      else if(!e.repeat)press(e.code)
+      if (e.type === 'keyup') return void input.keys.delete(e.code)
+      if (e.repeat) return
+      input.keys.add(e.code)
+      if (e.code === 'Space') input.tapped.add('jump')
+      if (e.code.startsWith('Shift')) input.tapped.add('sprint')
     }
-    const clear = () => input.keys.clear()
+    const clear = () => { input.keys.clear(); input.steer = 0; input.jump = input.sprint = false }
     window.addEventListener('keydown', key)
     window.addEventListener('keyup', key)
     window.addEventListener('blur', clear)
@@ -404,129 +334,50 @@ function Heat({ team, finish, restart, recover }: Props & { restart: () => void 
       if (!complete.current) silence()
     }
   }, [input, restart])
+  const racing = hud && off
   return (
     <div className="race" ref={stage}>
       {session && (
-        <Canvas dpr={[1, 1.5]} camera={{ fov: 48 }} shadows={{ type: PCFShadowMap }} gl={{ antialias: true }}>
+        <Canvas dpr={1} camera={{ fov: 60, far: 240 }} shadows={{ type: PCFShadowMap }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
           <Suspense fallback={null}>
-            <Scene team={team} session={session} input={input} report={report} />
+            <Stage team={team} session={session} input={input} go={go} report={report} />
           </Suspense>
         </Canvas>
       )}
-      {!hud ? (
-        <b className="count">Setting the track...</b>
-      ) : (
+      {ready && !racing && <b className="count">Setting the track...</b>}
+      {racing && (
         <>
-          {session &&
-            team.map((c, i) => (
-              <span
-                key={i}
-                className={i ? 'cpu' : 'cpu me'}
-                ref={(node) => {
-                  session.labels[i] = node
-                }}
-              >
-                {i ? 'CPU ' + c.name : 'YOU'}
-              </span>
-            ))}
-          <div className="standings">
-            <strong>{ordinal[hud.place - 1]} / 4</strong> &nbsp; {hud.time.toFixed(1)}s
-            {hud.order.map((i, j) => (
-              <div className={i ? '' : 'gold'} key={i}>
-                {j + 1}. {i ? team[i].name : 'You'}
+          {session && hud.clock < 1 && team.map((c, i) => (
+            <span key={i} className={'race-name' + (i ? '' : ' mine')} ref={(node) => { session.labels[i] = node }}>
+              {i ? c.name : 'You'}
+            </span>
+          ))}
+          <div className="race-top">
+            <div className="race-place"><b>{ordinal[hud.place - 1] ?? `${hud.place}th`}</b> / {team.length}</div>
+            <div className="race-line" role="img" aria-label={`${Math.round(100 * hud.progress[0])}% of the course done`}>
+              <b>{road.course.name}</b>
+              <div>
+                <i style={{ width: `${100 * hud.progress[0]}%` }} />
+                {hud.progress.map((p, i) => <span key={i} className={i ? '' : 'mine'} style={{ left: `${100 * p}%`, background: colours[i] }} />)}
               </div>
-            ))}
-          </div>
-          <div className="course">
-            <div>
-              {team[0].race.meta.track.map(([w, len], i) => (
-                <span key={i} style={{ flex: len }} className={w}>
-                  {w}
-                </span>
-              ))}
-              <i style={{ left: `${100 * hud.progress}%` }} />
             </div>
-            <span className="surface">{hud.world}</span>
           </div>
-          {hud.clock<1&&<Countdown beat={Math.ceil(-hud.clock)}/>}
-          {spark&&hud.clock<1&&<div aria-hidden className="start-spark"/>}
-          {hud.clock < 0 ? (
-            <>
-              <div className="caption instructions">
-                Hold W / Up to run &middot; A/D steer &middot; Space jumps
-                <br />
-                Shift sprints &middot; F throws snow &middot; 1/2/3 change gears
-                <br />R restarts &middot; M mutes
-              </div>
-            </>
-          ) : (
-            <div className="caption">
-              {hud.spoken|| (hud.remaining <= 15
-                ? `Course closes in ${hud.remaining}s`
-                : hud.hint >= 0
-                  ? `Press ${hud.hint + 1} for ${hud.world}!`
-                  : hud.caption)}
-            </div>
-          )}
-          <div className="gears">
-            {team[0].gears.map((g, i) => (
-              <button
-                key={i}
-                className={hud.gear === i ? 'active' : hud.hint === i ? 'suggested' : ''}
-                onClick={() => (input.gear = i)}
-              >
-                {i + 1} {g.label} <small className={g.world}>{g.world}</small>
-              </button>
-            ))}
-            <label>
-              Stamina <progress value={hud.energy} />
-            </label>
-          </div>
-          <div className="touch">
-            {[
-              ['KeyA', '<'],
-              ['KeyD', '>'],
-              ['Space', 'Jump'],
-              ['ShiftLeft', 'Sprint'],
-              ['KeyW', 'GO'],
-            ].map(([k, t]) => (
-              <button
-                key={k}
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId)
-                  press(k)
-                }}
-                onLostPointerCapture={() => input.keys.delete(k)}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-          <button
-            className="restart"
-            onClick={() => {
-              if (window.confirm('Start this race over?')) restart()
-            }}
-          >
-            Restart
-          </button>
-          <button
-            className="toss"
-            title={!hud.target ? 'No rival ahead' : 'Throw a snowball'}
-            disabled={!hud.ammo || !hud.target}
-            onClick={() => session?.snow.toss(0)}
-          >
-            <span className="hotkey">F &middot; </span>Snow x{hud.ammo}
-          </button>
+          <div className="race-say" aria-live="polite">{hud.remaining <= 15 && !hud.done ? `${hud.remaining} seconds left!` : hud.spoken}</div>
+          {hud.clock < 1 && <Countdown beat={Math.ceil(-hud.clock)} />}
+          <TouchControls {...hold} toss={() => session?.heat.toss()} ammo={hud.ammo} target={hud.target} energy={hud.energy} way={hud.way} shift={hud.shift}
+            sand={road.course.id === 'desert'} away={hud.done} />
         </>
       )}
+      {!ready && <Controls start={begin} />}
     </div>
   )
 }
-export default function Race(props: Props) {
+export default function Race({ course, ...props }: Props) {
   const [n, set] = useState(0)
   const restart = useRef(() => set((x) => x + 1)).current
-  const [ready, begin] = useState(false)
-  if (!ready) return <Controls gears={props.team[0].gears} start={() => begin(true)} />
-  return <Heat {...props} restart={restart} key={n} />
+  const [ready, start] = useState(false)
+  const begin = useRef(() => start(true)).current
+  const [picked] = useState(() => course ?? chooseCourse(query, worldFor(props.team[0].race.meta.track)))
+  const road = useMemo(() => lay(picked), [picked])
+  return <Heat {...props} road={road} seed={picked.seed ?? 1} ready={ready} begin={begin} restart={restart} key={n} />
 }

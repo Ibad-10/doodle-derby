@@ -1,8 +1,13 @@
 // Puts any saved creature on a road, in the browser: no new training and no change on the server.
 // Copy of WORLDS in server/sim.py: change both together.
 export const GRIP = {
-  sand: { friction: 0.6, solref: [0.05, 1] }, ice: { friction: 0.12, solref: [0.02, 1] }, snow: { friction: 0.35, solref: [0.04, 1] },
-  grass: { friction: 0.9, solref: [0.03, 1] }, mud: { friction: 0.45, solref: [0.08, 1] }, jelly: { friction: 0.7, solref: [0.09, 0.15] },
+  sand: { friction: 0.6, drag: 0.6, solref: [0.05, 1] }, ice: { friction: 0.12, drag: 0, solref: [0.02, 1] }, snow: { friction: 0.35, drag: 0.3, solref: [0.04, 1] },
+  grass: { friction: 0.9, drag: 0.05, solref: [0.03, 1] }, mud: { friction: 0.45, drag: 1.2, solref: [0.08, 1] }, jelly: { friction: 0.7, drag: 0.8, solref: [0.09, 0.15] },
+}
+/** Animals saved before a surface existed have no drag for it. A big body has some extra on everything but ice. */
+function drags(have) {
+  const extra = Math.max(0, (have.sand ?? GRIP.sand.drag) - GRIP.sand.drag)
+  return { ...Object.fromEntries(Object.entries(GRIP).map(([world, { drag }]) => [world, drag + (world === 'ice' ? 0 : extra)])), ...have }
 }
 const GROUND = 'contype="1" conaffinity="2" priority="1" friction="0.6 0.01 0.001"'
 // One flat sheet that follows the racer and leans with the road under it. There are no joins to trip over, and it is the
@@ -21,7 +26,7 @@ export function onRoad({ xml, meta }, road, floor) {
   const added = `<body name="road" mocap="true">${floor ? '' : SHEET}</body>${bodies}${floor ?? ''}</worldbody>`
   return {
     xml: xml.replace(/<geom name="floor\d+"[^>]*\/>/g, '').replace(/<body name="ob\d+".*?<\/body>/g, '').replace('</worldbody>', added),
-    meta: { ...meta, obstacles: [], mocap, track: road.surfaces.map((f) => [f.world, f.to - f.from]) },
+    meta: { ...meta, drag: drags(meta.drag), obstacles: [], mocap, track: road.surfaces.map((f) => [f.world, f.to - f.from]) },
   }
 }
 

@@ -1,0 +1,2 @@
+import { ladder } from '../../../web/src/course/quality.ts'
+for (const [costs, start] of [[[16, 16, 16, 16, 16], 3], [[40, 30, 16, 16, 16], 3], [[33.3, 33.3, 33.3, 33.3, 33.3], 0]]) { const next = ladder(start); let rung = start, line = [start]; for (let i = 0; i < 6000; i++) { const was = rung; rung = next(costs[rung]); if (rung !== was) line.push(rung) } console.log(costs.join(' '), 'from', start, ':', line.join(' > ')) }

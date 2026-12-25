@@ -23,7 +23,7 @@ export function shove(a, b, tie = 1) {
 /** bots: which racers this phone drives by itself, with their skill 0 to 1 (undefined for me and for remote racers). */
 export function makeRace(racers, road, { me = 0, bots = [], seed = 1 } = {}) {
   const dt = racers[0].meta.dt, touching = racers.map(() => -9), skill = bots.slice()
-  let ticks = 0
+  let ticks = 0, reach = Infinity
   const local = (r) => !r.remote
   function buttons(r, i, input) {
     if (r.finishedAt !== null) return { throttle: r.s < road.length + 3.5 ? 0.6 : 0 }
@@ -32,11 +32,12 @@ export function makeRace(racers, road, { me = 0, bots = [], seed = 1 } = {}) {
   }
   /** Moves the race to `clock` seconds after GO. input: { steer, jump, sprint } for me. Returns what happened: [{ i, type, ... }]. */
   function step(clock, input = {}) {
-    const events = []
+    const events = [], from = ticks
+    const far = racers.map((r, i) => i !== me && local(r) && Math.abs(r.s - racers[me].s) >= reach && r.finishedAt === null && r.downFor === 0 && r.dazed <= 0 && r.high < r.meta.z0 + 0.3)
     for (let n = 0; n < STEPS && (ticks + 1) * dt <= clock + 1e-9; n++) {
       if (ticks % SHOVE === 0) racers.forEach((r, i) => {
         r.nudge = [0, 0]
-        if (local(r) && r.ghost <= 0) racers.forEach((o, j) => {
+        if (local(r) && !far[i] && r.ghost <= 0) racers.forEach((o, j) => {
           if (i === j || Math.abs(o.s - r.s) > 4) return
           const [x, y] = shove(r, o, i < j ? 1 : -1)
           r.nudge[0] += x; r.nudge[1] += y
@@ -44,13 +45,14 @@ export function makeRace(racers, road, { me = 0, bots = [], seed = 1 } = {}) {
         })
       })
       racers.forEach((r, i) => {
-        if (!local(r)) return
+        if (!local(r) || far[i]) return
         r.events.length = 0
         r.step(buttons(r, i, input))
         for (const e of r.events) events.push({ i, ...e })
       })
       ticks++
     }
+    if (ticks > from) racers.forEach((r, i) => { if (far[i]) { r.glide(ticks - from); for (const e of r.events) events.push({ i, ...e }) } })
     racers.forEach((r, i) => { if (!local(r)) { r.show(clock - LATE); for (const e of r.events) events.push({ i, ...e }) } })
     return events
   }
@@ -67,5 +69,5 @@ export function makeRace(racers, road, { me = 0, bots = [], seed = 1 } = {}) {
     for (let n = Math.round((ticks * dt - from) / dt); n > 0 && n < 400; n--) r.step(buttons(r, i, {})) // catch up with the others
     r.k = ticks
   }
-  return { racers, road, me, step, order, adopt, get time() { return ticks * dt } }
+  return { racers, road, me, step, order, adopt, get reach() { return reach }, set reach(metres) { reach = metres }, get time() { return ticks * dt } }
 }

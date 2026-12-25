@@ -52,7 +52,7 @@ export function road(course) {
   /** Where a place in the world is on the road: { s, side }. Pass the last s; it looks near there, so it is quick and cannot jump to another part. */
   function find(x, y, near = 0) {
     let best = Infinity, k = 0
-    const lo = Math.max(0, Math.floor((near - 4) / STEP)), hi = Math.min(points.length - 1, Math.ceil((near + 6) / STEP))
+    const last = points.length - 1, lo = Math.min(last, Math.max(0, Math.floor((near - 4) / STEP))), hi = Math.max(0, Math.min(last, Math.ceil((near + 6) / STEP))) // before the start and after the finish: the end point
     for (let i = lo; i <= hi; i++) { const d = (points[i].x - x) ** 2 + (points[i].y - y) ** 2; if (d < best) { best = d; k = i } }
     const p = points[k], dx = x - p.x, dy = y - p.y
     return { s: p.s + dx * Math.cos(p.yaw) + dy * Math.sin(p.yaw), side: -dx * Math.sin(p.yaw) + dy * Math.cos(p.yaw) }

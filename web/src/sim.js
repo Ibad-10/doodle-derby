@@ -20,7 +20,8 @@ export class Racer {
     this.meta = creature.race.meta;
     this.gears = creature.gears;
     this.model = mujoco.MjModel.from_xml_string(creature.race.xml);
-    this.data = new mujoco.MjData(this.model);
+    this.raw = new mujoco.MjData(this.model);
+    this.data = this.look();
     let x = 0;
     this.edges = this.meta.track.map(([, len]) => (x += len));
     this.finishX = x;
@@ -29,9 +30,12 @@ export class Racer {
     this.reset();
   }
 
+  /** How the numbers in the physics are read. */
+  look() { return this.raw; }
+
   reset() {
-    this.mj.mj_resetData(this.model, this.data);
-    this.mj.mj_forward(this.model, this.data);
+    this.mj.mj_resetData(this.model, this.raw);
+    this.mj.mj_forward(this.model, this.raw);
     Object.assign(this, {
       k: 0, phase: 0, acc: 0, gear: 0, throttle: 0, heading: 0, stamina: 1,
       falls: 0, downFor: 0, jumpWait: 0, dazed: 0, hitWait: 0, ghost: 0, slow: 0, wind: 0, markX: 0, hitsBy: {}, waited: 0, finishedAt: null, events: [],
@@ -97,7 +101,7 @@ export class Racer {
     this.ghost = Math.max(0, this.ghost - dt); // just got up: obstacles pass through, so nobody is trapped
     if (meta.obstacles?.length) { this.moveObstacles(); if (this.k % meta.ctrl_every === 0) this.checkHit(); }
     const before = this.segment();
-    mj.mj_step(model, data);
+    mj.mj_step(model, this.raw);
     this.k++;
     if (this.segment() !== before) this.events.push({ type: 'terrain', world: this.world });
     this.checkFall(dt);
@@ -255,7 +259,7 @@ export class Racer {
     data.qpos[0] = x; data.qpos[1] = y; data.qpos[2] = this.meta.z0 + 0.05; data.qpos[3] = 1;
     this.heading = 0; this.throttle = 0; this.phase = 0; this.downFor = 0; this.lastX = x;
     this.ghost = 2; this.slow = 0; this.markX = x;
-    this.mj.mj_forward(this.model, data);
+    this.mj.mj_forward(this.model, this.raw);
     this.events.push({ type: 'up' });
   }
 
@@ -270,16 +274,25 @@ export class Racer {
     return out;
   }
 
-  dispose() { this.data.delete(); this.model.delete(); }
+  dispose() { this.raw.delete(); this.model.delete(); }
 }
 
 const EASY = 0.5, JUMP = 4.3, TAP = 0.4, WALK = 1.7, TOP = 2.8; // WALK and TOP: metres per second everybody can reach, and where running gets hard
+/** MuJoCo makes a new window on its memory whenever a field is read, and a step reads dozens. These are kept until its memory moves. */
+class Windows { constructor(raw) { this.raw = raw; } }
+for (const field of ['qpos', 'qvel', 'ctrl', 'xmat', 'xpos', 'xquat', 'xipos', 'cvel', 'subtree_com', 'geom_xpos', 'geom_xmat', 'xfrc_applied', 'mocap_pos', 'mocap_quat'])
+  Object.defineProperty(Windows.prototype, field, { get() { const key = '_' + field, kept = this[key]; return kept?.length ? kept : (this[key] = this.raw[field]); } });
+
 /** A racer on a winding road in world coordinates. Same creature, same gaits; the ground, the help and the obstacles are the road's. */
 class RoadRacer extends Racer {
+  look() { return new Windows(this.raw); }
   /** Back to the start line, at this racer's own place across the road. */
   reset() {
     this.on = { s: 0, side: this.home };
     this.spans ??= this.road.obstacles.map(area);
+    let n = 1;
+    this.solids ??= this.road.obstacles.map((o) => { const first = n; return { first, end: (n += o.parts.filter((p) => p.role === 'solid').length) }; });
+    this.poses ??= this.road.obstacles.map(() => null);
     this.sheet ??= Array.from(this.model.geom_type).indexOf(0);
     this.parked = this.road.obstacles.map(() => false);
     this.passes = {}; // obstacle id: race time until which it lets this racer through
@@ -377,9 +390,11 @@ class RoadRacer extends Racer {
     this.moveGround();
     this.moveObstacles();
     if (tick) this.checkHit();
-    mj.mj_step(model, data);
+    const x = data.qpos[0], y = data.qpos[1];
+    mj.mj_step(model, this.raw);
     this.k++;
-    if (!Number.isFinite(data.qpos[0])) return this.standUp(this.best, 0);
+    // After a blow-up MuJoCo puts the body back at the origin by itself.
+    if (!(Math.hypot(data.qpos[0] - x, data.qpos[1] - y) < 0.5)) return this.standUp(this.best, 0);
     this.locate();
     if (this.world !== this.lastWorld) {
       this.lastWorld = this.world;
@@ -475,26 +490,24 @@ class RoadRacer extends Racer {
 
   /** Puts the obstacles near this racer in place, and the rest out of the way. */
   moveObstacles() {
-    let n = 1;
-    const safe = this.ghost > 0 || this.hitWait > 0;
-    this.poses = this.road.obstacles.map((o, i) => {
-      const [from, to] = this.spans[i], near = !safe && this.s > from - 2 && this.s < to + 2 && !(this.passes[o.id] > this.time), first = n;
-      n += o.parts.filter((p) => p.role === 'solid').length;
-      if (!near) {
-        if (!this.parked[i]) for (let j = first; j < n; j++) this.data.mocap_pos[3 * j + 2] = -50;
+    const safe = this.ghost > 0 || this.hitWait > 0, { obstacles } = this.road, { s } = this;
+    for (let i = 0; i < obstacles.length; i++) {
+      const o = obstacles[i], [from, to] = this.spans[i], { first, end } = this.solids[i];
+      if (safe || s <= from - 2 || s >= to + 2 || this.passes[o.id] > this.time) {
+        if (!this.parked[i]) for (let j = first; j < end; j++) this.data.mocap_pos[3 * j + 2] = -50;
         this.parked[i] = true;
-        return null;
+        this.poses[i] = null;
+        continue;
       }
       this.parked[i] = false;
-      const P = pose(o, this.time);
+      const P = this.poses[i] = pose(o, this.time), { mocap_pos, mocap_quat } = this.data;
       let j = first;
       o.parts.forEach((part, k) => {
         if (part.role !== 'solid') return;
-        this.data.mocap_pos.set(P[k].position, 3 * j);
-        this.data.mocap_quat.set(P[k].quaternion, 4 * j++);
+        mocap_pos.set(P[k].position, 3 * j);
+        mocap_quat.set(P[k].quaternion, 4 * j++);
       });
-      return P;
-    });
+    }
   }
 
   /** Finds the first thing the body touches. Moving things throw it; a gentle touch is left to the physics. */
@@ -565,7 +578,7 @@ class RoadRacer extends Racer {
     data.qpos.set([p.x + h * this.g.nx, p.y + h * this.g.ny, p.z + h * this.g.nz, ...facing(p)], 0);
     this.frame();
     this.moveGround();
-    this.mj.mj_forward(this.model, data);
+    this.mj.mj_forward(this.model, this.raw);
   }
   standUp(s, side) {
     const edge = this.road.width / 2 - 1;
@@ -577,6 +590,30 @@ class RoadRacer extends Racer {
 
   /** The buttons a computer driver presses now. The first call decides its skill and seed. */
   autopilot(_seconds, skill = 0.7, seed = 1) { return (this.driver ??= makeDriver(this, { skill, seed }))(); }
+
+  /** Runs on for some ticks without physics, at its usual pace and in its place across the road; nothing can touch it.
+   *  For computer racers far from the player on a slow phone. Physics can take over again at any moment. */
+  glide(ticks) {
+    const { road, data, meta, model } = this, seconds = ticks * meta.dt, world = this.world, gear = bestGear(this.gears, world);
+    this.events.length = 0;
+    this.k += ticks;
+    if (gear !== this.gear) { this.gear = gear; this.events.push({ type: 'gear', gear }); }
+    const usual = clamp(1.15 * this.gears[gear].distance / 4 || 0, 1.75, 2.75); // what whole races with physics come to, knocks included
+    this.pace += (usual - this.pace) * (1 - Math.exp(-seconds / 0.5));
+    this.line = clamp(this.line, -3.6, 3.6);
+    const s = this.s + this.pace * seconds, side = this.side + (this.line - this.side) * (1 - Math.exp(-seconds));
+    this.stand(s, side);
+    this.throttle = 1;
+    this.phase = (this.phase + TAU * this.gears[gear].gait.freq * seconds) % TAU;
+    const { amp, offset, phase } = this.gears[gear].gait, { g } = this, joint = model.actuator_trnid, at = model.jnt_qposadr, range = model.jnt_range;
+    for (let i = 0; i < amp.length; i++) { const j = joint[2 * i]; data.qpos[at[j]] = clamp(offset[i] + amp[i] * Math.sin(this.phase + phase[i]), range[2 * j], range[2 * j + 1]); }
+    data.qvel.set([this.pace * g.fx, this.pace * g.fy, this.pace * g.fz], 0);
+    this.mj.mj_forward(model, this.raw);
+    Object.assign(this, { heading: 0, slow: 0, markX: s, ghost: 0, best: Math.max(this.best, s) });
+    this.stamina = Math.min(1, this.stamina + seconds / 7);
+    if (this.world !== this.lastWorld) { this.lastWorld = this.world; this.borderAt = this.time; this.grip(this.world); this.events.push({ type: 'terrain', world: this.world }); }
+    if (s >= road.length) { this.finishedAt = this.time; this.events.push({ type: 'finish', time: this.time }); }
+  }
 
   // Rooms. Each phone runs only its own animal and sends its pose; the others are drawn from the poses that arrive.
   /** This racer as a message for the others: see shared/protocol.ts. */
@@ -611,7 +648,7 @@ class RoadRacer extends Racer {
     this.k = Math.round(Math.max(0, t) / this.meta.dt);
     this.throttle = 1;
     this.phase = (TAU * this.gears[this.gear].gait.freq * t) % TAU;
-    this.mj.mj_forward(this.model, this.data);
+    this.mj.mj_forward(this.model, this.raw);
     this.locate();
     const R = this.data.xmat, g = this.g;
     this.downFor = this.meta.legs > 0 && R[11] * g.nx + R[14] * g.ny + R[17] * g.nz < 0.45 ? 0.1 : 0;
