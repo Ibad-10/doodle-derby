@@ -77,25 +77,32 @@ export const models = collection({
     for (let j = 0; j < 5; j++)
       k.ball(j%2 ? lime : jade, [0,j%2 ? .156 : -.156,.2+j*.147], [.066,.24,.033], [j%2 ? .36 : -.36,0,0], 5)
   },
+  // A hippo in a pond's worth of lily pads. Racers come from behind, so it looks back at them over its shoulder.
   Shell(k) {
-    k.box('#845391', [0,0,0], [2,2.53,.52], .25)
-    k.box('#e47da0', [0,0,.226], [1.96,2.47,.154], .075)
-    k.ball('#bb78a0', [-.86,0,-.022], [.21,.78,.27])
-    for (const d of [-1,1]) {
-      k.ball('#542b56', [-1.04,.36*d,.051], [.049,.135,.075], undefined, 6)
-      k.ball('#76427d', [0,d*1.18,-.15], [.4,.18,.134], undefined, 6)
-      k.tube(cream, [-.86,d*.83,.235], .12,.076,.26)
+    k.box('#7d6f9e', [0,0,0], [2,2.53,.56], .27)
+    k.ball('#9587b5', [-.9,0,-.03], [.16,.8,.2])
+    k.tube('#5d5080', [-1.02,0,.1], .05,.03,.2, [0,-.2,0], 5)
+    for (const y of [-.86,.86]) {
+      k.tube('#665a88', [-.78,y,-.2], .24,.21,.2, undefined, 8)
+      for (const d of [-1,0,1]) k.ball(cream, [-.98,y+d*.13,-.25], [.05,.055,.05], undefined, 5)
     }
   },
   Head(k) {
-    k.ball('#955896', [0,0,.21], [.54,1.04,.65], undefined, 10)
-    eyes(k,-.31,.49,.67,.228)
-    for (const d of [-1,1]) k.ball('#cf7ea7', [0,d*.95,.68], [.135,.22,.25])
+    k.ball('#8c7dae', [.06,0,.36], [.5,.72,.52], undefined, 10)
+    k.ball('#ab9cc9', [-.3,0,.36], [.36,.8,.34], undefined, 10)
+    for (const d of [-1,1]) {
+      k.ball('#4a3d68', [-.62,d*.3,.5], [.05,.1,.075], undefined, 6)
+      k.tube(cream, [-.52,d*.42,.1], .075,.055,.2, undefined, 6)
+      k.ball('#8c7dae', [.12,d*.6,.94], [.1,.17,.2], [d*-.4,0,0], 6)
+      k.ball('#f0a3b6', [.04,d*.6,.94], [.06,.1,.13], [d*-.4,0,0], 5)
+    }
+    eyes(k,-.2,.3,.9,.19)
   },
   Wing(k) {
-    k.ball('#ae69a6', [0,.643,.038], [.96,.633,.161], undefined, 10)
-    k.ball('#e786a5', [0,.65,-.068], [.87,.61,.081])
-    for (const d of [-1,1]) k.ball(cream, [d*.45,.64,.171], [.12,.14,.062], undefined, 6)
+    k.ball(fern, [0,.643,.03], [.95,.633,.1], undefined, 10)
+    k.ball(lime, [0,.643,.055], [.8,.52,.1], undefined, 10)
+    for (let i = 0; i < 5; i++) k.ball(cream, [.4+.13*Math.cos(i*1.257),.64+.13*Math.sin(i*1.257),.17], [.1,.1,.05], undefined, 5)
+    k.ball(gold, [.4,.64,.21], [.07,.07,.05], undefined, 5)
   },
   Vent(k) {
     k.tube(fern, [0,0,0], .91,.85,.16)
