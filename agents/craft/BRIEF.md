@@ -1,0 +1,23 @@
+# Brief: proper models, no overlaps, no glowing crowd
+Write only: `web/src/course/scene/**`, `web/public/assets/toys/**`, `art/blender/**`, `web/src/worlds.tsx`, `web/worlds.html`, `web/tools/worlds*`, `CREDITS.md`, `agents/craft/PROGRESS.md`. Read `agents/RULES.md`, `agents/toys/PROGRESS.md`, `web/src/course/obstacles.js` (true shapes and movement; read-only), `tests/paint.mjs`, `D:/Projects/3d-playbook/PLAYBOOK.md` and `SOURCES.md`. The safe mode you run in refuses commands that delete files and cannot ask questions: overwrite instead and carry on.
+
+The owner rode the course and sent close-up pictures. In their words the parts look bad: things overlap, joints are not connected, wheels do not turn, the paint is "really bad", the crowd "shines", and the X marks mean nothing. They want proper components, made in Blender where that helps.
+
+## How
+- Blender 5.2 is at `C:/Program Files/Blender Foundation/Blender 5.2/blender.exe`. Run it with `-b --factory-startup --python <script> -- <args>`, one at a time (the laptop has little free memory). Never touch a Blender window that is already open. One script for each model in `art/blender/`, sharing one helper file. No cloud, no paid tools.
+- Look for a good CC0 or CC BY base first (Kenney, Quaternius, Poly Haven, Poly Pizza); check the licence and credit it. Restyle it to our clay look and colours. Otherwise model it properly: real construction, bevelled edges with weighted normals, smooth curves, thickness, soft contact darkening baked into vertex colours, small wear.
+- Export GLB with **moving parts as separate named nodes with the pivot at the real joint**. Shared material through `lights.finish()`, so light and haze match everything else. Instanced. All toys together under 1.5 MB; loaded once, with the old shapes shown until ready.
+
+## What must change
+1. **Paint buckets.** Buckets hang from a real rail on hooks and pivot on their handles. The paint is thick liquid, a different colour in each bucket: it swells at the lip, stretches into a long glob with a thin tail, drops slowly, splats with a crown and drops, and leaves a glossy puddle that spreads and then soaks away. `pose` gives the glob's place and the puddle's time (it now lasts 2 to 5 s in a 6 s cycle, see obstacles.js); shape it from that, no fluid simulation. Animals that touch it get painted in that colour and drip: export `painted(root, colour, amount)` for the race to use on any animal's material, fading over 2.5 s.
+2. **Cart.** Wheels on axles, turning by the distance travelled, with a sprung body that leans, a real mast and cloth sail that flutters. It must read as a runaway land yacht.
+3. **Plough.** One machine: post, hinge collar, arm, blade, all joined at every angle. Nothing may pass through the flags, kerb or post.
+4. **Everything that rolls, rolls; everything that hangs is attached; everything that turns has a hinge.** Go through all 12. Geyser: steam and water bursting out of a rocky vent, not a barrel. Beetle: a round, plump beetle with a domed shell. Boots: full-height boots on springs. Ice zipper: turn it into **breaking ice**, two jagged floes with cracks and spray that grind together, same physics shape.
+5. **Overlaps.** Write a test: over 12 s of every obstacle on 20 seeds in each world, no visible part goes through another object, flags, kerbs, stands, trees or posts, except where parts are joined on purpose (a short list with reasons). Move flags and stands away from obstacles. Obstacle shapes stay within 10 cm of the physics.
+6. **Crowd.** It is drawn unlit (`MeshBasicMaterial`, `toneMapped: false`), so it glows while everything around it is in haze. Light and haze it like the rest. Make simple 3D animals in Blender (three species, few triangles, instanced, moved in the vertex shader) for the near rows; flat ones only far away. Proper seats, nobody inside anybody else.
+7. **Warnings.** Remove the X marks. Colour and light tell the story: a clear shadow growing where something will land, a striped edge for danger, green for launch pads. If a mark needs explaining, it goes.
+8. **Runners.** The stand-in animals on `worlds.html` use the four clay skins from `web/public/fixtures/skins/`, if that is simple.
+
+Phones: whole scene under 45,000 triangles and 55 draws on high, 20,000 and 35 on low.
+
+Photograph every toy from close up at three moments, plus the player's camera, and compare with the owner's complaints one by one. Two improvement rounds at most. **Done when:** the overlap, fit and budget tests and `npx tsc --noEmit` pass, contact sheets are in `web/tools/photos/`, and PROGRESS.md answers each of the 8 points with a picture.

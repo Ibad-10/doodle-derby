@@ -273,7 +273,7 @@ export class Racer {
   dispose() { this.data.delete(); this.model.delete(); }
 }
 
-const EASY = 0.5, JUMP = 4.3, TAP = 0.4, WALK = 1.7, TOP = 2.8; // WALK and TOP: metres per second everybody can reach, and where running gets hard
+const EASY = 0.5, JUMP = 4.3, TAP = 0.4, WALK = 1.7, DRAG = 3.5, TOP = 2.8; // WALK and TOP: metres per second everybody can reach, and where running gets hard; DRAG: how fresh paint holds back
 /** A racer on a winding road in world coordinates. Same creature, same gaits; the ground, the help and the obstacles are the road's. */
 class RoadRacer extends Racer {
   /** Back to the start line, at this racer's own place across the road. */
@@ -285,7 +285,7 @@ class RoadRacer extends Racer {
     this.passes = {}; // obstacle id: race time until which it lets this racer through
     super.reset();
     Object.assign(this, {
-      line: this.home, held: {}, tapAt: -9, lastTap: -9, borderAt: -9, boost: 0, chin: 0, pace: 0, steer: 0, sprinting: false, leaning: 0, nudge: [0, 0], best: 0, driver: null, remote: false, snaps: [],
+      line: this.home, held: {}, tapAt: -9, lastTap: -9, borderAt: -9, boost: 0, chin: 0, pace: 0, steer: 0, sprinting: false, painted: 0, leaning: 0, nudge: [0, 0], best: 0, driver: null, remote: false, snaps: [],
       gear: bestGear(this.gears, this.road.surface(0)), lastWorld: this.road.surface(0),
     });
     this.settle();
@@ -351,6 +351,7 @@ class RoadRacer extends Racer {
     this.sprinting = !!c.sprint && this.stamina > 0.02 && c.throttle > 0;
     this.stamina = clamp(this.stamina + (this.sprinting ? -dt / 2.5 : dt / 7), 0, 1);
     this.boost = Math.max(0, this.boost - dt);
+    this.painted = Math.max(0, this.painted - dt);
     if (tick) {
       const h = dt * meta.ctrl_every;
       this.walk(this.gears[this.gear].gait, 1, h);
@@ -452,7 +453,7 @@ class RoadRacer extends Racer {
     const help = flying || this.downFor > 0 || this.dazed > 0 ? 0 : clamp(7 * (this.throttle * Math.max(WALK, (fast ? 1.2 : 0.8) * learned) - along), 0, 7);
     const heavy = flying ? 0 : -2.5 * Math.max(0, along - (fast ? TOP + 0.6 : TOP));
     // Uphill, 0.7 of the slope's pull is taken away. Boost and sprint push only on the ground.
-    const forward = help + heavy + (along < 1.2 ? this.wind : 0) + Math.max(0, 0.7 * 9.81 * g.fz) + (flying ? (this.jumpWait > 0 ? -1.2 : 0) : this.boost > 0 ? 3 : this.sprinting ? 2.2 : 0);
+    const forward = help + heavy + (along < 1.2 ? this.wind : 0) + Math.max(0, 0.7 * 9.81 * g.fz) + (flying ? (this.jumpWait > 0 ? -1.2 : 0) : this.boost > 0 ? 3 : this.sprinting ? 2.2 : 0) - (this.painted > 0 && !flying ? DRAG * Math.max(0, along - 0.35) : 0);
     const limit = this.road.width / 2 - 0.8, over = Math.max(0, Math.abs(this.side) - limit) * Math.sign(this.side);
     const left = (this.dazed > 0 ? 0 : this.steer ? clamp(3 * (this.steer * 1.7 - across), -4, 4) : clamp(1.6 * (this.line - this.side), -1.2, 1.2) - 0.8 * across)
       - 14 * over - (over * across > 0 ? 5 * across : 0);
@@ -522,20 +523,27 @@ class RoadRacer extends Racer {
       this.events.push({ type: 'launch', id: o.id, kind: o.kind });
       return;
     }
+    if (part.role === 'splash') { this.passes[o.id] = time + 3; return this.paint(k, o.id); }
     const v = drift(now, pose(o, time - 0.02)[k], 0.02, x, y, z), q = this.data.qvel, d = gap(part, now, x, y, z);
     const n = [gap(part, now, x + 0.01, y, z), gap(part, now, x, y + 0.01, z), gap(part, now, x, y, z + 0.01)].map((a) => (a - d) * 100); // away from it
-    const closing = n.reduce((sum, a, i) => sum + a * (v[i] - q[i]), 0), wet = part.role === 'splash';
-    if (!wet && closing < 0.5 && (this.leaning += 0.01) < 0.45) return;
+    const closing = n.reduce((sum, a, i) => sum + a * (v[i] - q[i]), 0);
+    if (closing < 0.5 && (this.leaning += 0.01) < 0.45) return;
     this.leaning = 0;
     const left = (a) => a[0] * g.lx + a[1] * g.ly, pushed = left(v), ahead = v[0] * g.fx + v[1] * g.fy, off = left([this.data.qpos[0] - now.position[0], this.data.qpos[1] - now.position[1]]);
     let way = Math.sign(Math.abs(pushed) > 0.8 ? pushed : Math.abs(left(n)) > 0.3 ? left(n) : off) || 1;
     if (this.road.width / 2 - way * this.side < 1.6) way = -way; // never off the road
     const room = this.road.width / 2 - 0.8 - way * this.side;
-    this.toss(clamp((wet ? 1.2 : 1.8) + 0.4 * Math.max(0, ahead), 0, 4.5), way * Math.min(room, 1.5 + 0.35 * Math.abs(pushed), 3.6), wet ? 2 : 3.3, -way * (wet ? 3 : 6));
+    this.toss(clamp(1.8 + 0.4 * Math.max(0, ahead), 0, 4.5), way * Math.min(room, 1.5 + 0.35 * Math.abs(pushed), 3.6), 3.3, -way * 6);
     this.dazed = 0.7;
     this.hitWait = 1.2;
     this.passes[o.id] = time + 1.6;
     this.events.push({ type: 'hit', id: o.id, kind: o.kind });
+  }
+
+  /** Thick paint: slower for a few seconds, never a fall. colour is which bucket it came from. */
+  paint(colour, id) {
+    this.painted = 2.5;
+    this.events.push({ type: 'paint', colour, id, kind: 'buckets' });
   }
 
   checkFall(dt) {

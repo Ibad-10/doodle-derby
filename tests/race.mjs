@@ -12,7 +12,7 @@ for (const course of Object.values(COURSES).filter((c) => !process.argv[2] || c.
   for (const c of bots) for (const mode of ['blind', 'careful']) for (const [i, side] of STARTS.entries()) {
     const a = new Racer(mujoco, { ...c, race: { ...c.race, road: r, side } }), met = {}; let mark = 0, still = 0, worst = 0, where = 0, off = 0
     while (a.finishedAt === null && a.time < 150) {
-      for (const e of a.update(1 / 60, mode === 'careful' ? a.autopilot(1 / 60, 0.9, i) : { throttle: 1 })) if (e.type === 'hit' || e.type === 'launch') {
+      for (const e of a.update(1 / 60, mode === 'careful' ? a.autopilot(1 / 60, 0.9, i) : { throttle: 1 })) if (['hit', 'paint', 'launch'].includes(e.type)) {
         const key = `${e.kind}@${r.obstacles[e.id].s}`; met[key] = (met[key] ?? 0) + 1; (touched[key] ??= new Set()).add(c.name)
       }
       off = Math.max(off, Math.abs(a.side))

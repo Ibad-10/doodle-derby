@@ -10,7 +10,7 @@ const ramp = (v, a, b) => ease((v - a) / (b - a))
 const turn = (t, T, late = 0) => (((t - late) % T) + T) % T
 const many = (n, part) => Array.from({ length: n }, (_, i) => ({ ...part, name: part.name + i }))
 
-// role: solid = bumps and throws you; launch = a jump pad, good to hit; splash = water that shoves you; show = only for looks.
+// role: solid = bumps and throws you; launch = a jump pad, good to hit; splash = paint that slows you down; show = only for looks.
 export const PARTS = {
   pots: many(3, { name: 'pot', shape: 'cylinder', size: [0.5, 0.7], role: 'solid' }),
   cart: many(2, { name: 'cart', shape: 'box', size: [0.6, 0.8, 0.8], role: 'solid' }),
@@ -91,11 +91,11 @@ const MOVES = {
     return [place(o, 0, side, 0.3 + bob), place(o, 1.2, side, 0.4 + bob, spin(1, 0.15 * Math.sin(t * 2))),
       ...[1, -1].map((k) => place(o, 0, side + k * (0.65 * Math.cos(open) + 0.02), 0.66 + bob + 0.65 * Math.sin(open), spin(0, k * open)))]
   },
-  // Four buckets over the road. Two pour while the other two fill, then they swap.
+  // Four buckets of thick paint. Two tip while the others fill. The paint hangs, drops slowly, and its puddle stays sticky for a while.
   buckets: (o, t) => {
-    const cups = [3.6, 1.2, -1.2, -3.6].map((side, i) => ({ side, u: turn(t, 3.4, (i % 2) * 1.7) }))
-    return [...cups.map(({ side, u }) => place(o, 0, side, 4.2 - 3 * ramp(u, 0.3, 0.7) - 2.6 * ramp(u, 1.2, 1.5))),
-      ...cups.map(({ side, u }) => place(o, 0, side, 4.2, spin(1, 1.9 * (ramp(u, 0.05, 0.3) - ramp(u, 1.1, 1.6)))))]
+    const cups = [3.6, 1.2, -1.2, -3.6].map((side, i) => ({ side, u: turn(t, 6, (i % 2) * 3) }))
+    return [...cups.map(({ side, u }) => place(o, 0, side, 4.2 - 3 * clamp((u - 0.7) / 1.3, 0, 1) ** 2 - 2.25 * ramp(u, 2, 2.4) - 0.7 * ramp(u, 4.5, 5))),
+      ...cups.map(({ side, u }) => place(o, 0, side, 4.2, spin(1, 1.9 * (ramp(u, 0.1, 0.8) - ramp(u, 2.4, 3.4)))))]
   },
   // Giant boots stamp in pairs.
   boots: (o, t) => [3.6, 1.2, -1.2, -3.6].map((side, i) => {
