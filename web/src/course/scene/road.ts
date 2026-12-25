@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { area, type Road } from '../course.js'
 import { Clay, cream, gold, ink, paint, random, red, teal } from './clay'
+import { busy, flagSites } from './place'
 
 const colors = { sand: '#ffbd67', mud: '#ba6945', snow: '#ebf8ff', ice: '#69cef7', grass: '#aad766', jelly: '#ff8d86' }
 const runOut = 14
@@ -94,9 +95,9 @@ function roadPaint(r: Road) {
         c.restore()
       }
       function mark(x: number, y: number, span: number, length: number) {
-        c.fillStyle = launch ? '#00888196' : '#52294426'
+        c.fillStyle = launch ? '#179741b0' : '#52294426'
         c.fillRect(x - span, y, 2 * span, length)
-        c.fillStyle = launch ? teal : ink
+        c.fillStyle = launch ? '#007646' : ink
         c.fillRect(x - span, y - .3, 2 * span, .3)
         for (let i = x - span + .04; i < x + span - .39; i += .6) {
           c.fillStyle = launch ? cream : gold
@@ -112,14 +113,13 @@ function roadPaint(r: Road) {
         for (let i = 0; i < 4; i++) {
           const x = 3.6 - i * 2.4, y = kind === 'boots' ? i % 2 * 1.6 : 0
           mark(x, y - .84, .8, 1.68)
-          arrow(x, y, Math.PI)
         }
       } else if (kind === 'geyser' || kind === 'pots') {
         for (const d of [-1, 0, 1]) {
           const x = d * (launch ? 2.7 : 3)
           mark(x + (launch ? 0 : .64), -.99, launch ? .86 : 1.23, 1.97)
           if (launch) {
-            for (const [i, color] of [gold, teal].entries()) {
+            for (const [i, color] of [gold, '#008747'].entries()) {
               c.fillStyle = color
               c.beginPath()
               c.arc(x, 0, .85 - .13 * i, 0, 2 * Math.PI)
@@ -127,17 +127,16 @@ function roadPaint(r: Road) {
             }
             arrow(x, 0, 0)
           }
-          arrow(x, -1.93, launch ? 0 : -Math.PI / 2)
+          if (launch) arrow(x, -1.93, 0)
         }
       } else if (kind === 'zipper' || kind === 'plough') {
         for (const d of [-1, 1]) {
           const y = kind === 'zipper' ? -.87 : -5.45 + (d < 0 ? 3.2 : 0)
           mark(d * 2.88, y, 1.99, kind === 'zipper' ? 1.74 : 10.9)
-          arrow(d * 2.55, y - 1.02, kind === 'zipper' ? d * Math.PI / 2 : 0)
         }
       } else {
         mark(0, from - s, w - .38, to - from)
-        for (const d of [-1, 1]) arrow(d * 1.48, from - s - 1, launch || to - from > 16 ? 0 : d * Math.PI / 2)
+        if (launch) for (const d of [-1, 1]) arrow(d * 1.48, from - s - 1, 0)
       }
       c.restore()
     }
@@ -152,7 +151,6 @@ function roadPaint(r: Road) {
 export function deck(r: Road, snow: boolean, material: T.MeshPhongMaterial, low: boolean) {
   const w = r.width / 2, end = r.length + runOut
   const pos: number[] = [], uv: number[] = [], index: number[] = []
-  const edges = new Clay(low)
   const column = (end + runOut) / 4, segments = Math.ceil(column * 2)
   for (let j = 0; j < 4; j++) for (let i = 0; i <= segments; i++) {
     const t = i * column / segments
@@ -173,11 +171,18 @@ export function deck(r: Road, snow: boolean, material: T.MeshPhongMaterial, low:
   material.map = roadPaint(r)
   const road = new T.Mesh(geo, material)
   road.receiveShadow = true
+  return { road, edges: edging(r, snow, low) }
+}
+
+export function edging(r: Road, snow: boolean, low: boolean) {
+  const w = r.width / 2, end = r.length + runOut
+  const edges = new Clay(low)
   const accent = snow ? red : teal
   for (const sign of [-1, 1]) {
-    // Continuous half-round piping. Join each pair of cross-sections even on tight turns.
+    // Flush crossings where machinery sweeps over the verge.
     const n = low ? 2 : 4
     for (let s = -runOut; s < end; s += 2) {
+      if (busy(r, s + 1, 2)) continue
       const color = new T.Color(s % 4 ? accent : cream)
       for (const t of [s, s + 1, s + 2]) for (let i = 0; i <= n; i++) {
         const p = r.at(t, sign * w)
@@ -190,7 +195,7 @@ export function deck(r: Road, snow: boolean, material: T.MeshPhongMaterial, low:
         if (i < n && t < s + 2) edges.indices.push(k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1)
       }
     }
-    for (let s = 4; s < r.length - 2; s += low ? 14 : 7) {
+    for (const s of flagSites(r, low)) {
       edges.at(r, s, sign * (w + .1))
       edges.tube(ink, [0, 0, .78], .046, .04, 1.75, undefined, 6)
       edges.ball(gold, [0, 0, 1.68], [.084, .084, .09], undefined, 4)
@@ -199,5 +204,5 @@ export function deck(r: Road, snow: boolean, material: T.MeshPhongMaterial, low:
         edges.box(cream, [-.034, sign * .31 + d * .105, 1.29], [.025, .31, .08], 0, [-d * .65, 0, 0])
     }
   }
-  return { road, edges: edges.geometry() }
+  return edges.geometry()
 }

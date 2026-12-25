@@ -1,4 +1,4 @@
-import type { Road } from '../course.js'
+import { area, type Road } from '../course.js'
 
 export function verge(r: Road, s: number, side: number, radius: number) {
   const p = r.at(s, side), clearance = r.width / 2 + radius + .04
@@ -12,9 +12,20 @@ export function verge(r: Road, s: number, side: number, radius: number) {
   return true
 }
 
-export function busy(r: Road, s: number) {
-  return r.obstacles.some(o => Math.abs(s - o.s) < (o.kind === 'plough' ? 8 :
-    o.kind === 'snowball' || o.way === 'along' ? 12 : o.kind === 'logs' || o.kind === 'cart' ? 4 : 2))
+export function busy(r: Road, s: number, margin = 2.2) {
+  return r.obstacles.some(o => {
+    const [a,b] = area(o)
+    const space = margin + (o.kind === 'plough' ? 4 : 0)
+    return s >= a - space && s <= b + space
+  })
+}
+
+export function flagSites(r: Road, low: boolean) {
+  const sites = []
+  for (let s = 4; s < r.length - 7; s += low ? 14 : 7) {
+    if (!busy(r, s)) sites.push(s)
+  }
+  return sites
 }
 
 // A camera or remote racer can jump anywhere. World X is not progress on a bend.

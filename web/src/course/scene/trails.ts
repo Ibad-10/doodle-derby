@@ -2,12 +2,13 @@ import * as T from 'three'
 import type { Road } from '../course.js'
 import { Clay, half, paint, random } from './clay'
 import type { Level } from './follow'
-import { locate } from './place'
+import { busy, flagSites, locate } from './place'
 
 export type Runner = { s?: number; side?: number; x?: number; y?: number }
 
 export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) {
   const group = new T.Group(), dummy = new T.Object3D(), rand = random(99)
+  const flags = flagSites(r, !quality)
   const shadow = paint(64, 64, c => {
     const gradient = c.createRadialGradient(32, 32, 0, 32, 32, 32)
     gradient.addColorStop(0, '#ffffffb0')
@@ -74,8 +75,8 @@ export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) 
       }
       points.attributes.position.needsUpdate = true
     }
-    tumble.visible = !snow
-    if (!snow) {
+    tumble.visible = !snow && !busy(r, 36, 5.1)
+    if (tumble.visible) {
       const s = 36 + (still ? 0 : 4 * Math.sin(time * .62)), side = -r.width / 2 - .82
       const p = r.at(s, side)
       tumble.position.set(p.x, p.y, p.z + .49)
@@ -123,7 +124,7 @@ export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) 
         dust.setMatrixAt(dust.count++, dummy.matrix)
       }
     }
-    for (let s = 4; s < r.length - 2; s += quality ? 7 : 14)
+    for (const s of flags)
       for (const d of [-1, 1]) contact(s, d * (r.width / 2 + .1), .8, .54)
     for (const m of [blobs, tracks, dust]) m.instanceMatrix.needsUpdate = true
     return lead
