@@ -4,9 +4,10 @@ import type { Racer } from '../sim.js'
 import { COURSES, type CourseDef, type Road } from './course.js'
 import { dice } from './driver.js'
 import { mix } from './mix.js'
+import { worldFor, type World } from '../../../shared/worlds.ts'
 import { makeRace, type Input, type Net, type RaceEvent } from './race.js'
 
-export type World = 'desert' | 'mountain'
+export { worldFor, type World }
 export const LIMIT = 120, AFTER = 4 // seconds until the course closes, and from the line to the result
 const FLIGHT = 0.65, BALLS = 3, REACH = 14
 
@@ -20,11 +21,6 @@ export type HeatEvent =
   | { i: number; type: 'place'; from: number; to: number }
 type Flight = { target: number; t: number }
 
-/** The world that suits the ground a creature was trained for. */
-export function worldFor(track: [string, number][]): World {
-  const cold = track.reduce((sum, [world, metres]) => sum + (world === 'snow' || world === 'ice' ? metres : -metres), 0)
-  return cold > 0 ? 'mountain' : 'desert'
-}
 /** ?course= and ?seed= win. fixed: without a seed, the hand-made course instead of a random one. */
 export function chooseCourse(query: URLSearchParams, world: World, random = Math.random, fixed = false): CourseDef & { seed?: number } {
   const asked = query.get('course'), seed = query.get('seed') ?? '', id = asked === 'desert' || asked === 'mountain' ? asked : world

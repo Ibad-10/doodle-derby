@@ -30,7 +30,7 @@ export function makeRace(racers, road, { me = 0, bots = [], seed = 1, net } = {}
   const dt = racers[0].meta.dt, touching = racers.map(() => -9), skill = bots.slice()
   // seen: how a remote racer was last drawn. told: what befell one of ours, for the other phones.
   const seen = racers.map(() => ({ shown: false, off: [0, 0, 0], was: [0, 0, 0], last: undefined, did: 0, down: false, deaf: -9 }))
-  const told = racers.map(() => ({ did: 0, colour: 0, until: -9 }))
+  const told = racers.map(() => []), telling = (i) => told[i].find((x) => x.from <= now() && now() < x.until)
   let ticks = 0, reach = Infinity
   if (net?.late) for (const r of racers) r.remote = true // the race was already on when this phone came
   const local = (r) => !r.remote, now = () => ticks * dt
@@ -117,12 +117,17 @@ export function makeRace(racers, road, { me = 0, bots = [], seed = 1, net } = {}
   function release(i) {
     const r = racers[i], v = seen[i]
     Object.assign(r, { remote: true, driver: null, boost: 0 })
-    Object.assign(v, { shown: true, off: [0, 0, 0], last: undefined, did: told[i].did, down: r.downFor > 0 })
+    Object.assign(v, { shown: true, off: [0, 0, 0], last: undefined, did: telling(i)?.did ?? 0, down: r.downFor > 0 })
     place(v, r)
   }
   function tell(i, type, colour = 0) {
     const did = DID.indexOf(type)
-    if (did > 0) told[i] = { did, colour, until: now() + 0.5 }
+    if (did <= 0) return
+    // A pose has room for one thing. Things that happen together are told one after another, and the same thing twice needs a pause.
+    const t = now(), last = told[i].at(-1), busy = last && last.until > t
+    if (busy) last.until = Math.max(t, last.from + 0.2)
+    const from = busy ? last.until + (last.did === did ? 0.15 : 0) : t
+    if (from < t + 0.8) told[i] = [...told[i].slice(-3), { did, colour, from, until: from + 0.5 }]
   }
 
   /** Moves the race to `clock` seconds after GO. input: { steer, jump, sprint } for me. Returns what happened: [{ i, type, ... }]. */
@@ -177,8 +182,8 @@ export function makeRace(racers, road, { me = 0, bots = [], seed = 1, net } = {}
   })
   /** Racer i as a message for the other phones. */
   function out(i) {
-    const r = racers[i], { did, colour, until } = told[i], fresh = now() < until
-    return { index: i, gear: r.gear, falls: r.falls, stamina: r.stamina, time: now(), qpos: r.data.qpos, did: fresh ? did : 0, colour: fresh ? colour : 0 }
+    const r = racers[i], { did, colour } = telling(i) ?? { did: 0, colour: 0 }
+    return { index: i, gear: r.gear, falls: r.falls, stamina: r.stamina, time: now(), qpos: r.data.qpos, did, colour }
   }
   /** This screen has just shown a ball hit racer i, so do not show it again when its driver says so. */
   const deafen = (i) => { seen[i].deaf = now() + 1 }

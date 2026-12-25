@@ -4,9 +4,11 @@ import {
   type Award, type FromRoom, type Mode, type Phase, type Player, type Result, type Room, type Stroke,
 } from '../../shared/protocol'
 import { closeness, gives, known as isWord } from '../../shared/near'
+import { RIDDLES, type World } from '../../shared/worlds'
 import cast from './cast.json' with { type: 'json' }
 import library from './doodles.json' with { type: 'json' }
 import { guessPoints, hintTimes, judge, pace, type Level } from './guess'
+import { rude } from './rude'
 
 /** All in ms. Any of them can be changed with the TIMES variable. */
 export const TIMES = {
@@ -198,7 +200,8 @@ export class Game {
   join(name: unknown, token?: unknown): { person: Person } | { error: 'name' | 'full' } {
     const s = this.s,
       now = this.io.now(),
-      text = clean(name, NAME_MAX)
+      typed = clean(name, NAME_MAX),
+      text = rude(typed) ? '' : typed
     let person = typeof token === 'string' && token ? s.people.find((p) => p.token === token) : undefined
     if (!person && !text) return { error: 'name' }
     if (s.people.filter((p) => p !== person && this.holds(p)).length >= RACERS && !(person && this.holds(person))) return { error: 'full' }
@@ -447,7 +450,8 @@ export class Game {
     seat.drawnAt = this.io.now()
     seat.creatureId = m.creatureId || undefined
     seat.own = !!m.creatureId // '' = this drawing could not be trained; it is still guessed
-    seat.answer = clean(m.answer, 24) || undefined
+    const answer = clean(m.answer, 24)
+    seat.answer = answer && !rude(answer) ? answer : undefined
     this.strokes[seat.id] = strokes
   }
 
@@ -468,7 +472,7 @@ export class Game {
       return
     }
     // Never pass on words that would give away this doodle or a later one, whoever typed them.
-    const hide = this.pending().some((x) => this.tells(text, x))
+    const hide = rude(text) || this.pending().some((x) => this.tells(text, x))
     const msg = { t: 'guess', player: id, text: hide ? '' : text, right: false, close: verdict === 'close' } as const
     this.io.send(id, msg)
     if (msg.text || msg.close) this.tell(msg, id)
@@ -503,9 +507,9 @@ export class Game {
       return
     }
     const score = closeness(text, made.answer),
-      hide = this.tells(text, show.artist)
+      hide = rude(text) || this.tells(text, show.artist)
     // Kept without telling anybody. The next step, at most four seconds away, also saves it.
-    if (score > (show.best[id]?.score ?? 0)) show.best[id] = { player: id, text, score }
+    if (!rude(text) && score > (show.best[id]?.score ?? 0)) show.best[id] = { player: id, text, score }
     if (!hide && isWord(text) && score < (show.odd?.score ?? 101)) show.odd = { player: id, text, score }
     const msg = { t: 'guess', player: id, text: hide ? '' : text, right: false, close: verdict === 'close' } as const
     this.io.send(id, msg)
@@ -624,8 +628,12 @@ export class Game {
   private nextRound() {
     const s = this.s
     const people = s.people.filter((p) => p.connected).slice(0, RACERS)
-    const [course] = this.shuffle(cast.courses.filter((c) => !s.used.includes(c.id))).concat(this.shuffle(cast.courses))
-    s.used.push(course.id)
+    const fresh = this.shuffle(cast.courses.filter((c) => !s.used.includes(c.id))),
+      seen = cast.courses.filter((c) => s.used.includes(c.id)).map((c) => c.world)
+    const [course] = [...fresh.filter((c) => !seen.includes(c.world)), ...fresh, ...this.shuffle(cast.courses)] // a new world first
+    const riddles = this.shuffle(RIDDLES[course.world as World]),
+      riddle = riddles.find((r) => !s.used.includes(r)) ?? riddles[0]
+    s.used.push(course.id, riddle)
     const seats: Seat[] = people.map((p) => ({ id: p.id, name: p.name, bot: false, level: 'medium', stroked: false, own: false, trained: false, clay: false, solved: 0, tosses: 0, falls: 0, taken: false }))
     this.strokes = {}
     s.round++
@@ -641,7 +649,7 @@ export class Game {
       })
     }
     Object.assign(s, {
-      phase: 'riddle', endsAt: this.io.now() + this.t.riddle, courseId: course.id, riddle: this.shuffle(course.riddles)[0], seats: this.shuffle(seats),
+      phase: 'riddle', endsAt: this.io.now() + this.t.riddle, courseId: course.id, riddle, seats: this.shuffle(seats),
       queue: [], show: undefined, guessedAt: undefined, raceStartsAt: undefined, tailAt: undefined, results: undefined, awards: undefined, votes: {}, voteEndsAt: undefined,
       before: Object.fromEntries(people.map((p) => [p.id, p.points])), trainingAsked: false,
       courseSeed: Math.floor(this.io.random() * 1e6),

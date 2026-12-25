@@ -1,28 +1,12 @@
 import type { Course } from '../game'
+import { GROUND, RIDDLES, worldFor } from '../../../shared/worlds'
 
-// Each of the original courses has three shuffled clues. The middle one often
-// refers to the old theme, so don't echo the long fixture text on the card.
-const clues: Record<string, string[]> = {
-  lake: ['Who can sprint on sand and skate?', 'Who can fetch a pie across the ice?', 'Who dares to skate after the dunes?'],
-  peak: ['Who can beat a penguin on ice?', 'Who delivers mail on a glacier?', 'Who slides on a fluffy belly?'],
-  ridge: ['Who can cross three seasons?', 'Who can tow a cart over ice?', 'Who can dance on snow and sand?'],
-  village: ['Who slides, stomps and hops?', 'Who can catch a runaway biscuit?', 'Who can dodge a snowball?'],
-  garden: ['Who loves a muddy bath?', 'Who can sneak through the gate?', 'Who can sniff out a muddy trail?'],
-  party: ['Who can race on a wobbly cake?', 'Who can bounce all the way?', 'Who can chase a rolling pudding?'],
-}
-
+// The three clues of each course are the same three places in its world's list, so a shuffle always changes the clue.
+const turn = ['lake', 'peak', 'garden', 'ridge', 'party', 'village']
 export function clue(course: Course) {
-  const i = course.texts?.indexOf(course.text) ?? -1
-  if (clues[course.id] && i >= 0) return clues[course.id][i % 3]
-  // The live solo endpoint omits the list. Give it a distinct clue so
-  // switching to any of the three local variants always changes the prompt.
-  if (course.track.length && clues[course.id]) {
-    const [first] = course.track
-    return `Who can dash from ${first[0]} to ${course.track.at(-1)![0]}?`
-  }
-  if (course.text && course.text.length <= 76 && !/santa|christmas|north pole|rudolph|sleigh/i.test(course.text))
-    return course.text
-  return clues[course.id]?.[0] ?? 'Who can race across this ground?'
+  const list = RIDDLES[worldFor(course.track)], i = course.texts?.indexOf(course.text) ?? -1, at = turn.indexOf(course.id)
+  if (list.includes(course.text)) return course.text // a room sends its own
+  return i < 0 || at < 0 ? list.at(-1)! : list[(at >> 1) * 3 + i % 3]
 }
 
 const ground: Record<string, [string, string, string]> = {
@@ -35,8 +19,7 @@ const ground: Record<string, [string, string, string]> = {
 }
 
 export function Terrain({ course }: { course: Course }) {
-  const track = course.track.length ? course.track.map(([name])=>name) :
-    course.id === 'lake' ? ['sand','ice'] : /snow|mountain/.test(course.id) ? ['snow','ice'] : ['sand','mud']
+  const track = GROUND[worldFor(course.track)]
   return <div className="ink-ground" aria-label="Ground">
     {track.map((name,i)=>{
       const [top,side,path] = ground[name] ?? ground.sand

@@ -1136,3 +1136,36 @@ test('only the host throws for bots', () => {
   t.say(guest, { t: 'toss', target: bot })
   assert.deepEqual(tosses(), [[bot, guest], [guest, bot]])
 })
+
+test('a riddle belongs to the world the race is in, and does not come twice', async () => {
+  const { RIDDLES, GROUND, worldFor } = await import('../../shared/worlds.ts'), { mix } = await import('../../web/src/course/mix.js')
+  const { default: cast } = await import('../src/cast.json', { with: { type: 'json' } }), { default: courses } = await import('../../web/public/fixtures/riddles.json', { with: { type: 'json' } })
+  for (const c of cast.courses) assert.equal(c.world, worldFor(courses.find((x) => x.id === c.id).track), c.id)
+  for (const [world, ground] of Object.entries(GROUND)) assert.deepEqual(new Set(mix(world, 1).sections.map((x) => x[3])), new Set(ground), world)
+  for (let n = 0; n < 20; n++) {
+    const t = friends(2), seen = [], worlds = []
+    for (let round = 0; round < 3; round++) {
+      t.game.nextRound()
+      const { riddle, courseId } = t.game.s, { world } = cast.courses.find((c) => c.id === courseId)
+      assert.ok(RIDDLES[world].includes(riddle), `${riddle} in ${world}`)
+      seen.push(riddle); worlds.push(world)
+    }
+    assert.equal(new Set(seen).size, 3)
+    assert.notEqual(worlds[0], worlds[1], 'the second race is somewhere new')
+  }
+})
+
+test('rude names and guesses are never passed on, and no doodle word is called rude', async () => {
+  const { rude } = await import('../src/rude.ts'), { default: library } = await import('../src/doodles.json', { with: { type: 'json' } }), { default: cast } = await import('../src/cast.json', { with: { type: 'json' } })
+  const { RIDDLES } = await import('../../shared/worlds.ts'), near = await import('node:fs').then((fs) => fs.readFileSync(new URL('../../shared/near.ts', import.meta.url), 'utf8'))
+  const words = [...library.doodles.map((d) => d.answer), ...cast.names, ...cast.bots.map((b) => b.answer), ...Object.values(RIDDLES).flat(),
+    ...[...near.matchAll(/'(100 [^']+)'/g)].flatMap((m) => m[1].split(' ').filter((x) => !/^\d+$/.test(x)).map((x) => x.replaceAll('_', ' '))),
+    'cockatoo', 'peacock', 'cockerel', 'assassin bug', 'shiitake', 'grape', 'Dick Van Dyke hat', 'blue tit', 'a b c', 'I a m', 'Scunthorpe']
+  assert.deepEqual(words.filter(rude), [])
+  assert.ok(words.length > 2000, `${words.length} words`)
+  for (const bad of ['fuck', 'F.u.c.k', 'sh1t', 'f u c k', 'fuuuck you']) assert.ok(rude(bad), bad)
+  const t = friends(2)
+  assert.equal(t.join('sh1t').error, 'name')
+  const me = t.game.s.people[0]
+  assert.equal(t.join('fuck', me.token).person.name, me.name, 'coming back with a rude name keeps the old one')
+})

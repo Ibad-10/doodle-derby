@@ -1,12 +1,12 @@
 {
   "names": ["Biscuit","Noodle","Pickle","Waffle","Sprout","Button","Pudding","Bubbles","Crumpet","Doughnut","Wobbles","Pebble","Turnip","Mittens","Gizmo","Nugget"],
   "courses": [
-    {"id":"lake","riddles":["First a beach, then a frozen pond. Who can run on sand and not slip on ice?","Santa dropped a mince pie on the far side of a beach and an icy lake. Draw someone to fetch it!","I start as a desert and end as a skating rink. What would dare to cross me?"]},
-    {"id":"ridge","riddles":["Snow, then sand, then ice. Even the weather is confused. Who could walk through all three?","The sleigh is stuck past a snowy hill, a sandy path and an icy lake. Send someone silly to save it!","A snowman's garden, a camel's kitchen, then a penguin's dance floor. Who fits in everywhere?"]},
-    {"id":"peak","riddles":["Deep snow, then slippery ice. The penguins say it is easy. Who else could do it?","The North Pole post is late! It must cross the snow and the frozen lake. Draw a postman. Legs are optional.","Snow on its toes, then ice under its tummy. Who would enjoy that?"]},
-    {"id":"village","riddles":["Slide on the ice, stomp on the sand, hop through the snow. Who can do all three?","The gingerbread man ran off over ice, sand and snow. Draw someone to catch him!","It starts as a skating rink, turns into a beach and ends in a snowball fight. Who is coming?"]},
-    {"id":"garden","riddles":["Green grass first, then sticky mud. Who loves a run in the park and does not mind a bath after?","Somebody left the garden gate open! Over the lawn, through the mud. Draw the escape artist.","Rudolph dropped his red nose behind a lawn and a swamp. Who will bring it back, muddy feet and all?"]},
-    {"id":"party","riddles":["Wobbly jelly, then sand, then ice. It is the worst birthday cake ever. Who could cross it?","Bounce on the jelly, stomp on the sand, slide on the ice. Draw the life of the party!","Somebody spilled the pudding all the way to the beach and over the ice. Draw someone hungry enough to follow it."]}
+    {"id":"lake","world":"desert"},
+    {"id":"ridge","world":"mountain"},
+    {"id":"peak","world":"mountain"},
+    {"id":"village","world":"mountain"},
+    {"id":"garden","world":"desert"},
+    {"id":"party","world":"desert"}
   ],
   "bots": [
     {"answer":"camel","level":"easy","key":"6117177411239936","ids":{"lake":"cpu-camel-lake","ridge":"cpu-camel-ridge","peak":"cpu-camel-peak","village":"cpu-camel-village","garden":"cpu-camel-garden","party":"cpu-camel-party"},"strokes":[{"color":"#c98a3c","size":9,"points":[167,116,207,114,209,62,212,55,236,64,241,106,270,42,287,50,290,99,295,104,363,108,437,101,471,114]},{"color":"#c98a3c","size":9,"points":[162,109,155,91,162,55,152,43,94,42,45,55]},{"color":"#c98a3c","size":9,"points":[43,59,43,59]},{"color":"#c98a3c","size":9,"points":[50,52,40,70,48,86,69,97,101,101,101,157,113,170,133,177,160,177,195,170,214,160,190,272,209,265,221,250,228,228,231,175,238,158,248,157,234,261]}]},

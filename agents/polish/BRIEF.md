@@ -1,0 +1,12 @@
+# Brief: polish what players see
+Read `agents/RULES.md`, `agents/ui/PROGRESS.md`, `agents/title2/PROGRESS.md`, `agents/paper/PROGRESS.md`. The owner wants less Christmas, less text, more movement, good phone screens and characters with life.
+
+Write only: `web/src/*.css`, `web/src/stage/**` (not `World.tsx`), `web/src/draw/**` (not `Course.tsx`), `web/src/party/*.css`, `web/src/party/{Title,Party,Share,Show,RealParty}.tsx`, `web/src/{Podium,Results,Draw,Gallery,Account,Night,Snowplay,Parade,Credits,VoiceNote}.tsx`, `web/public/fixtures/skins/**`, `art/blender/**`, `tests/stage.mjs`, `tests/draw.mjs`, `agents/polish/**`. Not `web/src/course/**`, `web/src/camp/**`, `main.tsx`, `Race.tsx`, `Match.tsx`: others work there.
+
+1. **The spider wears a Santa hat.** Remove it properly: `web/public/fixtures/skins/spider.glb`, `web/src/stage/spider.webp`, and the spider inside `cast.clay` (see `web/src/stage/record.mjs`). Blender is installed. Keep its body, size, facing, vertex layout rules and file size. If the glb is one mesh, cut the hat, close the hole and repaint. Check it in a race, on the podium and on the landing page. Check the other animals for Christmas too.
+2. **Anything else about Christmas that a player can still reach.** List it, replace it with something of the world it is in. Photo licence credits stay.
+3. **Landing page on big windows.** At 1280 x 720 and wider the pack looks small and the first shot is empty. Get the camera closer, start on a shot with at least three animals in it, and keep heads and feet in the picture. `direct()` in `stage/Broadcast.tsx` frames the pack.
+4. **Look at every screen as a player** at 390 x 844, 844 x 390 and 1280 x 720: title, riddle, drawing, name, lobby, guessing, podium, champion, share picture, my creatures, credits. Write a ranked list of what looks unfinished: overlaps, uneven buttons, text under 14 px, dead empty areas, screens that jump instead of moving. Fix the ten worst.
+5. **Characters.** On the podium the winner celebrates, the last one sulks, and the others look at the winner; small, cheap movement of the pictures that are there already. It stops for reduced motion.
+
+**Done when:** `tests/stage.mjs`, `tests/draw.mjs` and `npx tsc --noEmit` pass, before and after sheets are in `agents/polish/shots/`, the landing page's Play button is still ready in under 1.5 s, and PROGRESS.md lists what you fixed and what is weak.

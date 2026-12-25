@@ -10,6 +10,7 @@ import type { GuessFeedItem } from '../guess/types'
 import { quit, type RoomClient, type Snapshot } from '../room'
 import { Recovery } from '../Recovery'
 import { useChat } from '../camp/chat'
+import { worldFor } from '../../../shared/worlds'
 import { clay, hasClay, lent, picture, useCast, type Cast } from './cast'
 import { makeLink } from './link'
 import { train, trained, type Training } from './training'
@@ -37,12 +38,6 @@ function useCourse(id: string, text: string) {
   }, [])
   return useMemo((): Course => ({ track: [], ...all.find(c => c.id === id), id, text }), [all, id, text])
 }
-/** The world of a round: snow and ice, or sand and mud. The same on every phone. */
-export function worldOf(course: Course): 'desert' | 'mountain' {
-  const cold = course.track.reduce((sum, [ground, metres]) => sum + (ground === 'snow' || ground === 'ice' ? metres : -metres), 0)
-  return cold > 0 ? 'mountain' : 'desert'
-}
-
 type Props = {
   client: RoomClient; snapshot: Snapshot; feed: GuessFeedItem[]
   react: (emoji: string) => void; guess: (text: string) => void; home: () => void
@@ -162,7 +157,7 @@ function Round({ client, snapshot, feed, react, guess, home, corner }: Props & {
 
   const faces = <Faces players={players} you={you}/>
   const camp = art?.strokes?.length && me ? <Page kind="workshop">
-    <Recovery fallback={<Back/>}><Camp id={training?.id ?? ''} art={art} creature={training?.creature} events={training?.events ?? []} courseId={worldOf(course)}
+    <Recovery fallback={<Back/>}><Camp id={training?.id ?? ''} art={art} creature={training?.creature} events={training?.events ?? []} courseId={worldFor(course.track)}
       practice={!!training?.id.startsWith('practice-')} notice={note} chat={chat}/></Recovery>
     <div className="r-top">{faces}<Clock room={room} now={now}/></div>{corner}
   </Page> : <Gallery drawings={drawings} mine={art} corner={corner} text={me ? note ?? 'The animals are stretching!' : 'You are in for the next round!'}>{faces}</Gallery>
@@ -185,8 +180,7 @@ function Round({ client, snapshot, feed, react, guess, home, corner }: Props & {
     </Page>
     if (phase === 'draw' && !me?.drawn) {
       if (!art) return <Page kind="draw"><Back/>
-        {/* The hints about the ground are for the solo game's own tracks. */}
-        <Draw key={room.round} course={{ ...course, track: [], hint: undefined }} clock={{ end: room.phaseEndsAt!, now, faces, first: () => { if (me) client.send({ t: 'stroke' }) } }}
+        <Draw key={room.round} course={course} clock={{ end: room.phaseEndsAt!, now, faces, first: () => { if (me) client.send({ t: 'stroke' }) } }}
           done={a => { typed.current = a.idea ?? ''; start(a) }}/>{corner}
       </Page>
       if (me && art.strokes?.length && answer === undefined) return <Page kind="party">
@@ -197,7 +191,7 @@ function Round({ client, snapshot, feed, react, guess, home, corner }: Props & {
     if (phase === 'reveal' && room.doodle) return <div className="r-derby r-guess" data-left={players.flatMap((p, i) => quit(p) ? [i + 1] : []).join(' ')}>
       <GuessStage room={room} you={you} feed={feed} now={now} onLeave={home} onReact={react} onGuess={guess}/>
     </div>
-    if ((phase === 'podium' || phase === 'champion') && cast && over) return <Page kind="party"><Show client={client} snapshot={snapshot} cast={cast} world={worldOf(course)} home={home}/>{corner}</Page>
+    if ((phase === 'podium' || phase === 'champion') && cast && over) return <Page kind="party"><Show client={client} snapshot={snapshot} cast={cast} world={worldFor(course.track)} home={home}/>{corner}</Page>
     return camp
   }
 }
@@ -233,7 +227,7 @@ function Gallery({ drawings, mine, text, corner, children }: { drawings: Snapsho
 
 function Live({ client, cast, room, course, note }: { client: RoomClient; cast: Cast; room: Room; course: Course; note?: string }) {
   const [attempt, again] = useState(0), [ready, show] = useState(false)
-  const seed = room.courseSeed ?? 1, world = course.track.length ? worldOf(course) : undefined // not known yet after a reload
+  const seed = room.courseSeed ?? 1, world = course.track.length ? worldFor(course.track) : undefined // not known yet after a reload
   const track = useMemo(() => {
     if (world) try { return mix(world, seed) } catch { return COURSES[world] }
   }, [world, seed])
