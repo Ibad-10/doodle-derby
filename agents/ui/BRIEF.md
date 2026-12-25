@@ -1,0 +1,11 @@
+# Brief: art direction for the whole game (design, no game code)
+Write only in `agents/ui/`. Read `agents/RULES.md`, `docs/FEATURES.md`, and look at: the running game (`npm run dev` in `web/`, free recorded data), `docs/images/`, the concept pictures in `lab/track/` and the training camp in `lab/training/shots/` (the owner likes all of these), `web/src/style.css`, `lab/training/camp.css`. Others are building the screens right now; your work is applied after theirs is merged, so make decisions that can be applied screen by screen.
+
+The owner asks what would improve the UI overall: components, backgrounds, fonts, anything. They want a proper game, not a hackathon demo, and it must stop looking like Christmas only, because there are now desert and snow worlds.
+
+1. `REVIEW.md`: honest review of today's look, worst first, each with a fix. Then your suggested improvements, ranked by how much a player would notice, with the effort for each.
+2. `STYLE.md`: one visual system. Typefaces (open licence, with file sizes), type scale, colours per world with checked contrast, buttons and their pressed states, cards, inputs, badges, icons, player colours for 5 people that also work for colour-blind players, backgrounds, motion rules, sounds for key moments. Give exact values as CSS variables.
+3. `mock.html` with `shots/`: high-quality mock screens at 390 x 844 and 1280 x 720: title, lobby, drawing board, **Guess the Doodle**, race display, podium, share card.
+4. **Guess the Doodle is the most important mock.** Like skribbl.io, people type anything; there are no answer buttons. Show: the doodle drawing itself large, blanks for the word's letters with some revealed over time, the typing box above a phone keyboard, everybody's guesses appearing live, "so close!" for near misses, a right answer hidden from the others ("Mia got it!"), a clock, points popping up, who has solved it, the artist's own view, and the reveal. It must look great and stay readable with the keyboard open. The training animal may appear small at the edge, but the doodle is the star. Mock each of these moments: start, guesses flowing, close, solved, artist's view, reveal.
+
+Look closely at your own pictures; at most two improvement rounds. Finish with `SUMMARY.md` under 300 words: the five changes you would make first and why.
