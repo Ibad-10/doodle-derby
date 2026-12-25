@@ -11,3 +11,5 @@ The owner says the snow, the track and the cactus look poor, and asked for Poly 
 6. **Light.** Check in the order given in the playbook: shade against sun, contact shadows, too-pure colours, sharp edges, sameness.
 
 Phone limits from `agents/craft/BRIEF.md` still hold. Two visual rounds, same camera before and after. **Done when:** all `web/tools/worlds*` tests and `npx tsc --noEmit` pass, before/after sheets are in `agents/ground/shots/`, and PROGRESS.md gives triangles, draws, download size and what is still weak.
+
+7. **Two obstacles from the last round are still weak.** Boots look like flat irons: give them a tall leg, a round toe, laces and a thick sole within the same physics shape at the foot (the leg above it is only for looks). The plough is a plain plank: a curved steel blade with ribs, bolts, a rubber lip and a small striped motor box with a flashing light on the post, throwing a curl of snow while it sweeps. Keep all overlap, fit and budget tests green.
