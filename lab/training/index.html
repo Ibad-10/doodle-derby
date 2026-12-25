@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Training Camp | Doodle Derby</title>
+  <link rel="icon" href="../../web/public/favicon.svg">
+  <link rel="stylesheet" href="./camp.css">
+  <script type="importmap">
+    {"imports":{"three":"../../web/node_modules/three/build/three.module.js","three/addons/":"../../web/node_modules/three/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <canvas id="scenery" aria-hidden="true"></canvas>
+  <canvas id="stage" aria-label="A clay lizard tries to run on a toy treadmill at a snowy training camp."></canvas>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <img class="badge" src="../../web/public/favicon.svg" alt="Doodle Derby">
+  <button id="sound" aria-label="Sound" aria-pressed="true">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="currentColor" d="M3 12H9L17 5V27L9 20H3Z"/>
+      <g stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round">
+        <path d="M21 12Q25 16 21 20 M25 8Q33 16 25 24"/>
+        <path d="M21 12L29 20 M29 12L21 20"/>
+      </g>
+    </svg>
+  </button>
+  <main>
+    <h1>Training Camp</h1>
+    <div class="coach">
+      <svg viewBox="0 0 92 92" aria-hidden="true">
+        <path d="M8 83Q16 53 45 52T84 83" fill="#10795f"/>
+        <circle cx="44" cy="43" r="32" fill="#ffbe87"/>
+        <path d="M12 43Q-2 68 23 71Q31 87 45 82Q61 89 69 71Q92 68 76 43Q63 60 45 46Q25 63 12 43" fill="#fff"/>
+        <path d="M12 32Q12 -8 81 14L67 19 75 30" fill="#dd253e"/>
+        <circle cx="79" cy="14" r="9" fill="white"/>
+        <rect x="7" y="22" width="71" height="13" rx="6" fill="white"/>
+        <g stroke="#502c2d" stroke-width="2.8" fill="#fff5dc">
+          <circle cx="34" cy="44" r="10"/><circle cx="57" cy="44" r="10"/>
+        </g>
+        <g fill="#382535"><ellipse cx="36" cy="44" rx="3" ry="5"/><ellipse cx="59" cy="44" rx="3" ry="5"/></g>
+        <ellipse cx="46" cy="52" rx="8" ry="6" fill="#f48057"/>
+        <path d="M44 61L70 57V66H44Z" fill="#e29131"/>
+        <circle cx="70" cy="66" r="10" fill="#ffc449" stroke="#925127" stroke-width="2"/>
+        <rect x="67" y="59" width="7" height="4" rx="1" fill="#793e27"/>
+      </svg>
+      <span id="line" role="status">Wake up, little legs!</span>
+    </div>
+    <div id="sketch"><img alt="The original drawing"></div>
+    <section id="guess" hidden>
+      <h2>Guess the doodle!</h2>
+      <img alt="A friend's drawing">
+      <div><button>Crab</button><button>Spider</button><button>Bee</button></div>
+      <p role="status"></p>
+    </section>
+    <button id="action">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <g stroke="#602832" stroke-width="2.4" stroke-linejoin="round" transform="rotate(-16 24 24)">
+          <path d="M9 27L12 42Q17 45 21 40L17 26" fill="#197b71"/>
+          <path d="M12 17Q24 17 36 7V38Q22 28 12 29" fill="#ffce47"/>
+          <rect x="3" y="16" width="14" height="14" rx="5" fill="#ffefc5"/>
+          <ellipse cx="36" cy="22" rx="5" ry="16" fill="#ff8755"/>
+          <ellipse cx="36" cy="22" rx="2" ry="9" fill="#a63130" stroke="none"/>
+        </g>
+      </svg>
+      <span>Cheer!</span>
+    </button>
+  </main>
+  <script type="module" src="./camp.mjs"></script>
+</body>
+</html>

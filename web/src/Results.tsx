@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
 import { api, ordinal, request, effect, hushMusic,narrating,silence,solo,speak,podiumLine, type Finish } from './game'
 import { Notebook, type Book } from './Workshop'
-import { Podium } from './Podium'
+import { Podium, placeName, reveal } from './Podium'
+import { Share } from './party/Share'
 import {addResult} from './gallery-store'
 import { Pile } from './Physical'
 import type { Art } from './Draw'
@@ -70,7 +71,7 @@ function localReview(f: Finish, book: Book): Review {
   if (f.dnf)
     return {
       why: ['The course closed before you reached the ribbon.'],
-      tip: 'Try a lower body and wider feet. Hold W or GO to keep moving.',
+      tip: 'Try a lower body and wider feet.',
       roast: 'The cocoa is still warm.',
     }
   const player = book.team[0]
@@ -118,6 +119,8 @@ export function Results({
   const [open, read] = useState(false),
     [review, set] = useState<Review>()
   const party = useRef<HTMLCanvasElement>(null!)
+  const frame = useRef<HTMLCanvasElement>(null)
+  const [shownCount, revealTo] = useState(0)
   const [board, setBoard] = useState<Board>()
   const [notes, seeNotes] = useState(false)
   const [spotlight,light]=useState(-1)
@@ -139,10 +142,10 @@ export function Results({
       }
       if(stopped)return
       hushMusic(true)
-      const ranks=replay?[f.order.indexOf(0)]:[2,1,0]
-      if(!replay&&f.place===4&&book.team[0].call?.recorded)ranks.push(3)
+      const ranks=replay?[f.order.indexOf(0)]:reveal(f.order.length)
       for(const rank of ranks){
         if(stopped)return
+        if (!replay) revealTo(ranks.indexOf(rank) + 1)
         light(rank)
         const start=performance.now()
         await solo(book.team[f.order[rank]].call)
@@ -160,7 +163,7 @@ export function Results({
       if(!stopped){hushMusic(false);setBusy(false)}
     }
     void conduct()
-    return ()=>{stopped=true;burst.reset();light(-1);setBusy(false);hushMusic(false);silence()}
+    return ()=>{stopped=true;burst.reset();light(-1);setBusy(false);revealTo(f.order.length);hushMusic(false);silence()}
   },[book,f,open,browsing,replay])
   useEffect(()=>{
     if(!f.dnf)void addResult(book.team[0].id,{track:riddleId,time:f.time,place:f.place})
@@ -213,10 +216,11 @@ export function Results({
       <section className="paper results pinned">
         <div className="stamp">Race results</div>
         <h1>
-          {f.dnf ? 'DNF / 4th' : `You came ${ordinal[f.place - 1]}!`} &nbsp; {f.time.toFixed(2)}s
+          {f.dnf ? 'Course closed' : `You came ${placeName(f.place - 1)}!`} &nbsp; {f.time.toFixed(2)}s
         </h1>
         <div className="report">
-          <Podium team={book.team} order={f.order} spotlight={spotlight} hear={busy?undefined:()=>repeat(n=>n+1)}/>
+          <Podium team={book.team} order={f.order} spotlight={spotlight} frame={frame}
+            shown={shownCount} hear={busy?undefined:()=>repeat(n=>n+1)}/>
           <div className="why">
             {board && (
               <button className="switch-board" onClick={() => seeNotes((q) => !q)}>
@@ -247,6 +251,8 @@ export function Results({
         <footer>
           <button onClick={again}>Redraw and rematch</button>
           <button onClick={next}>New riddle</button>
+          <Share frame={frame} count={f.order.length} rank={f.order.indexOf(0)}
+            ready={shownCount === f.order.length} doodle={art.doodle} line={review?.roast}/>
           <button onClick={home}>Home</button>
           {!!book.events.length&&<button onClick={() => read(true)}>Coach's notebook</button>}
           {gallery&&<button onClick={gallery}>My creatures</button>}

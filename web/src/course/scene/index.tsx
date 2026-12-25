@@ -1,0 +1,71 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useFrame } from '@react-three/fiber'
+import * as T from 'three'
+import type { Road } from '../course.js'
+import { dispose, half } from './clay'
+import { festival } from './festival'
+import { pace, type Level } from './follow'
+import { hazards } from './hazards'
+import { land } from './land'
+import { daylight } from './light'
+import { deck } from './road'
+import { trails, type Runner } from './trails'
+
+export type Quality = Level | 'low' | 'medium' | 'high' | 'auto'
+type Props = {
+  road: Road
+  time: number | { current: number }
+  racers: readonly Runner[]
+  quality: Quality
+}
+
+function build(r: Road, level: Level) {
+  const snow = r.course.id === 'mountain'
+  const root = new T.Group(), world = new T.Group()
+  world.rotation.x = -half
+  const lights = daylight(snow, level)
+  const mat = lights.finish()
+  const { road, edges } = deck(r, snow, lights.finish(false))
+  const hills = land(r, snow, level, mat)
+  const obstacles = hazards(r, lights.finish)
+  const fans = festival(r, snow, mat)
+  const fx = trails(r, snow, level, mat)
+  root.add(world, lights.sky, lights.fill, lights.light, lights.light.target)
+  world.add(road, new T.Mesh(edges, mat), hills.group, obstacles.group, fans.group, fx.group)
+  const focus = new T.Vector3(), direction = new T.Vector3()
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+  function update(camera: T.Camera, time: number, racers: readonly Runner[]) {
+    const eye = camera.position
+    camera.getWorldDirection(direction)
+    direction.y = 0
+    direction.normalize()
+    focus.copy(eye).addScaledVector(direction, 9)
+    focus.y -= 4
+    lights.update(eye, focus)
+    fx.update(racers, time, reduced.matches, eye)
+    hills.update(eye.x, direction.x, fx.contact)
+    obstacles.update(time, eye, direction, fx.contact)
+    fans.update(eye.x, reduced.matches ? 0 : time, fx.contact)
+  }
+  return { root, update }
+}
+
+// Mount beside the race's z-up group, directly under Canvas (shadows: PCFShadowMap).
+export function Scene({ road, time, racers, quality }: Props) {
+  const [automatic, setAutomatic] = useState<Level>(2)
+  const frame = useMemo(pace, [quality])
+  const level = typeof quality === 'number' ? quality :
+    { low: 0, medium: 1, high: 2, auto: automatic }[quality] as Level
+  const scene = useMemo(() => build(road, level), [road, level])
+  useEffect(() => () => dispose(scene.root), [scene])
+  useFrame(({ camera }, dt) => {
+    scene.update(camera, typeof time === 'number' ? time : time.current, racers)
+    if (quality === 'auto') {
+      const next = frame(dt * 1000, level)
+      if (next !== level) setAutomatic(next)
+    }
+  })
+  return <primitive object={scene.root} />
+}
+
+export default Scene

@@ -4,16 +4,28 @@ import {spokenLine,watchSpeech,silence} from './game'
 import { api, title, request, sound, mute, effect, soundtrack, fixtures,voiceFor,type Creature,type Course, type Finish } from './game'
 import type { Book } from './Workshop'
 import { Recovery } from './Recovery'
-import { Draw, Riddle, type Art } from './Draw'
-import { Valley, Logo } from './Valley'
+import type { Art } from './Draw'
+import { Title } from './party/Title'
+import type { Scene } from './party/fake'
 import { accounts, bringsGuests, currentPlayer, restorePlayer, watchPlayer } from './player'
+import './draw.css'
 import './style.css'
 import './physical.css'
 import './responsive.css'
+import './party/party.css'
 
 document.title = title
 if (api) void fetch(api + '/health', { signal: AbortSignal.timeout(30000) }).catch(() => {})
 const routes = request<Course[]>('/fixtures/riddles.json')
+const query = new URLSearchParams(location.search)
+const preview = location.pathname.endsWith('/party.html')
+const scene = (preview ? query.get('scene') ?? 'title' : 'title') as Scene
+const Draw = lazy(async () => ({ default: (await import('./Draw')).Draw }))
+const Riddle = lazy(async () => ({ default: (await import('./Draw')).Riddle }))
+const Valley = lazy(async () => ({ default: (await import('./Valley')).Valley }))
+const Logo = lazy(async () => ({ default: (await import('./Valley')).Logo }))
+const Party = lazy(() => import('./party/Party'))
+const SoloTouch = lazy(async () => ({ default: (await import('./Controls')).SoloTouch }))
 const loadDerby = () => import('./Derby')
 const Workshop = lazy(async () => ({ default: (await loadDerby()).Workshop }))
 const Notebook = lazy(async () => ({ default: (await loadDerby()).Notebook }))
@@ -26,6 +38,10 @@ void restorePlayer().then(async () => {
 })
 const Gallery=lazy(async()=>({default:(await import('./Gallery')).Gallery}))
 function preloadTrack(retry = false) {
+  void import('./Sculpture').then(({ pollClay }) => fixtures('lake').then(team => {
+    for (const c of team) pollClay(c)
+  })).catch(() => {})
+  void fetch('/assets/music/race.mp3', { cache: 'force-cache' }).catch(() => {})
   void loadDerby()
     .then((m) => m.preloadTrack(retry))
     .catch(() => {})
@@ -35,10 +51,11 @@ function FinishCaption(){
   return line?<div className="finish-caption">{line}</div>:null
 }
 function App() {
-  const [page, show] = useState('title'),
+  const [room, setRoom] = useState({ scene, name: 'Sprout', code: 'WXYZ' })
+  const [page, show] = useState(['title','help','join'].includes(scene) ? 'title' : 'party'),
     [demo, fallback] = useState(!api)
   const [quiet, toggle] = useState(false),
-    [help, explain] = useState(false)
+    [help, explain] = useState(scene === 'help')
   const [course, setCourse] = useState<Course>(),
     [book, setBook] = useState<Book>()
   const [art, setArt] = useState<Art>()
@@ -49,6 +66,11 @@ function App() {
   const player = useSyncExternalStore(watchPlayer, currentPlayer)
   function goHome() {
     silence()
+    if (query.has('room')) {
+      query.delete('room')
+      history.replaceState(null, '', location.pathname)
+    }
+    showParade(false)
     show('title')
   }
   async function shuffle(what: 'riddle' | 'terrain') {
@@ -104,7 +126,7 @@ function App() {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.code === 'KeyM' && !e.repeat) toggle((q) => !q)
+      if (e.code === 'KeyM' && !e.repeat && !(e.target instanceof HTMLInputElement)) toggle((q) => !q)
       if (e.code === 'Escape') explain(false)
     }
     window.addEventListener('keydown', key)
@@ -114,22 +136,15 @@ function App() {
   useEffect(() => soundtrack(page), [page, quiet])
   const [showcase, showParade] = useState(false)
   useEffect(() => {
-    if (
-      page !== 'title' ||
-      matchMedia('(prefers-reduced-motion:reduce),(max-width:680px),(max-height:400px)').matches
-    )
-      return
-    const t = setTimeout(() => showParade(true), 380)
-    return () => clearTimeout(t)
-  }, [page])
+    if (page === 'draw' || (page === 'party' && room.scene !== 'guess')) preloadTrack()
+  }, [page, room])
   function submit(a:Art){
-    preloadTrack()
     setArt(a)
     show('workshop')
   }
   async function play() {
     effect('bells')
-    void loadDerby().catch(() => {})
+    void import('./Draw')
     show('loading')
     let next: Course | undefined
     if (api)
@@ -156,17 +171,17 @@ function App() {
         if ((e.target as HTMLElement).closest('button')) sound('click')
       }}
     >
-      <Valley />
-      {page!=='title'&&!shelf&&<button className="home-button" aria-label="Doodle Derby home" onClick={()=>{
+      {page !== 'title' && <Suspense fallback={null}><Valley /></Suspense>}
+      {page!=='title'&&!shelf&&<button className="home-button" aria-label={title + ' home'} onClick={()=>{
         if(['draw','workshop','race'].includes(page)&&!confirm('Go home and leave this game?'))return
         goHome()
       }}><img src="/favicon.svg" alt="" /></button>}
-      {demo && !shelf && (
+      {demo && !shelf && !preview && page !== 'party' && !accounts && (
         <div className="demo">
           <i /> Demo data
         </div>
       )}
-      <button className="audio" aria-label={quiet ? 'Unmute' : 'Mute'} onClick={() => toggle(!quiet)}>
+      {!shelf && <button className="audio" aria-label={quiet ? 'Unmute' : 'Mute'} onClick={() => toggle(!quiet)}>
         <svg
           width="29"
           height="29"
@@ -179,7 +194,7 @@ function App() {
           <path d="M3 11h4l7-6v18l-7-6H3Z" fill="currentColor" strokeLinejoin="round" />
           <path d={quiet ? 'M19 11l6 6m0-6l-6 6' : 'M18 10q4 4 0 8M22 6q8 8 0 16'} />
         </svg>
-      </button>
+      </button>}
       {page === 'title' && !shelf && <button className="shelf-button" onClick={()=>openShelf(true)}>My creatures</button>}
       {accounts && page === 'title' && !shelf && (
         <button className="account-button" onClick={() => join(true)}>
@@ -196,48 +211,29 @@ function App() {
       {page === 'title' && showcase && !shelf && (
         <Recovery fallback={null}>
           <Suspense fallback={null}>
+            <div hidden><Logo/></div>
             <Parade />
           </Suspense>
         </Recovery>
       )}
-      {page === 'title' && !shelf && (
-        <main>
-          <Logo />
-          <div className="intro">
-            <p>Draw a creature. Train it. Race it!</p>
-            <button className="play" onClick={play}>
-              <i />
-              Play
-            </button>
-            <button className="help" onClick={() => explain(true)}>
-              <i>?</i> How to play
-            </button>
-          </div>
-        </main>
-      )}
+      {page === 'title' && !shelf && (showcase ?
+        <button className="back-ticket" onClick={() => showParade(false)}>Back to play</button> :
+        <Title play={play} parade={() => showParade(true)} help={() => explain(true)}
+          invite={scene === 'join' ? '' : query.get('room')}
+          enter={(scene,name,code) => { setRoom({scene,name,code}); show('party') }}/>)}
       {help && (
         <div className="veil">
           <section className="paper">
             <h1>How to play</h1>
-            <p>Draw a racer in 90 seconds. Tap +30 s if you need more time.</p>
-            <p>
-              Your coach tests different ways to move.
-              <br />
-              Each winning gait becomes a gear.
-            </p>
-            <p>
-              Hold W or GO. Change gears to match the ground.
-              <br />
-              Save a sprint for the finish!
-            </p>
+            <p>Draw a racer in 90 seconds. Give it feet or let it slither.</p>
+            <p>Playing with friends? Guess their drawings while the racers train.</p>
+            <p>Drag on the left to steer. On a keyboard, hold W to run and use A and D to steer.</p>
             <button onClick={() => explain(false)}>Got it</button>
           </section>
         </div>
       )}
       {page === 'loading' && <b className="paper">Opening the mail...</b>}
       {page==='results'&&!shelf&&<FinishCaption/>}
-      {page === 'riddle' && <Riddle course={course!} go={() => show('draw')} shuffle={shuffle} />}
-      {page === 'draw' && <Draw course={course!} done={submit}/>}
       <Recovery
         fallback={
           <section className="paper">
@@ -246,7 +242,11 @@ function App() {
           </section>
         }
       >
-        <Suspense fallback={<b className="paper">Opening the workshop...</b>}>
+        <Suspense fallback={<button onClick={goHome}>Back to title</button>}>
+          {page === 'party' && <Party {...room} home={goHome} play={play}
+            retry={() => { query.set('room', ''); show('title') }}/>}
+          {page === 'riddle' && <Riddle course={course!} go={() => show('draw')} shuffle={shuffle} />}
+          {page === 'draw' && <Draw course={course!} done={submit}/>}
           {page === 'workshop' && (
             <Workshop
               art={art!}
@@ -283,6 +283,7 @@ function App() {
           )}
           {page === 'race' && (
             <Recovery fallback={<b className="paper">Returning to the notebook...</b>} onFailure={recover}>
+              <SoloTouch gears={book!.team[0].gears}/>
               <Race
                 recover={recover}
                 team={book!.team}
