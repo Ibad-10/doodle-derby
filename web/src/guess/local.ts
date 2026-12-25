@@ -2,7 +2,7 @@ import { hintTimes, judge, pace } from '../../../shared/guess'
 import type { Doodle, Player, Room } from '../../../shared/protocol'
 import { stepMs, type FixtureDoodle, type GuessFeedItem } from './types'
 
-// Five near misses per subject, worth a few points. In a five-player demo the others say them.
+// Five near misses for some subjects, worth a few points. In a five-player demo the others say them.
 const thoughts: Record<string, string> = {
   sun: 'coin wheel orange moon star', star: 'kite crown leaf sun sparkle',
   'ice cream': 'cone torch carrot cupcake sundae', tree: 'fork cloud broccoli bush forest',
@@ -28,6 +28,7 @@ const thoughts: Record<string, string> = {
 
 const levels = ['easy', 'medium', 'hard'] as const
 
+/** used: words of the last games. None comes back before the others have had their turn. */
 function deck(all: FixtureDoodle[], used: Set<string>) {
   const chosen: FixtureDoodle[] = []
   const pool = [...all]
@@ -37,12 +38,11 @@ function deck(all: FixtureDoodle[], used: Set<string>) {
   }
   for (const level of levels) {
     for (let i=0; i<(level === 'medium' ? 4 : 3); i++) {
-      if (used.size === all.length) used.clear()
-      const fresh = pool.filter(d => !used.has(d.key) && !chosen.includes(d))
-      const different = fresh.filter(d => !chosen.some(c => c.answer === d.answer))
-      const d = different.find(d => d.level === level) ?? different[0] ?? fresh[0]
+      const other = pool.filter(d => d.level === level && !chosen.some(c => c.answer === d.answer))
+      if (other.length && other.every(d => used.has(d.answer))) for (const d of other) used.delete(d.answer)
+      const d = other.find(d => !used.has(d.answer)) ?? pool.find(d => !chosen.some(c => c.answer === d.answer)) ?? pool[0]
       if (!d) throw Error('Incomplete deck')
-      used.add(d.key)
+      used.add(d.answer)
       chosen.push(d)
     }
   }
@@ -60,12 +60,9 @@ export class LocalMatch {
   room: Room
   feed: GuessFeedItem[] = []
   rounds: FixtureDoodle[]
-  best = 0
-  correct = 0
   private sharp?: { player: string; step: number; time: number }
   private wild?: Pick
   private near = new Map<string, Pick>()
-  private streak = 0
   private step = -1
   private event = 0
   private next = Infinity
@@ -112,10 +109,6 @@ export class LocalMatch {
       this.room.players[Number(id)].points += 500 - this.step*100
       d.solved.push(id)
       if (!this.sharp || time < this.sharp.time) this.sharp = { player:id, step:this.step+1, time }
-      if (id === '0') {
-        this.correct++
-        this.best = Math.max(this.best, ++this.streak)
-      }
       if (d.solved.length === this.room.players.length) this.reveal(at)
     } else {
       const rank = thoughts[answer]?.split(' ').indexOf(text.toLowerCase()) ?? -1
@@ -132,7 +125,6 @@ export class LocalMatch {
     d.endsAt = at
     d.closest = [...this.near.values()].filter(p => !d.solved.includes(p.player)).sort((a,b) => b.points-a.points)
     for (const p of d.closest) this.room.players[Number(p.player)].points += p.points
-    if (!d.solved.includes('0')) this.streak = 0
     this.next = this.room.phaseEndsAt = at + 4000
   }
 

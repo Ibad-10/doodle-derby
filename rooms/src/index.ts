@@ -1,8 +1,11 @@
 import { DurableObject } from 'cloudflare:workers'
 import { CODE, POSE_MAX, type FromRoom, type Stroke } from '../../shared/protocol'
+import { BoardServer, entry, isPlayer, isScore } from './board'
 import { Game, TIMES, fresh, type State, type Times } from './game'
 
+export { BoardServer }
 export interface Env {
+  BOARD: DurableObjectNamespace<BoardServer>
   ROOMS: DurableObjectNamespace<RoomServer>
   CREATE: RateLimit
   LOOK: RateLimit
@@ -61,6 +64,24 @@ export default {
         if (await env.ROOMS.getByName(code).open(code)) return json({ code })
       }
       return json({ error: 'busy' }, 503)
+    }
+
+    // Not a room: a code has four letters.
+    if (pathname === '/rooms/board') {
+      const board = env.BOARD.getByName('guess')
+      if (request.method === 'GET') {
+        if (!(await env.LOOK.limit({ key: who })).success) return json({ error: 'busy' }, 429)
+        const asked = new URL(request.url).searchParams, id = asked.get('id'), points = Number(asked.get('points'))
+        return json(await board.view(isPlayer(id) ? id : undefined, isScore(points) ? points : 0))
+      }
+      if (request.method !== 'POST') return json({ error: 'not found' }, 404)
+      if (!(await env.CREATE.limit({ key: 'board ' + who })).success) return json({ error: 'busy' }, 429)
+      const text = await request.text()
+      let sent = null
+      try { if (text.length <= SMALL) sent = JSON.parse(text) } catch { /* turned down below */ }
+      const e = entry(sent)
+      if ('error' in e) return json({ error: e.error }, e.error === 'name' ? 422 : 400)
+      return json(await board.add(e.id, e.name, e.points))
     }
 
     const [, code, ws] = /^\/rooms\/([^/]+)(\/ws)?$/.exec(pathname) ?? []

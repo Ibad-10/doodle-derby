@@ -135,7 +135,7 @@ export const fresh = (code: string, now: number): State => ({
 })
 
 /** One line of plain text: no control or direction characters. */
-const clean = (text: unknown, max: number) =>
+export const clean = (text: unknown, max: number) =>
   typeof text === 'string' ? [...text.slice(0, 200).replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim()].slice(0, max).join('').trim() : ''
 const letters = (text: string) => text.normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 const between = (x: unknown, low: number, high: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(high, Math.max(low, Math.round(x))) : low)
@@ -532,8 +532,10 @@ export class Game {
       const seen = new Set(s.shown),
         kinds = new Set(out.map((i) => doodles[i].answer))
       const free = doodles.flatMap((d, i) => (seen.has(i) ? [] : [{ d, i }])),
-        other = free.filter(({ d }) => !kinds.has(d.answer))
-      const [list] = [other.filter(({ d }) => d.level === level), other, free].filter((x) => x.length)
+        other = free.filter(({ d }) => !kinds.has(d.answer)),
+        met = new Set(s.shown.map((i) => doodles[i].answer)), // another drawing of a word they had is only for when the words run out
+        same = other.filter(({ d }) => d.level === level)
+      const [list] = [same.filter(({ d }) => !met.has(d.answer)), same, other, free].filter((x) => x.length)
       const { i } = list[Math.floor(this.io.random() * list.length)]
       out.push(i)
       s.shown.push(i)

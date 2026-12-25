@@ -151,6 +151,7 @@ async function play(width, height, end, { query = 'course=desert', reduce = fals
   if (quiet) await p.getByRole('button', { name: 'Mute' }).click()
   await p.getByRole('button', { name: 'Start race' }).click({ timeout: 90000 })
   await p.waitForFunction(() => window.heat?.clock > 0.3, undefined, { timeout: 60000 })
+  if (!phone && behind) await p.keyboard.down('ArrowUp')
   if (behind) await p.evaluate(([behind, ahead]) => heat.racers.forEach((r, i) => { r.stand(heat.road.length - behind - (i && ahead) - [0, 0.5, -0.4, 1.1, 2.4][i], [0.4, 2.1, -1.5, 3.7, -3.4][i]); Object.assign(r, { markX: r.s, throttle: 1, ghost: 7 }) }), [behind, ahead])
   else await p.evaluate(() => { while (!heat.result && heat.clock < 119.8) { heat.step(0.1); if (heat.racers[0].s > 60) heat.racers[0].stand(5, 0) } })
   if (end !== 'none') {
@@ -170,6 +171,7 @@ try {
   await server.listen()
   browser = await chromium.launch({ args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] })
   for (const [w, h, skip] of [[390, 844, 'tap'], [1280, 720, 'key'], [844, 390, 'tap']]) {
+    if (args.some((x) => x.startsWith('--width=')) && !args.includes('--width=' + w)) continue // one size at a time: --width=390
     const a = await play(w, h, 'out', { name: w === 844 ? 'winner' : 'desert', query: 'course=desert', ahead: w === 844 ? 3 : 0 })
     assert.equal(a.log, 'race play photo result'); assert(a.film + a.photo <= 5.1 && a.film > 3.5 && a.photo > 0.8, `${a.film} and ${a.photo} s`)
     assert(a.text.includes(['1st', '2nd', '3rd', '4th', '5th'][a.result.place - 1]), `${a.text} is number ${a.result.place}`); assert.equal(a.clicks, 1, 'one sound')
@@ -177,8 +179,11 @@ try {
     assert.equal(b.log, 'race play result', 'a skip goes straight to the results'); assert(b.film < 3); assert.equal(b.clicks, 0)
     console.log(`ok ${w} x ${h}: ${a.film.toFixed(2)} s of film, ${a.photo.toFixed(2)} s of photo; skipped by ${skip} after ${b.film.toFixed(2)} s`)
   }
+  if (args.some((x) => x.startsWith('--width=')) && !args.includes('--width=0')) process.exitCode = 0 // --width=0: only what follows
+  else {
   const still = await play(390, 844, 'photo', { reduce: true, quiet: true, name: 'still' }); assert.equal(still.log, 'race photo result'); near(still.photo, STILL, 0.12, 'the photo alone'); assert.equal(still.clicks, 0, 'muted')
   const bare = await play(390, 844, 'out', { bare: true, name: 'bare' }); assert.equal(bare.log, 'race play photo result')
   const late = await play(1280, 720, 'none', { behind: 0 }); assert(late.result.dnf); assert.equal(late.log, 'race result', 'no film for somebody who did not arrive')
   console.log(`ok reduced motion: only the photo, ${still.photo.toFixed(2)} s, silent when muted; out of time: no film`)
+  }
 } catch (e) { console.log('FAIL', e.message); process.exitCode = 1 } finally { await browser?.close(); await server.close() }

@@ -1,0 +1,17 @@
+.leaders { margin: 12px 0; color: #172d4b; font: 19px/1.2 Patrick, sans-serif; text-align: left }
+.leaders p { margin: 10px 0; text-align: center; font: inherit }
+.leaders form { display: flex; gap: 8px; margin-bottom: 10px }
+.leaders input { flex: 1; min-width: 0; min-height: 44px; padding: 4px 12px; border: 2px solid #172d4b; border-radius: 12px; background: white; color: inherit; font: 19px Patrick, sans-serif }
+.leaders .leader-tabs { display: flex; justify-content: center; gap: 6px }
+.leaders .leader-tabs button { flex: 1; min-height: 44px; margin: 0; padding: 4px 6px; font-size: 16px; border-radius: 12px; background: #fff8e3; color: #172d4b; box-shadow: inset 0 0 0 2px #d5af79 }
+.leaders .leader-tabs [aria-pressed=true] { background: #172d4b; color: white; box-shadow: none }
+.leaders ol { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(34dvh, 310px); overflow-y: auto }
+.leaders li { display: grid; grid-template-columns: 2em 1fr auto; gap: 8px; align-items: center; padding: 5px 10px; border-radius: 9px }
+.leaders li:nth-child(odd) { background: #d5af7930 }
+.leaders li i { font: 17px Lilita; text-align: center }
+.leaders li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.leaders li b { font: 18px Lilita }
+.leaders li[aria-current=true] { background: #ffce46 }
+.leader-place { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; padding: 8px 14px; border-radius: 14px; background: #172d4b; color: white }
+.leaders .leader-place b { font: 38px Lilita; color: #ffce46 }
+.leader-place small { display: block; font-size: 17px; color: #c1f2d2 }

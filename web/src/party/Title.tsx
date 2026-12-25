@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { CODE, NAME_MAX } from '../../../shared/protocol'
 import { title } from '../game'
+import { Recovery } from '../Recovery'
 import Parade from '../stage/Parade'
 import type { Scene } from './fake'
 
@@ -43,6 +44,8 @@ export function Skater() {
   </svg>
 }
 
+const Leaders = lazy(async () => ({ default: (await import('../guess/Leaders')).Leaders }))
+
 export function Title({ play, enter, help, invite, world }: {
   play: () => void; enter: (scene: Scene, name: string, code: string) => void
   help: () => void; invite: string | null; world?: 'desert' | 'mountain'
@@ -70,13 +73,21 @@ export function Title({ play, enter, help, invite, world }: {
       </button>
       <button className="sea-key" onClick={()=>setForm('create')}>Create room</button>
       <button className="sea-key" onClick={()=>setForm('join')}>Join</button>
+      <div className="more-keys">
       <button className="guess-key" onClick={() => enter('guess', name || 'Sprout', '')}>
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden>
           <path d="M3 21l1-5L18 2l4 4-14 14zM15 5l4 4"/></svg>Guess the Doodle
       </button>
-      <button className="help-key" onClick={help}>How to play</button>
+      <button className="board-key" onClick={() => setForm('board')}>Leaderboard</button>
+      <button className="help-key" aria-label="How to play" onClick={help}><span>How to play</span></button>
+      </div>
     </div>
-    {form && <dialog className="stage-dialog" ref={node=>{ if(node&&!node.open)node.showModal() }} onCancel={()=>setForm('')}>
+    {form === 'board' && <dialog className="stage-dialog" aria-label="Leaderboard" ref={node=>{ if(node&&!node.open)node.showModal() }} onCancel={()=>setForm('')}>
+      <h2>Best guessers</h2>
+      <Recovery fallback={<p>Could not open the leaderboard.</p>}><Suspense fallback={<p>Looking...</p>}><Leaders race/></Suspense></Recovery>
+      <button className="sea-key" onClick={()=>setForm('')}>Close</button>
+    </dialog>}
+    {form && form !== 'board' && <dialog className="stage-dialog" ref={node=>{ if(node&&!node.open)node.showModal() }} onCancel={()=>setForm('')}>
     <form className="ticket" onSubmit={e => { e.preventDefault(); room(!join) }}>
       <h2>{join ? 'Join a room' : 'Create a room'}</h2>
       <label>Your name<input autoComplete="nickname" maxLength={NAME_MAX} value={name} placeholder="Sprout"

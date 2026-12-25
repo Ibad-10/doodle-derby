@@ -53,7 +53,7 @@ type Shared = {
   /** The first picture is there. */
   shown: () => void
 }
-type Input = { keys: Set<string>; steer: number; jump: boolean; sprint: boolean; tapped: Set<'jump' | 'sprint'> }
+type Input = { keys: Set<string>; touched: boolean; steer: number; jump: boolean; sprint: boolean; tapped: Set<'jump' | 'sprint'> }
 const query = new URLSearchParams(location.search), stats = query.has('stats') || 'heat' in window
 const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches
 const placed = (place: number) => ordinal[place - 1] ?? `${place}th`
@@ -83,13 +83,14 @@ function rehearse(racers: Model['r'][]) {
   return (racers.length * cost) / (dt * 1000)
 }
 
+const AWAY = 8 // seconds
 function setup(models: Model[], team: Creature[], road: Road, seed: number, link?: Link) {
-  const racers = models.map((m) => m.r), still = reduced()
+  const racers = models.map((m) => m.r), still = reduced(), thumbs = matchMedia('(pointer: coarse)').matches
   const afford = budget(rehearse(racers)) // before the heat, as it puts the racers back at the start
   const heat = makeHeat(racers, road, { seed, ...(link && { me: link.focus, bots: link.skills, net: link.net, start: link.time() }) }), feel = makeFeel(heat, still), film = makeFilm(heat, feel, still), bursts = makeBursts(road)
   heat.race.reach = afford(0, 0)
   const mine = heat.me, me = racers[mine], mic = commentary(team[mine])
-  let last = -5, joke = false, stretch = false, started = heat.clock > 1, shown = heat.clock - 1, hint: ReturnType<typeof foresee> = null, cheer = 0, focus = mine
+  let last = -5, joke = false, stretch = false, started = heat.clock > 1, idle = false, shown = heat.clock - 1, hint: ReturnType<typeof foresee> = null, cheer = 0, focus = mine
   const volume = (i: number) => (i === focus ? 1 : 0.35 / (1 + Math.abs(racers[i].s - racers[focus].s) * 0.25))
   /** Whom the camera follows: me, and after my finish whoever is still running. */
   function watch() {
@@ -155,8 +156,14 @@ function setup(models: Model[], team: Creature[], road: Road, seed: number, link
   function step(dt: number, input: Input, low: boolean) {
     const down = (...codes: string[]) => codes.some((c) => input.keys.has(c)), before = heat.clock
     // In a room the clock is the room's, however late this picture is.
+    const steer = input.steer || +down('KeyA', 'ArrowLeft') - +down('KeyD', 'ArrowRight')
+    // A thumb is busy steering, so on a phone the animal runs by itself. With a keyboard you hold Up. In a room, somebody who
+    // has not touched a key by then is away, and the others should not have to wait for that animal.
+    const run = thumbs || down('KeyW', 'ArrowUp') || input.sprint || down('ShiftLeft', 'ShiftRight') || (!!link && !input.touched && heat.clock > AWAY)
+    idle = !run && !steer && heat.clock > 0.5
     const began = performance.now(), events = heat.step(link ? Math.max(0, link.time() - heat.clock) : dt, {
-      steer: input.steer || +down('KeyA', 'ArrowLeft') - +down('KeyD', 'ArrowRight'),
+      throttle: run ? 1 : steer ? 0.6 : 0,
+      steer,
       jump: input.jump || down('Space') || input.tapped.has('jump'),
       sprint: input.sprint || down('ShiftLeft', 'ShiftRight') || input.tapped.has('sprint'),
     })
@@ -190,6 +197,7 @@ function setup(models: Model[], team: Creature[], road: Road, seed: number, link
       way: hint?.way ?? 0,
       shift: me.finishedAt === null && heat.clock > 0 && ((soon !== undefined && soon < 0.4) || me.time - me.borderAt < 0.4),
       done: me.finishedAt !== null,
+      idle: idle && me.finishedAt === null,
       remaining: Math.ceil(LIMIT - heat.clock),
       spoken: spokenLine(),
       result: heat.result,
@@ -324,7 +332,7 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin, room }
     } else set(h)
   }, [finish, shown])
   const [showing, screen] = useState<Showing>()
-  const input = useRef<Input>({ keys: new Set(), steer: 0, jump: false, sprint: false, tapped: new Set() }).current
+  const input = useRef<Input>({ keys: new Set(), touched: false, steer: 0, jump: false, sprint: false, tapped: new Set() }).current
   const hold = useMemo(() => ({
     steer: (v: number) => { input.steer = -v },
     jump: (held: boolean) => { input.jump = held; if (held) input.tapped.add('jump') },
@@ -392,8 +400,9 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin, room }
       if (!used.includes(e.code)) return
       e.preventDefault()
       if (e.type === 'keyup') return void input.keys.delete(e.code)
+      input.keys.add(e.code) // also a repeat: the key may have been held since before the start
+      input.touched = true
       if (e.repeat) return
-      input.keys.add(e.code)
       if (e.code === 'Space') input.tapped.add('jump')
       if (e.code.startsWith('Shift')) input.tapped.add('sprint')
     }
@@ -443,7 +452,7 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin, room }
               </div>
             </div>
           </div>
-          <div className="race-say" aria-live="polite">{hud.remaining <= 15 && !hud.done ? `${hud.remaining} seconds left!` : hud.spoken}</div>
+          <div className="race-say" aria-live="polite">{hud.remaining <= 15 && !hud.done ? `${hud.remaining} seconds left!` : pilot && hud.idle ? 'Hold ↑ to run!' : hud.spoken}</div>
           {hud.watching !== mine && <div className="race-watch">{name(hud.watching)} is still running!</div>}
           {hud.clock < 1 && <Countdown beat={Math.ceil(-hud.clock)} />}
           {pilot && <TouchControls {...hold} toss={() => session?.heat.toss()} ammo={hud.ammo} target={hud.target} energy={hud.energy} way={hud.way} shift={hud.shift}

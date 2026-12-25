@@ -53,10 +53,9 @@
   position:absolute;left:max(4vw,calc(21% - 190px));width:min(34vw,380px);bottom:11%;display:grid;
   gap:clamp(10px,2.4dvh,18px) 10px; grid-template-columns:1.3fr 1fr;
 }
-.stage .start-keys .guess-key {grid-column:1/-1}
-.stage .lineup .start-keys .help-key {
-  grid-column:1/-1;justify-self:center;box-shadow:none;background:#172d4bf5;color:white;font-size:17px;
-}
+.more-keys {grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;gap:inherit}
+.stage .start-keys .guess-key {flex:1 1 100%}
+.stage .lineup .start-keys :is(.board-key,.help-key) {box-shadow:none;background:#172d4bf5;color:white;font-size:17px}
 .lineup h1, .showtime h1 {
   color:var(--paper);paint-order:stroke fill; -webkit-text-stroke:.13em #172d4b;
   text-shadow:0 .07em #172d4b; filter:drop-shadow(0 6px 4px #14234355);
@@ -121,7 +120,11 @@
   .start-keys {left:50%;translate:-50% 0;bottom:var(--foot);width:min(94vw,440px);gap:11px 8px;grid-template-columns:1.6fr 1fr}
   .stage .lineup .start-keys button {font-size:clamp(16px,4.5vw,20px);height:44px;padding:5px 6px;gap:4px}
   .stage .lineup .start-keys .sun-key {min-height:var(--play);font-size:clamp(32px,5.5dvh,44px)}
-  .stage .lineup .start-keys :is(.guess-key,.help-key) {grid-column:auto;justify-self:stretch}
+  .more-keys {flex-wrap:nowrap}
+  .stage .lineup .start-keys .guess-key {flex:1 1 auto}
+  .stage .lineup .start-keys :is(.board-key,.help-key) {flex:none;padding-inline:10px;font-size:clamp(14px,4.1vw,18px)}
+  .help-key span {display:none}
+  .help-key::after {content:'?';font-size:24px}
   .parade {--paper-x:50%;--sheet:min(52vw,24dvh,244px);--base:calc(var(--foot) + var(--play) + 132px)}
   .parade::before {inset:20% 5% calc(var(--base) + var(--sheet) + 48px)}
   .pen-arrow {width:min(19vw,100px)}

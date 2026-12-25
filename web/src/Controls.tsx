@@ -80,7 +80,8 @@ export function TouchControls({ steer, jump, sprint, toss, ammo, target, energy,
 export function Controls({ start }: { start: () => void }) {
   const [phone] = useState(touch)
   const moves: [string[], string, string][] = [
-    [phone ? ['‹', '›'] : ['←', '→'], 'Steer', phone ? 'Drag on the left. Your racer runs by itself.' : 'A and D work too. Your racer runs by itself.'],
+    ...(phone ? [] : [[['↑'], 'Run', 'Hold it to run. Let go to stop. W works too.'] as [string[], string, string]]),
+    [phone ? ['‹', '›'] : ['←', '→'], 'Steer', phone ? 'Drag on the left. Your racer runs by itself.' : 'A and D work too.'],
     [[phone ? 'Jump' : 'Space'], 'Jump', 'Hop over trouble, or onto a launch pad.'],
     [[phone ? 'Sprint' : 'Shift'], 'Sprint', 'Hold to run faster. Tap it as the ground changes for a boost.'],
     [[phone ? '×3' : 'F'], 'Throw', 'Bonks the racer just ahead. New ground, new balls.'],

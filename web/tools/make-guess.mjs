@@ -136,7 +136,7 @@ for (const [answer, level, source = answer] of words) {
     const points = strokes.reduce((sum, stroke) => sum + stroke.points.length / 2, 0)
     if (strokes.length && points >= 8 && points <= 170) {
       seen.add(row.key_id)
-      doodles.push({ key: row.key_id, answer, level, strokes })
+      doodles.push({ key: row.key_id, answer, level, strokes: strokes.map((s) => s.points) })
       taken++
     }
   }

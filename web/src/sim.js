@@ -283,6 +283,11 @@ class Windows { constructor(raw) { this.raw = raw; } }
 for (const field of ['qpos', 'qvel', 'ctrl', 'xmat', 'xpos', 'xquat', 'xipos', 'cvel', 'subtree_com', 'geom_xpos', 'geom_xmat', 'xfrc_applied', 'mocap_pos', 'mocap_quat'])
   Object.defineProperty(Windows.prototype, field, { get() { const key = '_' + field, kept = this[key]; return kept?.length ? kept : (this[key] = this.raw[field]); } });
 
+// After a fall: seconds flat on the ground, then seconds to get up. NUDGE: for one that is only stuck.
+const LIE = 0.9, RISE = 1.2, NUDGE = 0.45;
+/** 0 lying to 1 standing. The first push fails and it flops back. */
+const heave = (u) => (u < 0.45 ? 0.22 * Math.sin((Math.PI * u) / 0.45) : ((v) => v * v * (3 - 2 * v))((u - 0.45) / 0.55));
+
 /** A racer on a winding road in world coordinates. Same creature, same gaits; the ground, the help and the obstacles are the road's. */
 class RoadRacer extends Racer {
   look() { return new Windows(this.raw); }
@@ -357,6 +362,7 @@ class RoadRacer extends Racer {
 
   /** controls: { throttle, steer -1..1 (positive = left), jump, sprint, gear? }. Gears change by themselves when gear is left out. */
   step(c) {
+    if (this.rising) return this.rise();
     const { mj, model, data, meta } = this, dt = meta.dt, tick = this.k % meta.ctrl_every === 0;
     const gear = c.gear ?? bestGear(this.gears, this.world);
     if (gear !== this.gear && this.gears[gear]) { this.gear = gear; this.events.push({ type: 'gear', gear }); }
@@ -458,7 +464,7 @@ class RoadRacer extends Racer {
     // for a while: that is not a fall, but it is slow. A knocked one loses its balance help.
     const tilted = M.legs > 0 && this.dazed <= 0 && r(0, 2) * g.nx + r(1, 2) * g.ny + r(2, 2) * g.nz < 0.87;
     this.chin = clamp(this.chin + (tilted ? 0.015 : -0.03), 0, 1);
-    const up = M.upright * (this.dazed > 0 ? 0.1 : 1.6 + 2.5 * (1 - this.throttle) + 5 * this.chin), x = r(0, 2), y = r(1, 2), z = r(2, 2);
+    const up = M.upright * (this.dazed > 0 || this.downFor > 0 ? 0.1 : 1.6 + 2.5 * (1 - this.throttle) + 5 * this.chin), x = r(0, 2), y = r(1, 2), z = r(2, 2);
     f[9] = up * (y * g.nz - z * g.ny) - 0.12 * up * w[0]; // upright means square to the road, not to the sky
     f[10] = up * (z * g.nx - x * g.nz) - 0.12 * up * w[1];
     f[11] = -M.yaw * err - 0.15 * M.yaw * w[2];
@@ -568,17 +574,51 @@ class RoadRacer extends Racer {
     if (!down) {
       this.downFor = 0;
       if (this.s > this.markX + 0.3 || this.throttle < 0.5) { this.slow = 0; this.markX = this.s; }
-      else if ((this.slow += dt) > 2.2) this.standUp(this.s, this.side);
+      else if ((this.slow += dt) > 2.2) this.getUp(NUDGE);
       return;
     }
     if (this.downFor === 0) { this.falls++; this.events.push({ type: 'fall' }); }
     if (this.high < this.meta.z0 + 0.35 || this.downFor === 0) this.downFor += dt; // the count starts on the ground
-    if (this.downFor > 0.9 || broken) this.standUp(broken ? this.best : this.s, broken ? 0 : this.side);
+    if (broken) this.standUp(this.best, 0);
+    else if (this.downFor > LIE) this.getUp(RISE);
+  }
+
+  /** Starts to get up where it lies. Until it stands nothing can touch it, and the physics waits. */
+  getUp(seconds) {
+    const { qpos } = this.data, from = Array.from(qpos), edge = this.road.width / 2 - 1, s = this.s, side = clamp(this.side, -edge, edge);
+    this.stand(s, side, 0.05);
+    const to = Array.from(qpos);
+    if ([3, 4, 5, 6].reduce((sum, i) => sum + from[i] * to[i], 0) < 0) for (let i = 3; i < 7; i++) to[i] = -to[i];
+    this.rising = { from, to, s, side, seconds, t: 0 };
+    this.ghost = 2;
+    this.pose(0);
+  }
+  /** Between lying (0) and standing (1). */
+  pose(u) {
+    const { qpos } = this.data, { from, to } = this.rising;
+    for (let i = 0; i < qpos.length; i++) qpos[i] = from[i] + (to[i] - from[i]) * u;
+    const size = Math.hypot(qpos[3], qpos[4], qpos[5], qpos[6]) || 1;
+    for (let i = 3; i < 7; i++) qpos[i] /= size;
+    this.mj.mj_forward(this.model, this.raw);
+    this.locate();
+  }
+  rise() {
+    const { rising, meta: { dt } } = this;
+    this.k++;
+    rising.t += dt;
+    for (const time of ['dazed', 'hitWait', 'painted', 'boost']) this[time] = Math.max(0, this[time] - dt);
+    this.jumpWait -= dt;
+    this.stamina = Math.min(1, this.stamina + dt / 7);
+    this.moveObstacles();
+    if (rising.t >= rising.seconds) return this.standUp(rising.s, rising.side);
+    const u = rising.t / rising.seconds;
+    this.pose(rising.seconds === RISE ? heave(u) : u * u * (3 - 2 * u));
   }
 
   /** At rest on the road, facing along it. */
   stand(s, side, lift = 0.02) {
     const { data } = this, p = this.road.at(s, side), h = this.meta.z0 + lift;
+    this.rising = null;
     data.qpos.fill(0);
     data.qvel.fill(0);
     data.xfrc_applied.fill(0);
@@ -668,7 +708,7 @@ class RoadRacer extends Racer {
   /** This phone drives the animal from its last pose, for a player who dropped out. */
   takeOver() {
     if (!this.remote) return;
-    Object.assign(this, { remote: false, snaps: [], heading: 0, line: this.side, slow: 0, markX: this.s, lastWorld: this.world, driver: null, ghost: 1 });
+    Object.assign(this, { remote: false, rising: null, snaps: [], heading: 0, line: this.side, slow: 0, markX: this.s, lastWorld: this.world, driver: null, ghost: 1 });
     this.settle();
     this.grip(this.world);
   }

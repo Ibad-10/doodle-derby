@@ -38,7 +38,10 @@
   [data-reaction=watch] .sculpture {animation:watch 3s ease-in-out infinite}
   .step2[data-reaction=watch] .sculpture {scale:-1 1;animation-delay:-.6s}
   .step3[data-reaction=watch] .sculpture {animation-delay:-1.2s}
-  .rostrum-show .singing .partners {animation:chatter .36s ease-out infinite alternate}
+  .rostrum-show .standee.singing .sculpture {animation:shout .3s ease-in-out infinite;animation-delay:0s}
+  .rostrum-show:has(.singing) .standee:not(.singing) .sculpture {animation-play-state:paused}
+  .rostrum-show .singing .partners::before,.rostrum-show .singing .partners::after {animation:ring-out .62s ease-out infinite}
+  .rostrum-show .singing .partners::after {animation-delay:.31s}
 }
 @keyframes leap {
   0%,48%,100% {transform:translateY(0)} 12%,39% {transform:scale(1.05,.93)}
@@ -46,7 +49,20 @@
 }
 @keyframes sulk {0%,100% {transform:rotate(5deg) scaleY(.94)} 35%,68% {transform:rotate(12deg) scale(1.03,.79)}}
 @keyframes watch {0%,100% {transform:rotate(3deg)} 26%,63% {transform:rotate(9deg) scaleY(1.04)}}
-@keyframes chatter {to {transform:translateY(-4%)}}
+@keyframes shout {
+  0%,100% {transform:rotate(-7deg) scale(1.1,1.02)} 25% {transform:translateY(-7%) scale(1.02,1.16)}
+  50% {transform:rotate(7deg) scale(1.1,1.02)} 75% {transform:translateY(-7%) scale(1.02,1.16)}
+}
+@keyframes ring-out {from {transform:translate(-50%,-50%) scale(.45);opacity:.95} to {transform:translate(-50%,-50%) scale(1.25);opacity:0}}
+/* Who makes the noise: everybody else steps back into the shade. */
+.standee {transition:filter .18s}
+.rostrum-show:has(.singing) .standee:not(.singing) {filter:brightness(.62) saturate(.7)}
+.rostrum-show .singing {z-index:3}
+.singing .partners::before,.singing .partners::after {
+  content:'';position:absolute;z-index:-1;left:50%;top:50%;width:min(130%,30dvh);aspect-ratio:1;border-radius:50%;
+  border:5px solid #fff3b8;transform:translate(-50%,-50%);
+}
+.singing .plinth span {background:#fff3b8;color:#172d4b;border-radius:99px;box-shadow:0 0 0 4px #fff3b8}
 .plinth {
   position:relative;height:max(62px,var(--step));display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:4px;border-radius:15px 15px 10px 10px;

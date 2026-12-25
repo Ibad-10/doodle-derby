@@ -57,6 +57,7 @@ try {
   const touch = async (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...touches].map(([id, [x, y]]) => ({ id, x, y })) })
   const centre = async (sel) => { const b = await p.locator(sel).boundingBox({ timeout: 500 }).catch(() => null); return b && [b.x + b.width / 2, b.y + b.height / 2] }
   await p.locator('.thumbs').waitFor()
+  if (!phone) await p.keyboard.down('ArrowUp')
   if (phone) { // two thumbs that are too small a target would fail here
     const least = await p.evaluate(() => Math.min(...['.hop', '.boost'].flatMap((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.width, b.height] })))
     assert(least >= 64, `keys are ${least} px`)

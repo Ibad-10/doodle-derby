@@ -9,6 +9,8 @@ import { build } from '../web/node_modules/vite/dist/node/index.js'
 
 const root = fileURLToPath(new URL('../web/', import.meta.url))
 const shots = process.argv.includes('--shots'), inspect = process.argv.includes('--inspect')
+// --part=start, phones, screens or end runs one part, so that parts can run side by side. Without it: all of them.
+const part = process.argv.find(x => x.startsWith('--part='))?.slice(7), runs = name => !part || part === name
 const evidence = fileURLToPath(new URL('../agents/title2/shots/', import.meta.url))
 const events = new Set()
 for (const world of ['desert','mountain']) {
@@ -184,7 +186,7 @@ try {
     console.log('Opening size and bounds, podium reactions, reduced motion and cup places OK')
     await stillResize()
   } else {
-  if (!inspect) {
+  if (!inspect && runs('start')) {
     await page.goto('/',{waitUntil:'domcontentloaded'})
     await button('Play now').waitFor()
     await page.getByRole('heading').waitFor()
@@ -232,6 +234,7 @@ try {
     console.log('Touch scribble inflated and ran; name and room code OK')
   }
   for (const [width,height] of [[390,844],[844,390],[1280,720],[360,640],[640,360],[1920,1080],[1717,1317]]) {
+    if (!runs(Math.min(width,height) < 500 ? 'phones' : 'screens')) continue
     await page.setViewportSize({width,height})
     for (const world of ['desert','mountain']) {
       const triangles = []
@@ -269,7 +272,7 @@ try {
       assert.ok(triangles.every(n=>n>0&&n<100000))
     }
   }
-  if (!inspect) {
+  if (!inspect && runs('end')) {
     await page.setViewportSize({width:390,height:844})
     await touch.send('Emulation.setHardwareConcurrencyOverride',{hardwareConcurrency:2})
     await open('title')

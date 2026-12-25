@@ -10,7 +10,7 @@ Status: `todo`, `designing`, `building`, `built` (its own tests pass), `done` (t
 |---|---|---|---|---|
 | M1 | Desert and snow courses with real bends and gentle hills | The race is the weakest part today | Every bot finishes both; a race takes 30 to 60 s | built, owner to play |
 | M2 | Obstacles that suit each world, seen in advance, funny when they hit | Today they are the same three balls and sticks | At least 5 kinds a course; none traps anyone | built, owner to play |
-| M3 | Camera behind and above; animals run by themselves; gears are automatic | Most people play on a phone | A full race with one thumb at 390 x 844 | built, owner to play |
+| M3 | Camera behind and above; on a phone animals run by themselves, on a keyboard you hold Up; gears are automatic | Most people play on a phone | A full race with one thumb at 390 x 844 | built, owner to play |
 | M4 | Rooms by code, 5 racers, bots in empty places | The point of the new version | 5 robot players finish 3 rounds; one drops and a bot takes over; all see the same order | built; live on this laptop only |
 | M5 | Guess the Doodle, during training and as its own mode | Fills the wait; fun alone | A full round works alone and with friends; no answer leaks | built, owner to play |
 | M6 | Lower Modal cost by cutting idle time only, never quality | Idle machines cost more than work | Training machines stop about 30 s after use; nothing wakes in a lobby; training effort and clay quality are unchanged | changed and tested, not deployed |
@@ -33,7 +33,7 @@ Status: `todo`, `designing`, `building`, `built` (its own tests pass), `done` (t
 | S3 | Share card for Twitter | One tap saves a picture with doodle, animal and place | built |
 | S4 | Animals shove each other when close | Never traps or throws anyone off the course | built |
 | S5 | Better drawing reader (`fix/drawing-reader`) | Scores clearly better than today's | todo |
-| S6 | Jungle and candy worlds | Same checks as M1 | built: jungle and candy; the jungle hippo needs a clearer shape |
+| S6 | Jungle and candy worlds | Same checks as M1 | built: jungle and candy |
 
 ## Nice to have
 | ID | Feature | Status |
@@ -41,7 +41,7 @@ Status: `todo`, `designing`, `building`, `built` (its own tests pass), `done` (t
 | N1 | Emoji reactions | built |
 | N2 | Photo-finish replay of the last 3 seconds | built: three seconds in slow motion, then the photo |
 | N3 | Daily riddle | built: the same riddle and road for everybody each day |
-| N4 | Weekly leaderboards and best guessers | daily top ten and the week's winners built, needs the new helper online; best guessers todo |
+| N4 | Weekly leaderboards and best guessers | daily top ten and the week's winners built, needs the new helper online; best guessers of the day and week built, needs the rooms server online |
 | N5 | Doodle gallery, once there is moderation | todo |
 | N6 | Hats and colours | todo |
 | N7 | Watching a full room | late joiners can watch; the rest todo |

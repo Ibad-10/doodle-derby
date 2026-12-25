@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { pace } from '../../../shared/guess'
 import type { Doodle, Player, Room } from '../../../shared/protocol'
 import { Coach } from '../camp/Coach'
-import { Credits } from '../Credits'
-import { cancelSpeech, heckle, isMuted, mute, narrating, title, watchMute, watchSpeech } from '../game'
+import { cancelSpeech, heckle, isMuted, mute, narrating, watchMute, watchSpeech } from '../game'
 import { GuessRound } from './GuessRound'
+import { Finish, type Seen } from './Finish'
 import roasts from './roasts.json'
 import { stepMs, type GuessFeedItem } from './types'
 import fan0 from './fan0.webp'
@@ -23,12 +23,12 @@ type Props = {
   onAgain?: () => void
   onRoom?: () => void
   onRace?: () => void
-  result?: { correct: number; streak: number }
   best?: number
+  record?: boolean // the best was beaten just now
 }
 
-const colors = ['#64c7ff','#ffb63e','#ee93ce','#42d6ac','#c3afff']
-const places = ['1st','2nd','3rd','4th','5th']
+export const colors = ['#64c7ff','#ffb63e','#ee93ce','#42d6ac','#c3afff']
+export const places = ['1st','2nd','3rd','4th','5th']
 const shapes = [
   'M4 20a16 16 0 1 0 32 0 16 16 0 1 0-32 0',
   'M16 5Q20 1 24 5L36 27Q39 35 31 35H9Q1 35 4 27Z',
@@ -46,7 +46,7 @@ const icons = {
   crown:'M2 6l5 5 5-8 5 8 5-5-3 13H5z',
   flame:'M12 2c2 7-4 6-2 12-3-1-4-4-4-5-7 15 16 18 14 4-1-5-4-7-8-11Z',
 }
-function Icon({ name }: { name: keyof typeof icons }) {
+export function Icon({ name }: { name: keyof typeof icons }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
     strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]}/></svg>
 }
@@ -202,44 +202,19 @@ function useRoast() {
   return { line, talking, roast }
 }
 
-function Finish({ room, you, onLeave, onAgain, onRoom, onRace, result }: Props) {
-  const [credits, showCredits] = useState(false)
-  const [copy, setCopy] = useState('Copy score')
-  useEffect(() => {
-    const change = () => showCredits(location.hash === '#credits')
-    window.addEventListener('hashchange', change)
-    return () => window.removeEventListener('hashchange', change)
-  }, [])
-  if (credits) return <Credits onBack={() => history.back()}/>
-  const ranked = [...room.players].sort((a,b) => b.points-a.points)
-  const name = (id: string) => id === you ? 'You' : ranked.find(p => p.id === id)?.name.slice(0,12) ?? 'Guest'
-  const first = ranked[0]
-  const headline = !first ? 'Finished!' : ranked.length === 1 ? `${first.points} points!` :
-    first.points === ranked[1].points ? 'A tie!' : `${name(first.id)} ${first.id === you ? 'win' : 'wins'}!`
-  async function copyScore() {
-    try {
-      const score = ranked.find(p => p.id === you)?.points ?? 0
-      await navigator.clipboard.writeText(`${title} guess run: ${result!.correct}/10 right, ${score} points, best streak ${result!.streak}.`)
-      setCopy('Copied!')
-    } catch { setCopy('Copy unavailable') }
-  }
-  return <main className="g-stage g-menu"><World mood="cheer"/><section>
-    <h1>{headline}</h1>
-    {ranked.length > 1 && <p>{ranked.map(p => `${name(p.id)} ${p.points}`).join(' / ')}</p>}
-    {result && <p>You got {result.correct} of 10. Best streak: {result.streak}.</p>}
-    {!!room.awards?.length && <div className="g-awards">{room.awards.map((award,i) => <div key={i}>{name(award.player)}: {award.text}</div>)}</div>}
-    {onAgain && room.host === you && <button className="g-gold" onClick={onAgain}>Play again</button>}
-    <div className="g-actions">
-      {result && <button onClick={copyScore}>{copy}</button>}
-      {onRace && <button onClick={onRace}>Draw and race</button>}
-      {onRoom && room.host === you && <button onClick={onRoom}>Back to the room</button>}
-      <button onClick={onLeave}>Home</button><a href="#credits">Credits</a>
-    </div>
-  </section></main>
-}
-
 export function GuessStage(props: Props) {
-  return props.room.phase === 'podium' && props.room.mode === 'guess' ? <Finish {...props}/> : <Play {...props}/>
+  const { room, you } = props, d = room.doodle
+  const [seen, note] = useState<Seen[]>([])
+  const [joined] = useState(d?.index ? d.startsAt : 0) // came in during this doodle: too late to guess it
+  const finished = room.phase === 'podium'
+  useEffect(() => { if (!finished) note([]) }, [finished]) // a new match, even if its first doodles were missed
+  useEffect(() => {
+    if (!d?.answer) return
+    const { index, answer, strokes } = d, got = d.solved.includes(you)
+    if (d.startsAt === joined && !got) return
+    note(old => [...old.filter(x => x.index !== index), { index, answer, strokes, got }])
+  }, [d?.startsAt, d?.answer])
+  return room.phase === 'podium' && room.mode === 'guess' ? <Finish {...props} seen={seen}/> : <Play {...props}/>
 }
 
 function Play({ room, you, feed, now, onGuess, onReact, onLeave, best }: Props) {

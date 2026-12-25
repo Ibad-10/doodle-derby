@@ -1,0 +1,69 @@
+.g-menu.g-end > section { width: min(100%, max(1060px, 60cqw)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: clamp(14px, 3cqh, 28px) }
+.g-end header { min-width: 0 }
+.g-end h1 { margin: 0 0 .12em }
+.g-end ul, .g-end ol { list-style: none; margin: 0; padding: 0 }
+.e-stars { display: flex; justify-content: center; margin-bottom: 4px }
+.g-stage .e-stars svg { width: clamp(38px, 8cqh, 66px); height: auto; fill: #ead9b7; stroke: #c9ae7e; stroke-width: 2.5; stroke-linejoin: round }
+.e-stars svg:nth-child(2) { translate: 0 -8px }
+.g-stage .e-stars [data-won=true] { fill: var(--gold); stroke: #a2592d; animation: e-stamp .45s cubic-bezier(.2, 1.7, .5, 1) backwards }
+.g-end .e-score { margin: 0; font: clamp(22px, 3.6cqh, 32px) var(--face) }
+.g-end .e-score b { font-size: 1.7em; font-variant-numeric: tabular-nums }
+.e-score mark { margin-left: 10px; padding: .15em .55em; border-radius: 1em; background: #fb4857; color: white; display: inline-block; rotate: -4deg; animation: e-stamp .4s 1.1s backwards }
+.e-you, .e-board { min-width: 0 }
+.e-you { display: grid; gap: 12px; align-content: start }
+.e-facts { display: flex; gap: 8px }
+.e-facts li { flex: 1; min-width: 0; padding: 8px 4px; border-radius: 14px; background: #fffdf6; box-shadow: 0 3px #dabe8f; font: 18px/1.1 var(--hand) }
+.g-end .e-facts b { white-space: nowrap; display: flex; justify-content: center; align-items: center; gap: 4px; font: clamp(20px, min(3.8cqh, 6cqw), 32px)/1.2 var(--face) }
+.e-facts small { font-size: .6em; align-self: end; padding-bottom: .2em }
+.e-facts svg { fill: var(--gold) }
+.e-facts [data-hot=true] { background: var(--ink); color: white }
+.e-facts [data-hot=true] svg { color: #ffb190; fill: #fb4857 }
+.e-doodles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px 7px }
+.e-doodles li { position: relative; min-width: 0; padding: 4px 3px 5px; border-radius: 10px; background: white; box-shadow: 0 3px #e3cda5; animation: g-pop .25s backwards }
+.e-doodles li:nth-child(even) { rotate: 1.5deg }
+.e-doodles li:nth-child(odd) { rotate: -1.5deg }
+.g-stage .e-doodles svg { display: block; width: 100%; height: auto; max-height: 13cqh; min-height: 44px }
+.e-doodles polyline { fill: none; stroke: #263544; stroke-width: 15; stroke-linecap: round; stroke-linejoin: round }
+.e-doodles span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 16px var(--hand) }
+.e-doodles i { position: absolute; top: -6px; right: -4px; width: 23px; height: 23px; border-radius: 50%; display: grid; place-items: center; background: var(--good); color: white; font: bold 14px sans-serif }
+.e-doodles [data-got=false] i { background: #a72b40 }
+.e-doodles [data-got=false] svg { opacity: .5 }
+.g-end .g-coach { grid-area: auto; display: flex; margin: 0; align-self: auto; box-shadow: none; padding: 0; text-align: left }
+.g-end .g-coach span { font-size: 20px }
+.e-awards { display: grid; gap: 6px; text-align: left; font: 19px/1.15 var(--hand) }
+.e-awards li { display: flex; align-items: center; gap: 8px }
+.g-end .e-awards b { font: 17px var(--face) }
+.e-rostrum { display: flex; justify-content: center; align-items: flex-end; gap: 7px; padding-top: 10px }
+.e-rostrum li { flex: 0 1 112px; min-width: 0; font: 17px var(--face); animation: e-rise .5s ease-out backwards }
+.e-rostrum li > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.g-stage .e-rostrum .g-face { display: block; margin: auto; width: clamp(38px, 7cqh, 58px); height: auto }
+.e-rostrum [data-first=true] .g-face { animation: g-jump .5s .5s 4 }
+.e-rostrum li > div { display: grid; align-content: center; min-height: calc(50px + 58px * var(--tall)); border-radius: 12px 12px 5px 5px; background: var(--tint); box-shadow: inset 0 4px #ffffff70, inset 0 -5px #172d4b25 }
+.g-end .e-rostrum strong { font-size: 22px }
+.e-rostrum small { font-size: 16px }
+.e-board { padding: 14px; border-radius: 18px; background: #fffdf6; box-shadow: 0 3px #dabe8f }
+.e-board h2 { font-size: 24px }
+.g-end footer { position: sticky; bottom: calc(-1 * clamp(14px, 3cqh, 28px)); margin: 0 calc(-1 * clamp(8px, 2cqh, 20px)) calc(-1 * clamp(8px, 2cqh, 20px)); padding: 8px clamp(8px, 2cqh, 20px) 10px; background: var(--paper); border-radius: 0 0 20px 20px; z-index: 2 }
+.g-end footer .g-actions { margin-top: 10px; gap: 6px }
+@keyframes e-stamp { from { opacity: 0; scale: 2.2 } }
+@keyframes e-rise { from { translate: 0 40px; opacity: 0 } }
+@container stage (width >= 760px) {
+  .g-menu.g-end > section { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 24px }
+  .g-end :is(header, footer) { grid-column: 1 / -1 }
+  .g-end footer { display: flex; align-items: center; gap: 14px }
+  .g-end footer .g-gold { flex: 1 }
+  .g-end footer .g-actions { margin: 0; flex-wrap: nowrap }
+}
+/* On a phone your place in the world comes before the doodles. */
+@container stage (width < 760px) {
+  .e-you { display: contents }
+  .e-board { order: 1 }
+  .e-doodles { order: 2 }
+  .g-end .g-coach { order: 3 }
+  .e-awards { order: 4 }
+  .g-end footer { order: 5 }
+  .g-end footer .g-gold { min-height: 50px }
+  .g-end footer .g-actions { flex-wrap: nowrap }
+  .g-end footer .g-actions > * { padding: 0 8px; font-size: clamp(14px, 4cqw, 18px); white-space: nowrap }
+}
+@container stage (width >= 760px) and (height < 540px) { .e-stars { display: none } }

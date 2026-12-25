@@ -193,13 +193,14 @@ class Person {
   async race(round, go = () => false) {
     const touches = new Map(), [w, h] = this.size, home = [w * 0.22, h * 0.8]
     const touch = (type) => this.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...touches].map(([id, [x, y]]) => ({ id, x, y })) })
-    let steering = 0, sprinting = false
+    let steering = 0, sprinting = false, running = false
     for (;;) {
       const now = await this.p.evaluate(() => {
         const free = [...document.querySelectorAll('.steering b')].findIndex((b) => b.classList.contains('free')), key = document.querySelector('.boost')?.getBoundingClientRect()
         return { phase: room.phase, round: room.round, clock: window.heat?.clock ?? -9, way: free < 0 ? 0 : free ? 1 : -1, tap: !!document.querySelector('.boost.now'), energy: parseFloat(document.querySelector('.boost em i')?.style.width) || 0, key: key && [key.x + key.width / 2, key.y + key.height / 2], away: !!document.querySelector('.thumbs.away') || !document.querySelector('.thumbs'), ball: !!document.querySelector('.throw:enabled') }
       })
       const over = now.phase !== 'race' || now.round !== round || go(now)
+      if (!this.phone && running !== (!over && !now.away && now.clock > -1)) await this.p.keyboard[(running = !running) ? 'down' : 'up']('ArrowUp')
       if (over || now.away) { now.way = 0; now.tap = false; now.energy = 0 }
       if (now.way !== steering) {
         if (this.phone) {

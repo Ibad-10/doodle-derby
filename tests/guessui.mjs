@@ -12,7 +12,7 @@ const shots = resolve('agents/party-guess/shots')
 const sizes = [[390,844], [844,390], [1280,720], [360,640], [390,480], [1717,1317], [1920,1080]]
 const names = ['ice cream', 'flower', 'house', 'rabbit', 'spider', 'bicycle', 'airplane', 'penguin', 'elephant', 'butterfly']
 const data = JSON.parse(await readFile(`${root}/public/fixtures/guess.json`, 'utf8'))
-const sample = names.map(name => data.doodles.find(d => d.answer === name))
+const sample = names.map((name,i) => ({ ...data.doodles.find(d => d.answer === name), level: i < 3 ? 'easy' : i < 7 ? 'medium' : 'hard' })) // so that the game keeps this order
 const { output } = await build({ root, envDir: false, logLevel: 'error', configFile: false,
   build: { write: false, rolldownOptions: { input: resolve(root, 'guess.html') } } })
 const files = new Map(output.map(f => ['/' + f.fileName, f.code ?? f.source]))
@@ -20,6 +20,7 @@ const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
   '.webp':'image/webp', '.svg':'image/svg+xml', '.ttf':'font/ttf', '.ogg':'audio/ogg', '.mp3':'audio/mpeg' }
 const longest = Object.values(JSON.parse(await readFile(`${root}/src/guess/roasts.json`,'utf8'))).flat().sort((a,b)=>b.length-a.length)[0]
 const errors = []
+let kept = []
 const span = i => 5*Math.round(4000*pace(i))
 const pictures = []
 const browser = await chromium.launch()
@@ -30,6 +31,15 @@ try {
   await page.route('**/*', async route => {
     const { origin, pathname } = new URL(route.request().url())
     if (origin !== 'http://localhost') return route.abort()
+    if (pathname === '/rooms/board') {
+      const { method, body } = { method: route.request().method(), body: route.request().postDataJSON?.() }
+      if (method === 'POST') {
+        assert.match(body.id, /^[0-9a-f]{32}$/)
+        if (body.name === 'Rude') return route.fulfill({ status: 422, json: { error: 'name' } })
+        kept = [{ rank: 1, name: 'Mia', points: 4500 }, { rank: 2, name: body.name, points: body.points, you: true }, { rank: 3, name: 'Tom', points: 900 }]
+      }
+      return route.fulfill({ json: { today: kept, week: kept, players: 3, would: { rank: 2, next: { rank: 1, name: 'Mia', points: 4500 } }, ...(kept.length && { you: { rank: 2, points: kept[1].points } }) } })
+    }
     if (pathname === '/fixtures/guess.json') return route.fulfill({ json: { ...data, doodles: sample } })
     const body = files.get(pathname) ?? await readFile(`${root}/public${pathname}`).catch(() => null)
     if (!body) { errors.push(pathname); return route.abort() }
@@ -115,8 +125,12 @@ try {
     await writeFile(`${shots}/${name}.jpg`,Buffer.from(jpg,'base64'))
     pictures.length = 0
   }
+  const only = process.argv[2] // solo or party, so that both can run at once; neither: one after the other
   for (const five of [false,true]) {
+    if (only && five !== (only === 'party')) continue
+    kept = []
     await resize(sizes[0])
+    if (page.url().startsWith('http')) await page.evaluate(() => localStorage.clear()) // it remembers the words of the last game
     await page.goto(`http://localhost/guess.html${five?'?room=5':''}`)
     await page.locator('#guess-box').waitFor()
     assert.equal(await page.locator('.g-tile').count(),8,'ice cream needs eight blanks')
@@ -195,7 +209,32 @@ try {
       await wait(3000)
     }
     await page.getByText('Play again',{exact:true}).waitFor()
-    assert.match(await text(), /9 of 10. Best streak: 5/)
+    assert.equal(await page.locator('.e-doodles li').count(),10)
+    assert.equal(await page.locator('.e-doodles [data-got=true]').count(),9)
+    assert.match(await page.locator('.e-facts').textContent(),/9\/10right5best streak/)
+    if (five) assert.equal(await page.locator('.e-rostrum li').count(),5)
+    else assert.match(await text(),/Sharp eye![\s\S]*New best!/)
+    await page.getByText(/more points to pass Mia/).waitFor()
+    const name = page.getByRole('textbox',{name:'Your name'})
+    await name.fill('Rude'); await page.getByText('Add my score',{exact:true}).click()
+    await page.getByText('Pick another name.').waitFor()
+    await name.fill('Bo'); await page.getByText('Add my score',{exact:true}).click()
+    await page.getByText('You are on the board today!').waitFor()
+    assert.match(await page.locator('.leaders [aria-current=true]').textContent(),/2Bo\d{3,4}/)
+    await wait(2000) // the score has counted up
+    if (!five) assert.match(await page.locator('.e-score b').textContent(),/^\d{4}$/)
+    for (const size of sizes) {
+      await resize(size)
+      const thin = await page.evaluate(() => [['.e-doodles li',50],['.e-facts li',85],['.g-coach span',180],['.e-board',240],['.e-rostrum li',48]].filter(([q,min]) => [...document.querySelectorAll(q)].some(e => e.getBoundingClientRect().width < min)).map(([q]) => q))
+      assert.deepEqual(thin,[],'squashed at '+size)
+      const out = await page.evaluate(() => { const box = document.querySelector('.g-end > section').getBoundingClientRect(); return Math.abs(box.left - (document.querySelector('.g-end').clientWidth - box.right)) > 2 || [...document.querySelectorAll('.e-facts li')].some(e => e.scrollWidth > e.clientWidth) })
+      assert.equal(out,false,'off centre or cut off at '+size)
+      const wide = await page.evaluate(() => [...document.querySelectorAll('.g-menu button,.g-menu input')].filter(b => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.height < 44 }).map(b => b.textContent))
+      assert.deepEqual(wide,[],String(size))
+      await shot('End '+size.join(' x '))
+    }
+    await sheet(five?'end-party':'end',520,620,4)
+    await resize(sizes[2])
     await shot('Results')
     await page.getByText('Credits',{exact:true}).click()
     await page.getByText('Quick, Draw!',{exact:true}).waitFor()

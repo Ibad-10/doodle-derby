@@ -3,7 +3,7 @@ import type { Pose } from '../room'
 import type { Road } from './course.js'
 /** i: the racer it happened to. A shove also says with whom. again: an animal taken over after the line; only the room needs to hear it. */
 export type RaceEvent = (RacerEvent | { type: 'shove'; with: number } | { type: 'snow'; by: number } | { type: 'finish'; time: number; again: true }) & { i: number }
-export type Input = { steer?: number; jump?: boolean; sprint?: boolean }
+export type Input = { throttle?: number; steer?: number; jump?: boolean; sprint?: boolean }
 /** A race shared with other phones. RoomClient has all of these but `late`; party/link.ts puts them together. */
 export type Net = {
   /** The race was already on when this phone came. */

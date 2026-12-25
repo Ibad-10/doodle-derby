@@ -7,13 +7,15 @@ export type FixtureDoodle = {
   level: GuessLevel
   strokes: Stroke[]
 }
+/** In the file a stroke is only its points. */
+export type SavedDoodle = Omit<FixtureDoodle, 'strokes'> & { strokes: number[][] }
 
 export type GuessFixture = {
   license: string
   credit: string
   source: string
   note: string
-  doodles: FixtureDoodle[]
+  doodles: SavedDoodle[]
 }
 
 export type GuessFeedItem = {

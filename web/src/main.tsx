@@ -257,7 +257,8 @@ function App() {
             <h1>How to play</h1>
             <p>Draw a racer in 90 seconds. Give it feet or let it slither.</p>
             <p>Playing with friends? Guess their drawings while the racers train.</p>
-            <p>Drag on the left to steer. Your racer runs by itself. Tap Jump and Sprint. On a keyboard, use the arrows, Space and Shift.</p>
+            <p>On a phone your racer runs by itself. Drag on the left to steer, and tap Jump and Sprint.</p>
+            <p>On a keyboard, hold ↑ to run. Steer with ← and →, jump with Space and sprint with Shift.</p>
             <button onClick={() => explain(false)}>Got it</button>
             <button className="link" onClick={() => { explain(false); show('credits') }}>Credits</button>
           </section>

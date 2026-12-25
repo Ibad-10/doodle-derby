@@ -167,3 +167,23 @@ test('one player: starts at once, no bots, ten doodles', async () => {
   assert.ok(solo.room.results[0].points > 2000)
   solo.stop()
 })
+
+test('the leaderboard keeps the best game of each player, hides the ids and turns down nonsense', async () => {
+  const id = (n) => String(n).repeat(32), at = base + '/rooms/board'
+  const send = (body) => fetch(at, { method: 'POST', body: JSON.stringify(body) })
+  const add = async (n, name, points) => { const r = await send({ id: id(n), name, points }); assert.equal(r.status, 200); return r.json() }
+  await add(1, 'Ann', 1200)
+  assert.deepEqual((await add(2, 'Bo', 1500)).you, { rank: 1, points: 1500 })
+  const again = await add(1, 'Annie', 900) // a worse game does not count, a new name does
+  assert.deepEqual(again.today, [{ rank: 1, name: 'Bo', points: 1500 }, { rank: 2, name: 'Annie', points: 1200, you: true }])
+  assert.deepEqual(again.week, again.today)
+  assert.equal(again.players, 2)
+  const ask = async (n, points) => (await (await fetch(`${at}?id=${id(n)}&points=${points}`)).json()).would
+  assert.deepEqual(await ask(3, 1300), { rank: 2, next: { rank: 1, name: 'Bo', points: 1500 } }) // looking puts nothing on the board
+  assert.deepEqual(await ask(3, 1600), { rank: 1 })
+  assert.equal(await ask(3, 9999), undefined)
+  assert.equal((await send({ id: id(3), name: 'f u c k', points: 100 })).status, 422)
+  for (const bad of [{ id: id(3), name: 'Cy', points: 5001 }, { id: id(3), name: 'Cy', points: 1.5 }, { id: 'x', name: 'Cy', points: 5 }, null]) assert.equal((await send(bad)).status, 400)
+  const seen = await (await fetch(at)).text()
+  assert.ok(!seen.includes(id(1)) && !seen.includes('you') && seen.includes('Annie'))
+})
