@@ -19,5 +19,5 @@ The same round fills the training wait with the players' own drawings, then read
 
 ## Rules for building
 - The room is the referee. Answers, near lists and the robot's later thoughts never reach a phone before the end of a doodle.
-- 40 kinds and 200 drawings now; the goal is 100 kinds and 600 drawings, all safe for children and readable. Quick, Draw! by Google, CC BY 4.0, credited on screen.
+- 40 kinds and 200 drawings now; the goal is 100 kinds and 600 drawings, all safe for children and readable. Quick, Draw! by Google, CC BY 4.0, credited on the Credits page (linked from the title and the end screen), never on the playing screen.
 - No paid service is called while playing.
