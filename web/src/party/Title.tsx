@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CODE, NAME_MAX } from '../../../shared/protocol'
 import { title } from '../game'
+import Parade from '../stage/Parade'
 import type { Scene } from './fake'
 
 export function Skater() {
@@ -44,15 +45,16 @@ export function Skater() {
   </svg>
 }
 
-export function Title({ play, enter, help, parade, invite }: {
+export function Title({ play, enter, help, invite, world }: {
   play: () => void; enter: (scene: Scene, name: string, code: string) => void
-  help: () => void; parade: () => void; invite: string | null
+  help: () => void; invite: string | null; world?: 'desert' | 'mountain'
 }) {
   const [name, setName] = useState(() => {
     try { return localStorage.getItem('derby-name')?.slice(0, NAME_MAX) ?? '' } catch { return '' }
   })
   const [code, setCode] = useState(invite?.toUpperCase() ?? '')
-  const [join, setJoin] = useState(invite !== null)
+  const [form, setForm] = useState(invite !== null ? 'join' : '')
+  const join = form === 'join'
   const [error, warn] = useState('')
   function room(create = false) {
     if (!create && !CODE.test(code)) return warn('Use four letters. Skip I and O.')
@@ -60,36 +62,40 @@ export function Title({ play, enter, help, parade, invite }: {
       name.trim() || 'Sprout', create ? 'WXYZ' : code)
   }
   return <main className="lineup">
-    <div className="bill">
-      <h1>{title.split(' ').map((word, i) => <span key={i}>{word} </span>)}</h1>
-      <button className="skate" aria-label="Watch the parade" onClick={parade}><Skater/></button>
+    <Parade world={world}/>
+    <h1 aria-label={title}>{title.split(' ').map((word,i) => <span key={i} aria-hidden>
+      {Array.from(word,(letter,j)=><i key={j} style={{rotate:`${j%2?4:-4}deg`}}>{letter}</i>)}
+    </span>)}</h1>
+    <div className="start-keys">
+      <button className="sun-key" aria-label="Play now" onClick={play}>
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden><path fill="currentColor" d="M6 3Q6 0 10 2L29 14Q32 16 29 18L10 30Q6 32 6 28Z"/></svg>
+        Play
+      </button>
+      <button className="sea-key" onClick={()=>setForm('create')}>Create room</button>
+      <button className="sea-key" onClick={()=>setForm('join')}>Join</button>
+      <button className="guess-key" onClick={() => enter('guess', name || 'Sprout', '')}>
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden>
+          <path d="M3 21l1-5L18 2l4 4-14 14zM15 5l4 4"/></svg>Guess the Doodle
+      </button>
+      <button className="help-key" onClick={help}>How to play</button>
     </div>
-    <form className="ticket paper" onSubmit={e => { e.preventDefault(); if (join) room(); else play() }}>
-      <h2>{join ? 'Join a room' : 'Draw it. Race it!'}</h2>
+    {form && <dialog className="stage-dialog" ref={node=>{ if(node&&!node.open)node.showModal() }} onCancel={()=>setForm('')}>
+    <form className="ticket" onSubmit={e => { e.preventDefault(); room(!join) }}>
+      <h2>{join ? 'Join a room' : 'Create a room'}</h2>
       <label>Your name<input autoComplete="nickname" maxLength={NAME_MAX} value={name} placeholder="Sprout"
         onChange={e => {
           setName(e.target.value)
           try { localStorage.setItem('derby-name', e.target.value) } catch { /* Private browsing */ }
         }}/></label>
-      {join ? <>
+      {join && <>
         <label>Room code<input className="code-entry" maxLength={4} autoCapitalize="characters" value={code}
           onChange={e => { warn(''); setCode(e.target.value.toUpperCase().trim()) }}/></label>
         {error && <small role="alert">{error}</small>}
-        <button className="big">Join room</button>
-        <button type="button" className="link" onClick={() => {
-          setJoin(false); warn(''); history.replaceState(null, '', location.pathname)
-        }}>Back</button>
-      </> : <>
-        <button className="big">Play now</button>
-        <div className="pair">
-          <button type="button" className="honey" onClick={() => room(true)}>Create room</button>
-          <button type="button" className="honey" onClick={() => setJoin(true)}>Join with code</button>
-        </div>
-        <div className="pair tear">
-          <button type="button" className="link" onClick={() => enter('guess', name || 'Sprout', '')}>Guess the Doodle</button>
-          <button type="button" className="link" onClick={help}>How to play</button>
-        </div>
       </>}
-    </form>
+      <button className="sun-key">{join?'Join room':'Create room'}</button>
+      <button type="button" className="link" onClick={() => {
+        setForm(''); warn(''); if (invite!==null) history.replaceState(null, '', location.pathname)
+      }}>Back</button>
+    </form></dialog>}
   </main>
 }

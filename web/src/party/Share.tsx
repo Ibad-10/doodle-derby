@@ -1,64 +1,68 @@
-import { useState, type RefObject } from 'react'
+import { useState } from 'react'
 import { title } from '../game'
-import { places, placeName } from '../Podium'
 
 type Props = {
-  frame: RefObject<HTMLCanvasElement | null>
-  rank: number
-  count: number
+  image: string
+  place: string
+  world: 'desert'|'mountain'
+  dnf?: boolean
   doodle: string
-  ready: boolean
   line?: string
 }
 
-async function picture({ frame, rank, count, doodle, line }: Props) {
+async function picture({ image, place, world, dnf, doodle, line }: Props) {
   const page = document.createElement('canvas')
   page.width = 1200
   page.height = 675
   const g = page.getContext('2d')!
   const img = new Image()
   img.src = doodle
-  await img.decode()
-  const source = frame.current
-  if (!source?.width) throw Error('Missing podium')
-  g.fillStyle = '#124859'
+  const clay = new Image()
+  clay.src = image
+  await Promise.all([img.decode(),clay.decode(),document.fonts.ready])
+  const sky = g.createLinearGradient(0,0,0,675)
+  sky.addColorStop(0,world==='desert'?'#137c91':'#3365aa')
+  sky.addColorStop(1,world==='desert'?'#ffd893':'#d2ecff')
+  g.fillStyle = sky
   g.fillRect(0, 0, page.width, page.height)
-  g.fillStyle = '#fff4da'
-  g.beginPath()
-  g.roundRect(30, 30, 1140, 615, 48)
-  g.fill()
-  g.strokeStyle = '#c47a44'
-  g.lineWidth = 4
-  g.setLineDash([12,10])
-  g.stroke()
-  g.fillStyle = '#b62639'
+  const ink='#172d4b'
+  for(let i=0;i<60;i++) for(let j=0;j<2;j++){
+    g.fillStyle=(i+j)%2?ink:'white'
+    g.fillRect(i*20,j*20,20,20)
+  }
   g.textAlign = 'center'
   g.font = '78px Lilita'
-  g.fillText(`${title}  ·  ${placeName(rank)}!`, 600, 129, 1020)
+  g.lineJoin='round'
+  g.lineWidth=15
+  g.strokeStyle=ink
+  g.fillStyle='#ffce46'
+  const heading=`${title}  ·  ${dnf?'DNF':place+'!'}`
+  g.strokeText(heading,600,133,1050)
+  g.fillText(heading,600,133,1050)
   g.save()
   g.translate(328, 347)
   g.rotate(-.07)
   g.shadowBlur = 20
   g.shadowColor = '#60221844'
   g.shadowOffsetY = 9
-  g.drawImage(img, -180, -180, 360, 360)
+  g.fillStyle='white'
+  g.fillRect(-174,-174,348,348)
+  g.shadowColor='transparent'
+  g.drawImage(img, -165, -165, 330, 330)
+  g.fillStyle='#ffdb73ce'
+  g.fillRect(-56,-193,112,41)
   g.restore()
-  // The orthographic podium allocates one equal-width slice to each racer.
-  const width = source.width / count
-  const crop = document.createElement('canvas')
-  crop.width = Math.floor(Math.min(width, source.height * .95))
-  crop.height = source.height
-  const x = (places(count).indexOf(rank) + .5) * width - crop.width / 2
-  const ctx = crop.getContext('2d')!
-  ctx.drawImage(source, x, 0, crop.width, crop.height, 0, 0, crop.width, crop.height)
-  const pixels = ctx.getImageData(0, 0, crop.width, crop.height).data
-  const first = pixels.findIndex((v,i) => i % 4 === 3 && v > 16)
-  if (first < 0) throw Error('Racer still loading')
-  const top = Math.floor(first / (4 * crop.width))
-  const h = crop.height - top
-  const scale = Math.min(490 / crop.width, 395 / h)
-  g.drawImage(crop, 0, top, crop.width, h, 850 - crop.width * scale / 2, 540 - h * scale, crop.width * scale, h * scale)
-  g.fillStyle = '#105247'
+  g.lineCap='round'
+  const arrow=new Path2D('M498 266Q558 166 598 226C625 294 519 217 588 203Q647 187 687 251L643 242M687 251L689 210')
+  g.lineWidth=23;g.strokeStyle='white';g.stroke(arrow)
+  g.lineWidth=11;g.strokeStyle=ink;g.stroke(arrow)
+  g.save()
+  g.shadowColor='#172d4b66';g.shadowBlur=14;g.shadowOffsetY=10
+  g.drawImage(clay,680,155,390,390)
+  g.restore()
+  g.fillStyle=ink
+  g.beginPath();g.roundRect(68,555,1064,90,24);g.fill()
+  g.fillStyle='white'
   g.font = '44px Patrick'
   g.fillText(line || 'My crayon wants a victory lap.', 600, 603, 1040)
   return new Promise<Blob>((resolve, reject) => page.toBlob(blob => blob ? resolve(blob) : reject(), 'image/png'))
@@ -83,5 +87,5 @@ export function Share(props: Props) {
       setTimeout(() => URL.revokeObjectURL(a.href), 30000)
     } catch { fail(true) }
   }
-  return <button disabled={!props.ready} onClick={share}>{failed ? 'Retry picture' : 'Share card'}</button>
+  return <button className="sea-key" onClick={share}>{failed ? 'Retry picture' : 'Share'}</button>
 }

@@ -3,35 +3,6 @@
 .stage :focus-visible { outline: 3px solid #157aa3; outline-offset: 3px }
 .stage button:disabled { cursor: default }
 .stage ::selection { color: var(--deep); background: var(--gold) }
-.stage.page-title {
-  background:
-    radial-gradient(ellipse 77% 29% at 83% 110%, #fcfffa 98%, transparent 99%),
-    radial-gradient(ellipse 86% 36% at 12% 108%, #d6edf5 98%, transparent 99%),
-    radial-gradient(circle, #fff9df 1px, transparent 2px) 6px 8px / 65px 93px,
-    radial-gradient(circle, #fff8de 2px, transparent 3px) 5px 14px / 153px 115px,
-    radial-gradient(ellipse 62% 58% at 28% 93%, #9df7dc, transparent),
-    linear-gradient(165deg, #092542 4%, #125876 58%, #f4d7b1);
-  overflow: auto;
-}
-.stage.page-title:before {
-  content: ''; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(160deg, #b3e6e7, #30708d 73%, #183f5c);
-  clip-path: polygon(0 48%, 12% 72%, 19% 62%, 30% 80%, 48% 59%, 61% 79%, 80% 50%, 88% 64%, 100% 36%, 100% 84%, 70% 90%, 0 76%);
-}
-.page-title .lineup {
-  width: min(1050px, 94vw); aspect-ratio: auto;
-  display: flex; align-items: center; justify-content: space-around;
-  text-align: center; padding: 64px 0 24px;
-}
-.bill { width: 50%; position: relative; display: grid; justify-items: center }
-.bill h1 {
-  font-size: min(11vw, 17vh, 144px); line-height: .82; margin: 0; rotate: -6deg;
-  color: var(--cream); letter-spacing: -.035em; text-shadow: 0 .055em #e9ad66, 0 .1em #102e40;
-  filter: drop-shadow(0 7px 6px #0f283b66);
-}
-.bill h1 span { display: block }
-.bill h1 span + span { color: #f74444; text-shadow: 0 .055em #a71a30, 0 .1em #122d41; -webkit-text-stroke: .08em #fff2d1; paint-order: stroke }
-.skate { padding: 0; width: min(100%, 68dvh); background: transparent; box-shadow: none; margin-top: 4dvh }
 .skater { display: block; width: 100%; filter: drop-shadow(0 7px 3px #09294240) }
 .back-ticket { position: fixed; bottom: 7%; z-index: 5 }
 .ticket.paper {
@@ -178,10 +149,6 @@
   .spread .medals { font-size: 14px }
   .ticket.finish h1 { font-size: 28px }
   .stage .results .rostrum>div:first-child { height: 14dvh !important }
-  .page-title .lineup { flex-direction: column; padding: 68px 0 30px; gap: 10px }
-  .bill { width: 100% }
-  .bill h1 { font-size: min(21vw, 10dvh) }
-  .skate { width: min(60vw, 28dvh); margin-top: 22px }
   .ticket.paper { padding: 22px 19px }
   .ticket .honey { font-size: 17px }
   .faces:not(.tiny)>div { font-size: 14px }
@@ -201,9 +168,6 @@
   .spread .tabs, .spread .ballot, .ticket.finish h2 { margin-bottom: 7px }
   .prizes { max-height: 38dvh }
   .stage .results .rostrum>div:first-child { height: 21dvh !important }
-  .page-title .lineup { padding: 58px 0 15px }
-  .bill h1 { font-size: 16dvh }
-  .skate { width: 52dvh; margin-top: 18px }
   .ticket.paper { padding: 18px 22px }
   .ticket.paper h1, .ticket.paper h2 { font-size: 25px; margin: 0 0 6px }
   .ticket button.big { margin-top: 10px; font-size: 23px; padding: 10px }
@@ -232,17 +196,9 @@
   .paper.board .board-colours { row-gap: 2px }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .skate { animation: glide .72s cubic-bezier(.2,.7,.26,1.18) }
-  @keyframes glide { from { translate: -35% 0; rotate: -9deg } }
   .emotes output { animation: cheer 1.2s ease-out both }
   @keyframes cheer { to { translate: 15px -92px; rotate: 22deg; opacity: 0 } }
 }
 @media (prefers-reduced-motion: reduce) {
   .stage *, .stage *:before, .stage *:after { animation: none !important; transition: none !important }
 }
-
-/* The race plays behind the title: the words and ticket move to the left and the drawn skater makes room for it. */
-.page-title:has(.running) .lineup { transform: translate(-27vw, 0) scale(.86); flex-direction: column; justify-content: center; gap: 8px }
-.page-title:has(.running) .lineup .skate { display: none }
-.page-title:has(.running) .lineup .bill h1 { font-size: min(9vw, 15dvh) }
-.page-title:has(.running) .lineup :is(input, label, a) { pointer-events: auto }

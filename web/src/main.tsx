@@ -23,7 +23,6 @@ const scene = (preview ? query.get('scene') ?? 'title' : 'title') as Scene
 const Draw = lazy(async () => ({ default: (await import('./Draw')).Draw }))
 const Riddle = lazy(async () => ({ default: (await import('./Draw')).Riddle }))
 const Valley = lazy(async () => ({ default: (await import('./Valley')).Valley }))
-const Logo = lazy(async () => ({ default: (await import('./Valley')).Logo }))
 const Party = lazy(() => import('./party/Party'))
 const SoloTouch = lazy(async () => ({ default: (await import('./Controls')).SoloTouch }))
 const loadDerby = () => import('./Derby')
@@ -31,7 +30,9 @@ const Workshop = lazy(async () => ({ default: (await loadDerby()).Workshop }))
 const Notebook = lazy(async () => ({ default: (await loadDerby()).Notebook }))
 const Race = lazy(async () => ({ default: (await loadDerby()).Race }))
 const Results = lazy(async () => ({ default: (await loadDerby()).Results }))
-const Parade = lazy(() => import('./Parade'))
+const stagePreview = location.pathname.endsWith('/stage.html')
+const stageScene = stagePreview ? query.get('scene') : null
+const stageWorld = stagePreview ? query.get('world') === 'mountain' ? 'mountain' : 'desert' : undefined
 const Account = lazy(() => import('./Account'))
 void restorePlayer().then(async () => {
   if (bringsGuests()) await (await import('./gallery-store')).bringGuests()
@@ -70,7 +71,6 @@ function App() {
       query.delete('room')
       history.replaceState(null, '', location.pathname)
     }
-    showParade(false)
     show('title')
   }
   async function shuffle(what: 'riddle' | 'terrain') {
@@ -134,13 +134,22 @@ function App() {
   }, [])
   useEffect(() => mute(quiet), [quiet])
   useEffect(() => soundtrack(page), [page, quiet])
-  const [showcase, showParade] = useState(false)
-  // The moving race behind the title. The title and its buttons load first.
   useEffect(() => {
-    if (page !== 'title' || matchMedia('(prefers-reduced-motion:reduce),(max-width:680px),(max-height:400px)').matches) return
-    const t = setTimeout(() => showParade(true), 380)
-    return () => clearTimeout(t)
-  }, [page])
+    if (!stagePreview) return
+    if (stageScene === 'room' || stageScene === 'champion') {
+      setRoom({scene:stageScene==='room'?'podium':'champion',name:'Marshmallows',code:'WXYZ'})
+      show('party')
+    } else if (stageScene === 'results' || stageScene === 'dnf') {
+      show('loading')
+      void import('./stage/preview').then(m=>m.sample(query,stageWorld!)).then(sample=>{
+        setBook(sample.book)
+        setArt(sample.art)
+        setCourse(sample.course)
+        setResult(sample.f)
+        show('results')
+      }).catch(goHome)
+    }
+  }, [])
   useEffect(() => {
     if (page === 'draw' || (page === 'party' && room.scene !== 'guess')) preloadTrack()
   }, [page, room])
@@ -177,12 +186,12 @@ function App() {
         if ((e.target as HTMLElement).closest('button')) sound('click')
       }}
     >
-      {page !== 'title' && <Suspense fallback={null}><Valley /></Suspense>}
-      {page!=='title'&&!shelf&&<button className="home-button" aria-label={title + ' home'} onClick={()=>{
+      {page !== 'title' && page !== 'results' && <Suspense fallback={null}><Valley /></Suspense>}
+      {page!=='title'&&page!=='results'&&!shelf&&<button className="home-button" aria-label={title + ' home'} onClick={()=>{
         if(['draw','workshop','race'].includes(page)&&!confirm('Go home and leave this game?'))return
         goHome()
       }}><img src="/favicon.svg" alt="" /></button>}
-      {demo && !shelf && !preview && page !== 'party' && !accounts && (
+      {demo && !shelf && !preview && page !== 'party' && page !== 'title' && !accounts && (
         <div className="demo">
           <i /> Demo data
         </div>
@@ -214,16 +223,8 @@ function App() {
           </Suspense>
         </Recovery>
       )}
-      {page === 'title' && showcase && !shelf && (
-        <Recovery fallback={null}>
-          <Suspense fallback={null}>
-            <div hidden><Logo/></div>
-            <Parade />
-          </Suspense>
-        </Recovery>
-      )}
       {page === 'title' && !shelf && (
-        <Title play={play} parade={() => showParade(true)} help={() => explain(true)}
+        <Title play={play} world={stageWorld} help={() => explain(true)}
           invite={scene === 'join' ? '' : query.get('room')}
           enter={(scene,name,code) => { setRoom({scene,name,code}); show('party') }}/>)}
       {help && (
@@ -304,9 +305,16 @@ function App() {
               gallery={()=>openShelf(true)}
               browsing={shelf}
               riddleId={course!.id}
+              track={course!.track}
               book={book!}
               art={art!}
               f={result!}
+              preview={stagePreview}
+              replay={() => {
+                // The preview can show five podium places. Solo Heat has four lanes.
+                if (stagePreview && book!.team.length>4) setBook({...book!,team:book!.team.slice(0,4)})
+                show('race')
+              }}
               again={() => show('draw')}
               next={play}
               home={goHome}

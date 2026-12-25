@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Stage preview</title>
+    <link rel="icon" href="/favicon.svg">
+  </head>
+  <body style="margin:0">
+    <div id="root"></div>
+    <details style="position:fixed;bottom:4px;left:4px;background:#fff5db;color:#172d4b;z-index:30;border-radius:12px;padding:4px;font:16px Lilita">
+      <summary style="line-height:44px;cursor:pointer">States</summary>
+      <form style="display:grid;gap:6px;padding:8px">
+        <select name="scene" aria-label="Screen"><option>title</option><option>results</option><option>dnf</option><option>room</option><option>champion</option></select>
+        <select name="world" aria-label="World"><option>desert</option><option>mountain</option></select>
+        <label>Racers <input name="count" type="number" min="1" max="5" value="5"></label>
+        <label>Place <input name="place" type="number" min="1" max="5" value="3"></label>
+        <button>Show</button>
+      </form>
+    </details>
+    <style>details :is(input,select){min-height:44px;font:18px Lilita}</style>
+    <script>
+      const params = new URLSearchParams(location.search)
+      document.querySelector('details').hidden = params.has('clean')
+      for (const field of document.querySelectorAll('[name]')) if (params.has(field.name)) field.value=params.get(field.name)
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

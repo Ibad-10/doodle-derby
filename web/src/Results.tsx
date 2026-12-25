@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import confetti from 'canvas-confetti'
-import { api, ordinal, request, effect, hushMusic,narrating,silence,solo,speak,podiumLine, type Finish } from './game'
+import { api, request, hushMusic,narrating,silence,solo,speak,podiumLine, type Course, type Finish } from './game'
 import { Notebook, type Book } from './Workshop'
 import { Podium, placeName, reveal } from './Podium'
-import { Share } from './party/Share'
+import { setting } from './camp/replay'
 import {addResult} from './gallery-store'
-import { Pile } from './Physical'
 import type { Art } from './Draw'
 
 type Review = { why: string[]; tip: string; roast: string }
@@ -72,7 +70,7 @@ function localReview(f: Finish, book: Book): Review {
     return {
       why: ['The course closed before you reached the ribbon.'],
       tip: 'Try a lower body and wider feet.',
-      roast: 'The cocoa is still warm.',
+      roast: 'My feet took the scenic route.',
     }
   const player = book.team[0]
   const mismatch = f.splits.find((s) => player.gears[s.gear].world !== s.world)
@@ -93,50 +91,49 @@ function localReview(f: Finish, book: Book): Review {
       ? 'Draw shorter legs set farther apart for a steadier landing.'
       : `Save a sprint for the ${slowest.world} stretch.`,
     roast:
-      f.place === 1 ? 'Somebody put rocket fuel in the cocoa.' : 'An excellent audition for the sleigh team.',
+      f.place === 1 ? 'Those feet deserve a medal.' : 'My crayon wants a victory lap.',
   }
 }
 export function Results({
   book,
   art,
   f,
+  replay: raceAgain,
+  preview,
   again,
   next,
   home,
   riddleId,
+  track,
   gallery,browsing,
 }: {
   book: Book
   art: Art
   f: Finish
+  replay: () => void
+  preview?: boolean
   again: () => void
   next: () => void
   home: () => void
   riddleId: string
+  track: Course['track']
   gallery?:()=>void
   browsing?:boolean
 }) {
   const [open, read] = useState(false),
     [review, set] = useState<Review>()
-  const party = useRef<HTMLCanvasElement>(null!)
-  const frame = useRef<HTMLCanvasElement>(null)
-  const [shownCount, revealTo] = useState(0)
   const [board, setBoard] = useState<Board>()
-  const [notes, seeNotes] = useState(false)
   const [spotlight,light]=useState(-1)
   const [replay,repeat]=useState(0)
   const shown=useRef(-1)
-  const [busy,setBusy]=useState(true)
   useEffect(()=>{
     if(open||browsing||shown.current===replay)return
     shown.current=replay
-    setBusy(true)
     let stopped=false
-    const burst=confetti.create(party.current,{resize:true})
     const delay=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms))
     async function conduct(){
       if(!replay){
-        speak(podiumLine(f,book.team[0].name),'win',book.team[0].id,true)
+        if(f.dnf||f.place<=4) speak(podiumLine(f,book.team[0].name),'win',book.team[0].id,true)
         while(!stopped&&narrating())await delay(50)
         await delay(500)
       }
@@ -145,29 +142,23 @@ export function Results({
       const ranks=replay?[f.order.indexOf(0)]:reveal(f.order.length)
       for(const rank of ranks){
         if(stopped)return
-        if (!replay) revealTo(ranks.indexOf(rank) + 1)
         light(rank)
         const start=performance.now()
         await solo(book.team[f.order[rank]].call)
         if(stopped)return
-        if(!rank&&!replay){
-          burst({particleCount:115,spread:115,origin:{y:.5},colors:['#e83740','#fcca53','#159e7b','#fff4da'],disableForReducedMotion:true})
-          effect('crowd')
-          await delay(1600)
-        }
         await delay(Math.max(0,620-(performance.now()-start)))
         if(stopped)return
         light(-1)
         await delay(500)
       }
-      if(!stopped){hushMusic(false);setBusy(false)}
+      if(!stopped)hushMusic(false)
     }
     void conduct()
-    return ()=>{stopped=true;burst.reset();light(-1);setBusy(false);revealTo(f.order.length);hushMusic(false);silence()}
+    return ()=>{stopped=true;light(-1);hushMusic(false);silence()}
   },[book,f,open,browsing,replay])
   useEffect(()=>{
-    if(!f.dnf)void addResult(book.team[0].id,{track:riddleId,time:f.time,place:f.place})
-  },[book,f,riddleId])
+    if(!preview&&!f.dnf)void addResult(book.team[0].id,{track:riddleId,time:f.time,place:f.place})
+  },[book,f,riddleId,preview])
   useEffect(() => {
     if (!api || book.demo || f.dnf) return
     const ctrl = new AbortController()
@@ -209,55 +200,23 @@ export function Results({
         <Notebook book={book} art={art} archive />
       </section>
     )
-  return (
-    <>
-      <Pile party />
-      <canvas className="pile" ref={party} aria-hidden />
-      <section className="paper results pinned">
-        <div className="stamp">Race results</div>
-        <h1>
-          {f.dnf ? 'Course closed' : `You came ${placeName(f.place - 1)}!`} &nbsp; {f.time.toFixed(2)}s
-        </h1>
-        <div className="report">
-          <Podium team={book.team} order={f.order} spotlight={spotlight} frame={frame}
-            shown={shownCount} hear={busy?undefined:()=>repeat(n=>n+1)}/>
-          <div className="why">
-            {board && (
-              <button className="switch-board" onClick={() => seeNotes((q) => !q)}>
-                {notes ? 'Top ten' : 'Coach notes'}
-              </button>
-            )}
-            {board && !notes ? (
-              <Leaderboard board={board} />
-            ) : (
-              <>
-                {review ? (
-                  <>
-                    <b>Why {ordinal[f.place - 1]}?</b>
-                    {review.why.map((text, i) => (
-                      <p key={i}>{text}</p>
-                    ))}
-                    <b>Coach's tip</b>
-                    <p>{review.tip}</p>
-                  </>
-                ) : (
-                  'Coach is checking the times...'
-                )}
-              </>
-            )}
-          </div>
-        </div>
-        <p>{review?.roast}</p>
-        <footer>
-          <button onClick={again}>Redraw and rematch</button>
-          <button onClick={next}>New riddle</button>
-          <Share frame={frame} count={f.order.length} rank={f.order.indexOf(0)}
-            ready={shownCount === f.order.length} doodle={art.doodle} line={review?.roast}/>
-          <button onClick={home}>Home</button>
-          {!!book.events.length&&<button onClick={() => read(true)}>Coach's notebook</button>}
-          {gallery&&<button onClick={gallery}>My creatures</button>}
-        </footer>
-      </section>
-    </>
-  )
+  const me=book.team[0]
+  const world=setting({id:riddleId,track})==='snow'?'mountain':'desert'
+  const notes=review??localReview(f,book)
+  return <Podium team={book.team} order={f.order} mine={0} world={world} time={f.time} dnf={f.dnf}
+    headline={f.dnf?'You didn’t finish':<>You came <em>{placeName(f.place-1)}!</em></>}
+    again={raceAgain} spotlight={spotlight} line={notes.roast} tip={notes.tip} choices={[
+      {name:'New riddle',action:next},
+      {name:'Redraw and rematch',action:again},
+      {name:"Coach's tips",content:<div className="tips">
+        <b>{notes.tip}</b>
+        {notes.why.map((text,i)=><p key={i}>{text}</p>)}
+        <p>{notes.roast}</p>
+      </div>},
+      ...(book.events.length?[{name:"Coach's notebook",action:()=>read(true)}]:[]),
+      ...(me.call?.generated||me.call?.recorded?[{name:'Hear it again',action:()=>repeat(n=>n+1)}]:[]),
+      ...(board?[{name:'Top ten',content:<Leaderboard board={board}/>}]:[]),
+      ...(gallery?[{name:'My creatures',action:gallery}]:[]),
+      {name:'Home',action:home},
+    ]}/>
 }
