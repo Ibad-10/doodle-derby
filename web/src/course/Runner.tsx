@@ -8,27 +8,30 @@ import type { Model } from '../Toy'
 import { useClay } from '../Sculpture'
 import type { Bursts } from './bursts'
 import type { Feel } from './feel'
+import type { Film } from './finish'
 import type { Heat } from './heat'
 import { painted } from './scene/paint'
 
 /** Clay balls and tubes, only for an animal whose drawing could not be read. */
 function plain(r: Racer, colors: string[]) {
-  const object3D = new T.Group(), shapes = r.shapes(), turn = new T.Matrix4()
+  const object3D = new T.Group(), shapes = r.shapes(), at = new T.Matrix4(), spot = new T.Vector3(), turn = new T.Quaternion(), one = new T.Vector3(1, 1, 1), { geom_pos: P, geom_quat: Q } = r.model
+  const rest = shapes.map(({ geom: g }) => new T.Matrix4().compose(spot.fromArray(P, 3 * g), turn.set(Q[4 * g + 1], Q[4 * g + 2], Q[4 * g + 3], Q[4 * g]), one))
   for (const [i, s] of shapes.entries()) {
     const radius = Math.max(0.08, s.radius * 1.7)
     const mesh = new T.Mesh((s.kind === 'sphere' ? new T.SphereGeometry(radius, 16, 12) : new T.CapsuleGeometry(radius, s.halfLength * 2, 5, 12)).rotateX(Math.PI / 2),
       new T.MeshStandardMaterial({ color: colors[i % colors.length] || '#df7042', roughness: 0.85 }))
     mesh.castShadow = true
+    mesh.matrixAutoUpdate = false
     object3D.add(mesh)
   }
   return {
     object3D,
     update() {
-      const P = r.data.geom_xpos, M = r.data.geom_xmat
-      shapes.forEach(({ geom }, i) => {
-        const [a, b, c, d, e, f, g, h, k] = M.subarray(9 * geom, 9 * geom + 9)
-        object3D.children[i].position.fromArray(P, 3 * geom)
-        object3D.children[i].quaternion.setFromRotationMatrix(turn.set(a, b, c, 0, d, e, f, 0, g, h, k, 0, 0, 0, 0, 1))
+      const { xpos: X, xquat: Q } = r.data
+      shapes.forEach(({ body: b }, i) => {
+        at.compose(spot.fromArray(X, 3 * b), turn.set(Q[4 * b + 1], Q[4 * b + 2], Q[4 * b + 3], Q[4 * b]), one)
+        object3D.children[i].matrix.multiplyMatrices(at, rest[i])
+        object3D.children[i].matrixWorldNeedsUpdate = true
       })
     },
     dispose() { for (const m of object3D.children as T.Mesh[]) { m.geometry.dispose(); (m.material as T.Material).dispose() } },
@@ -37,7 +40,7 @@ function plain(r: Racer, colors: string[]) {
 
 const ahead = new T.Vector3(), way = new T.Vector3()
 /** live: clay that comes during the race is put on at once. */
-export function Runner({ heat, feel, i, c, doodle, still, live = false }: { heat: Heat; feel: Feel; i: number; c: Creature; doodle: Model['skin']; still: boolean; live?: boolean }) {
+export function Runner({ heat, feel, film, i, c, doodle, still, live = false }: { heat: Heat; feel: Feel; film: Film; i: number; c: Creature; doodle: Model['skin']; still: boolean; live?: boolean }) {
   const r = heat.racers[i], root = useRef<T.Group>(null!), clay = useClay(c, r, live)
   const spare = useMemo(() => (doodle ? null : plain(r, c.colors)), [doodle, r, c])
   useEffect(() => () => spare?.dispose(), [spare])
@@ -46,8 +49,10 @@ export function Runner({ heat, feel, i, c, doodle, still, live = false }: { heat
   useEffect(() => { if (clay && heat.clock > 0) feel.bodies[i].v += 7 }, [clay, feel, heat, i]) // a new coat: a happy wobble
   useEffect(() => { if (i === heat.me) console.info('Player body:', skin === clay ? 'clay sculpture' : skin === doodle ? 'puffed drawing' : 'plain clay') }, [skin, clay, doodle, i, heat])
   useFrame(({ camera }) => {
-    const g = root.current, { p } = r.g, q = r.data.qpos, v = r.data.qvel, lead = r.finishedAt === null && !r.remote ? heat.lead : 0
-    painted(skin.object3D, r.dye, r.painted / 2.5)
+    // In the photo finish everybody is where the film has them.
+    const g = root.current, a = film.on ? film.cast[i] : undefined, ground = a ? heat.road.at(a.s, a.side).z : r.g.p.z, v = r.data.qvel, lead = r.finishedAt === null && !r.remote && !a ? heat.lead : 0
+    const q = a ? a.xpos.subarray(3, 6) : r.data.qpos
+    painted(skin.object3D, r.dye, (a ?? r).painted / 2.5)
     // Nobody sees an animal behind the camera, or one far down the road.
     const far = way.set(q[0], q[2], -q[1]).sub(camera.position).dot(camera.getWorldDirection(ahead))
     g.visible = far > -1.5 && far < 70
@@ -58,19 +63,36 @@ export function Runner({ heat, feel, i, c, doodle, still, live = false }: { heat
       Object.assign(g.userData, { casts, skin })
       skin.object3D.traverse((m) => { if (m instanceof T.Mesh) m.castShadow = casts })
     }
-    const tall = 1 + feel.bodies[i].stretch, wide = 1 / Math.sqrt(tall), since = r.finishedAt === null ? 0 : heat.clock - r.finishedAt
+    const tall = 1 + (a ?? feel.bodies[i]).stretch, wide = 1 / Math.sqrt(tall), since = r.finishedAt === null ? 0 : (a ? film.time : heat.clock) - r.finishedAt
     const hop = since > 1.3 && !still ? 0.42 * Math.abs(Math.sin(since * 6.2 + i)) : 0
     g.scale.set(wide, wide, tall)
-    g.position.set(q[0] * (1 - wide) + v[0] * lead, q[1] * (1 - wide) + v[1] * lead, p.z + hop)
+    g.position.set(q[0] * (1 - wide) + v[0] * lead, q[1] * (1 - wide) + v[1] * lead, ground + hop)
     // The skins keep themselves above height 0. Here that is the road under the animal, so they get its height taken off for a moment.
-    const bodies = r.data.xpos, geoms = r.data.geom_xpos
-    for (let k = 5; k < 3 * r.meta.bodies; k += 3) bodies[k] -= p.z
-    if (skin === spare) for (let k = 2; k < geoms.length; k += 3) geoms[k] -= p.z
-    skin.update()
-    for (let k = 5; k < 3 * r.meta.bodies; k += 3) bodies[k] += p.z
-    if (skin === spare) for (let k = 2; k < geoms.length; k += 3) geoms[k] += p.z
+    function dress() {
+      const bodies = r.data.xpos
+      for (let k = 5; k < 3 * r.meta.bodies; k += 3) bodies[k] -= ground
+      skin.update()
+      for (let k = 5; k < 3 * r.meta.bodies; k += 3) bodies[k] += ground
+    }
+    if (a) film.wear(i, dress)
+    else dress()
   })
   return <group ref={root}><primitive object={skin.object3D} dispose={null} /></group>
+}
+
+/** The arch fades for a camera that runs under it. From beside the line it stays. Goes after the scenery. */
+export function Arch({ film }: { film: Film }) {
+  useFrame(({ scene }) => {
+    if (film.on) scene.traverse((o) => {
+      const m = (o as T.Mesh).material as T.Material
+      if (m?.userData?.fades && !(o instanceof T.InstancedMesh)) { // the instanced ones are obstacles
+        o.visible = true
+        m.opacity = 1
+        m.depthWrite = true
+      }
+    })
+  })
+  return null
 }
 
 const STARS = 5
@@ -86,7 +108,7 @@ function soft() {
   return new T.CanvasTexture(c)
 }
 /** Everything around the animals, in at most five draw calls. */
-export function Extras({ heat, feel, bursts, still, low }: { heat: Heat; feel: Feel; bursts: Bursts; still: boolean; low: boolean }) {
+export function Extras({ heat, feel, film, bursts, still, low }: { heat: Heat; feel: Feel; film: Film; bursts: Bursts; still: boolean; low: boolean }) {
   const n = heat.racers.length
   const kit = useMemo(() => {
     const group = new T.Group(), dummy = new T.Object3D(), flat = { transparent: true, depthWrite: false, toneMapped: false } as const
@@ -116,6 +138,8 @@ export function Extras({ heat, feel, bursts, still, low }: { heat: Heat; feel: F
       d.scale.setScalar(size)
     }
     shade.count = stars.count = balls.count = 0
+    kit.group.visible = !film.on
+    if (film.on) return bursts.update(Math.min(dt, 0.05))
     racers.forEach((r, i) => {
       const { dizzy } = feel.bodies[i], along = r.s + (r.remote ? 0 : r.pace * lead), blink = r.ghost > 0 && (still || r.ghost % 0.36 < 0.24)
       lay(along, r.side, 0.045, (i === heat.me && r.finishedAt === null) || blink ? Math.max(0.8, r.girth + 0.35) : 0)

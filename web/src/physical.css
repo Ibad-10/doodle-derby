@@ -457,3 +457,131 @@
     margin: 3cqw 0;
   }
 }
+/* The photo finish: a viewfinder while the film runs, then the photo with the place on its paper edge. */
+.race:has(.finish-film) > :is(.race-top, .race-say, .race-watch) {
+  display: none;
+}
+.finish-film {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  overflow: hidden;
+  cursor: pointer;
+  color: white;
+  font: 18px/1.1 Lilita, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.finish-frame {
+  --w: min(83vw, 68dvh);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--w);
+  height: calc(var(--w) * 0.92);
+  translate: -50% -50%;
+}
+.finish-frame > i {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, white 30px, transparent 0 calc(100% - 30px), white 0) top / 100% 5px no-repeat,
+    linear-gradient(90deg, white 30px, transparent 0 calc(100% - 30px), white 0) bottom / 100% 5px no-repeat,
+    linear-gradient(white 30px, transparent 0 calc(100% - 30px), white 0) left / 5px 100% no-repeat,
+    linear-gradient(white 30px, transparent 0 calc(100% - 30px), white 0) right / 5px 100% no-repeat;
+  filter: drop-shadow(0 2px 2px #172d4b99);
+}
+.finish-film em {
+  position: absolute;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  translate: -50%;
+  padding: 5px 14px 7px;
+  border-radius: 12px;
+  background: #172d4be0;
+  font-style: normal;
+  white-space: nowrap;
+}
+.finish-film[data-now='photo'] em {
+  display: none;
+}
+.finish-film[data-now='photo'] .finish-frame {
+  rotate: -2deg;
+}
+.finish-film[data-now='photo'] .finish-frame > i {
+  inset: -14px -14px -86px;
+  border: 14px solid #fffdf4;
+  border-bottom-width: 86px;
+  border-radius: 6px;
+  background: none;
+  filter: none;
+  box-shadow:
+    0 0 0 200vmax #172d4bb8,
+    0 12px 26px 6px #0f203199;
+}
+.finish-frame b {
+  position: absolute;
+  inset: auto 0 -80px;
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: #172d4b;
+  font: 400 54px/1 Lilita, sans-serif;
+}
+.finish-frame small {
+  font: 26px/1 Patrick, sans-serif;
+}
+.finish-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: white;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .finish-flash {
+    animation: finish-flash 0.45s ease-out;
+  }
+  .finish-film[data-now='photo'] .finish-frame {
+    animation: finish-photo 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+}
+@keyframes finish-flash {
+  0%,
+  15% {
+    opacity: 1;
+  }
+}
+@keyframes finish-photo {
+  from {
+    scale: 1.12;
+    rotate: 1deg;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .finish-frame {
+    --w: 74dvh;
+    width: calc(var(--w) * 1.5);
+    height: calc(var(--w) * 0.86);
+  }
+  .finish-film[data-now='photo'] .finish-frame > i {
+    inset: -10px -10px -58px;
+    border-width: 10px 10px 58px;
+  }
+  .finish-frame b {
+    bottom: -54px;
+    height: 50px;
+    font-size: 40px;
+  }
+  .finish-frame small {
+    font-size: 22px;
+  }
+}
+@media (orientation: landscape) and (min-height: 541px) {
+  .finish-frame {
+    --w: 64dvh;
+    width: calc(var(--w) * 1.45);
+    height: calc(var(--w) * 1.02);
+  }
+}
