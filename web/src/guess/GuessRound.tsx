@@ -1,10 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useRef } from 'react'
 import { getStroke } from 'perfect-freehand'
-import { useReducedMotion } from 'motion/react'
-import type { Stroke } from '../../../shared/protocol'
-import type { Judge } from '../../../shared/guess'
-import type { GuessFeedItem, GuessResult, RoundDoodle } from './types'
-import './guess.css'
+import type { Doodle, Stroke } from '../../../shared/protocol'
 
 type Piece = { stroke: Stroke; start: number; end: number; length: number }
 type Trace = { points: number[][]; x: number; y: number; angle: number }
@@ -127,202 +123,52 @@ function crayon(g: CanvasRenderingContext2D, at: Trace, color: string) {
   g.restore()
 }
 
-function scatter(text: string, index: number) {
-  let hash = index * 97
-  for (const letter of text) hash = (hash * 31 + letter.charCodeAt(0)) % 997
-  return hash
-}
-
-function useClock(now: number) {
-  const offset = useRef(now - performance.now())
-  const [time, setTime] = useState(now)
+// The original samples have ordered points, but no timestamps. Reserve a breath in each fifth.
+export function GuessRound({ doodle, offset, streamed }: { doodle: Doodle; offset: number; streamed: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const { strokes, startsAt, endsAt, answer } = doodle
+  const previous = useRef({ count: 0, first: 0, step: -1 })
   useEffect(() => {
-    const measured = now - performance.now()
-    if (Math.abs(measured - offset.current) > 250) offset.current = measured
-  }, [now])
-  useEffect(() => {
-    let raf = 0
-    const tick = () => {
-      setTime(performance.now() + offset.current)
-      raf = requestAnimationFrame(tick)
+    const g = canvas.current!.getContext('2d')!
+    const media = matchMedia('(prefers-reduced-motion: reduce)')
+    const duration = Math.max(1, endsAt - startsAt)
+    const stepMs = duration / 5
+    const elapsed = () => Math.max(0, Date.now() + offset - startsAt)
+    const step = Math.min(4, Math.floor(elapsed()/stepMs))
+    // A network round supplies only the ink released so far. Don't replay old strokes.
+    const old = previous.current
+    if (streamed && strokes.length !== old.count) {
+      previous.current = { count: strokes.length, first: old.count, step }
     }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [])
-  return time
-}
-
-export function GuessRound({
-  doodle,
-  now,
-  onGuess,
-  feed,
-  solved,
-  mine,
-}: {
-  doodle: RoundDoodle
-  now: number
-  onGuess: (text: string) => GuessResult
-  feed: GuessFeedItem[]
-  solved: string[]
-  mine: boolean
-}) {
-  const reduced = useReducedMotion()
-  const root = useRef<HTMLElement | null>(null)
-  const canvas = useRef<HTMLCanvasElement | null>(null)
-  const [text, setText] = useState('')
-  const [note, setNote] = useState<{ kind: Judge | 'wait'; text: string }>()
-  const [shakes, setShakes] = useState(0)
-  const time = useClock(now)
-  const duration = Math.max(1, doodle.endsAt - doodle.startsAt)
-  const plan = useMemo(() => makePlan(doodle.strokes, duration), [doodle.strokes, duration])
-  const left = Math.max(0, doodle.endsAt - time)
-  const over = time >= doodle.endsAt
-  const revealed = !!doodle.answer
-
-  useEffect(() => {
-    const view = window.visualViewport
-    if (!view) return
-    const update = () => {
-      const keyboard = Math.max(0, window.innerHeight - view.height - view.offsetTop)
-      root.current?.style.setProperty('--keyboard', `${keyboard}px`)
-    }
-    update()
-    view.addEventListener('resize', update)
-    view.addEventListener('scroll', update)
-    window.addEventListener('resize', update)
-    return () => {
-      view.removeEventListener('resize', update)
-      view.removeEventListener('scroll', update)
-      window.removeEventListener('resize', update)
-    }
-  }, [])
-
-  useEffect(() => {
-    const g = canvas.current?.getContext('2d')
-    if (!g) return
-    g.clearRect(0, 0, 512, 512)
-    const elapsed = Math.max(0, time - doodle.startsAt)
-    let pen: Trace | null = null
-    for (const piece of plan) {
-      if (reduced || elapsed >= piece.end || revealed) {
-        paint(g, piece.stroke, allPoints(piece.stroke))
-        continue
+    const { first, step: from } = previous.current
+    const plan = makePlan(strokes.slice(first), streamed ? stepMs : duration)
+    let frame = 0
+    let last = -1
+    function draw() {
+      const t = elapsed()
+      const group = Math.floor(t/stepMs)
+      const progress = media.matches ? 1 : Math.min(1, t%stepMs / (stepMs*.82))
+      const time = answer ? duration : (group + progress - (streamed ? from : 0))*stepMs
+      if (!answer && t < duration && (!streamed || group <= from)) frame = requestAnimationFrame(draw)
+      if (time === last) return
+      last = time
+      g.clearRect(0,0,512,512)
+      for (let i=0; i<first && i<strokes.length; i++) paint(g,strokes[i],allPoints(strokes[i]))
+      for (const piece of plan) {
+        if (time >= piece.end || answer) {
+          paint(g,piece.stroke,allPoints(piece.stroke))
+          continue
+        }
+        if (time < piece.start) break
+        const fraction = (time-piece.start)/Math.max(1,piece.end-piece.start)
+        const part = trace(piece.stroke.points, piece.length*fraction)
+        paint(g,piece.stroke,part.points)
+        if (!media.matches && progress < 1) crayon(g,part,'#df3c39')
+        break
       }
-      if (elapsed < piece.start) break
-      const share = Math.min(1, Math.max(0, (elapsed - piece.start) / Math.max(1, piece.end - piece.start)))
-      const eased = share * share * (3 - 2 * share)
-      const part = trace(piece.stroke.points, piece.length * eased)
-      paint(g, piece.stroke, part.points)
-      pen = part
-      break
     }
-    if (pen && !reduced && !revealed) crayon(g, pen, '#df3c39')
-  }, [plan, time, reduced, revealed, doodle.startsAt])
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    const guess = text.trim().slice(0, 40)
-    if (!guess || mine || over || revealed) return
-    const result = onGuess(guess)
-    if (!result) return
-    if (result === 'right') {
-      setText('')
-      setNote({ kind: 'right', text: 'yes!' })
-    } else if (result === 'close') {
-      setNote({ kind: 'close', text: 'close!' })
-    } else {
-      setNote({ kind: 'wrong', text: 'not it' })
-      setShakes((n) => n + 1)
-    }
-  }
-
-  const feedStart = Math.max(0, feed.length - 5)
-  const recent = feed.slice(feedStart)
-  return (
-    <section className="guess-round" ref={root} aria-label="Guess the doodle">
-      <div className="guess-table">
-        <div className="guess-hud">
-          <span>
-            Doodle {doodle.index + 1} of {doodle.of}
-          </span>
-          {doodle.level && <b>{doodle.level}</b>}
-          <strong aria-label={`${Math.ceil(left / 1000)} seconds left`}>{Math.ceil(left / 1000)}</strong>
-        </div>
-        <div className="guess-sheet">
-          <canvas ref={canvas} width="512" height="512" aria-label="A doodle drawing itself" />
-          <div className="guess-feed" aria-live="polite">
-            {recent.map((item, i) => {
-              const seed = scatter(`${item.player}${item.text}`, i)
-              const style = {
-                '--x': `${7 + (seed % 43)}%`,
-                '--y': `${15 + ((seed >> 3) % 46)}%`,
-                '--d': `${4.4 + (seed % 5) * 0.35}s`,
-              } as CSSProperties
-              return (
-                <span key={`${feedStart + i}-${item.player}-${item.text}`} className={item.right ? 'right' : item.close ? 'close' : ''} style={style}>
-                  <b>{item.player.slice(0, 12)}</b> {item.right ? 'got it!' : item.close ? 'is close' : item.text.slice(0, 40)}
-                </span>
-              )
-            })}
-          </div>
-          {revealed && (
-            <div className="guess-reveal" aria-live="polite">
-              {Array.from({ length: 12 }, (_, i) => {
-                const angle = (i / 12) * Math.PI * 2
-                return (
-                  <i
-                    key={i}
-                    style={
-                      {
-                        '--x': `${Math.cos(angle) * 92}px`,
-                        '--y': `${Math.sin(angle) * 70 - 24}px`,
-                        '--c': ['#df3c39', '#e9b72f', '#13916e', '#2482cd', '#f06ba8'][i % 5],
-                      } as CSSProperties
-                    }
-                  />
-                )
-              })}
-              <div>
-                <small>time for the big reveal</small>
-                <h2>It was {doodle.answer!.slice(0, 40)}!</h2>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="guess-entry">
-        {mine ? (
-          <div className="guess-artist">
-            <b>Your doodle is being guessed</b>
-            <span>{solved.length ? `${solved.length} got it` : 'watch them squint'}</span>
-          </div>
-        ) : (
-          <>
-            <form onSubmit={submit} data-shake={shakes} className={note?.kind === 'wrong' ? 'wrong' : ''}>
-              <label htmlFor="guess-box">What is it?</label>
-              <input
-                id="guess-box"
-                value={text}
-                onChange={(event) => {
-                  setText(event.target.value)
-                  setNote(undefined)
-                }}
-                maxLength={40}
-                autoComplete="off"
-                enterKeyHint="done"
-                disabled={over || revealed}
-              />
-              <button type="submit" disabled={over || revealed || !text.trim()}>
-                Guess
-              </button>
-            </form>
-            <div className={`guess-note ${note?.kind ?? ''}`} aria-live="polite">
-              {over && !revealed ? 'time!' : note?.text}
-            </div>
-          </>
-        )}
-      </div>
-    </section>
-  )
+    draw()
+    return () => cancelAnimationFrame(frame)
+  }, [strokes, startsAt, endsAt, answer, offset, streamed])
+  return <canvas ref={canvas} width="512" height="512" role="img" aria-label="A doodle drawing itself"/>
 }

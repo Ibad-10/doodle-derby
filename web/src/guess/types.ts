@@ -1,5 +1,5 @@
-import type { Doodle, Stroke } from '../../../shared/protocol'
-import type { GuessLevel, Judge } from '../../../shared/guess'
+import type { Stroke } from '../../../shared/protocol'
+import type { GuessLevel } from '../../../shared/guess'
 
 export type FixtureDoodle = {
   key: string
@@ -21,7 +21,6 @@ export type GuessFeedItem = {
   text: string
   right?: boolean
   close?: boolean
-}
+} | { player: string; emoji: string }
 
-export type RoundDoodle = Doodle & { level?: GuessLevel }
-export type GuessResult = Judge | void
+export const stepMs = 4000

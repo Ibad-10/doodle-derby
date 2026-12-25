@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 850" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="rock" x2="0" y2="1">
+      <stop stop-color="#f3aa63"/><stop offset="1" stop-color="#cf5d42"/>
+    </linearGradient>
+    <linearGradient id="sand" x2="0" y2="1">
+      <stop stop-color="#ffd58a"/><stop offset="1" stop-color="#ee914b"/>
+    </linearGradient>
+    <g id="mesa" stroke-linejoin="round">
+      <path fill="url(#rock)" d="M-10 319L32 196 49 186 58 124 93 117 104 38 113 25Q175 17 220 28L236 141 259 150 277 232 302 243 368 338Z"/>
+      <path fill="#b55140" d="M113 25L153 39 147 81 164 134 154 158 195 273 214 350-10 319 32 196 49 186 58 124 93 117 104 38Z"/>
+      <path fill="#dc714a" d="M58 124L78 132 65 221 109 273 47 220ZM127 121L143 62 134 129 154 158 132 152Z"/>
+      <path fill="#ffca83" d="M105 32Q156 12 220 28L226 44 151 40ZM164 134L235 131 236 141 165 146Z"/>
+      <path d="M100 79L146 86 222 83M55 166L141 178 260 168M34 208L156 221 271 211M187 54L192 80M228 169L233 206" fill="none" stroke="#973831" stroke-opacity=".32" stroke-width="6"/>
+      <path d="M199 96l5 21m47 73 5 28m-51-25 3 10" stroke="#ffa86c" stroke-linecap="round" stroke-width="7"/>
+    </g>
+    <g id="cactus" fill="none" stroke-linecap="round">
+      <path d="M48 210L52 24M51 113Q4 120 12 71M54 153Q103 155 97 91" stroke="#286e65" stroke-width="32"/>
+      <path d="M55 209L59 24M24 93L21 71M105 114L105 92" stroke="#65ac65" stroke-width="10"/>
+      <path d="M42 33l-14-4m32 43 14-6m-17 111 13-2m22-60-14-4" stroke="#ffe594" stroke-width="4"/>
+      <path d="M46 13Q11 6 29-6L42-1Q47-28 56-5Q82-22 64 7Z" fill="#ef5266"/>
+      <circle cx="49" cy="6" r="6" fill="#ffd570"/>
+    </g>
+    <g id="shore">
+      <use href="#mesa" transform="translate(178 211) scale(.91 .95)" opacity=".6"/>
+      <use href="#mesa" transform="translate(-121 117) scale(1.24 1.55)"/>
+      <path fill="#d26946" d="M0 449Q124 521 319 538L550 627H0Z"/>
+      <path fill="#f3a052" d="M0 502Q97 482 382 584L668 651H0Z"/>
+    </g>
+    <g id="pebbles">
+      <ellipse cx="37" cy="26" rx="51" ry="8" fill="#b15737" opacity=".4"/>
+      <path fill="#be5740" d="M0 25L12 5 44 0 53 22ZM63 26L68 17 86 20 89 24Z"/>
+      <path fill="#ee8950" d="M31 18L12 5 44 0 53 22Z"/>
+    </g>
+  </defs>
+  <path d="M0 460L351 356 494 385 509 314 604 308 651 388 902 329 1075 403 1440 365V735H0Z" fill="#e6ad75"/>
+  <use href="#shore"/>
+  <use href="#shore" transform="translate(1440 -15) scale(-1 1.1)"/>
+  <path fill="url(#sand)" d="M0 566Q363 606 713 538Q1074 512 1440 596V850H0Z"/>
+  <path fill="#ffe19d" d="M0 652Q283 596 522 642Q226 623 0 683ZM964 600Q1287 559 1440 631V657Q1228 585 964 600Z"/>
+  <path d="M0 752Q267 670 517 777T1018 786Q1281 691 1440 702V850H0Z" fill="#f8b563"/>
+  <path d="M0 818Q179 748 391 809M1277 801Q1356 766 1440 786" stroke="#f09953" stroke-width="9" fill="none"/>
+  <use href="#cactus" transform="translate(16 363) rotate(-5)"/>
+  <use href="#cactus" transform="translate(1349 401) rotate(7) scale(.83)"/>
+  <use href="#cactus" transform="translate(1171 497) scale(.44)"/>
+  <use href="#pebbles" transform="translate(9 559)"/>
+  <use href="#pebbles" transform="translate(1329 562)"/>
+  <use href="#pebbles" transform="translate(329 773) scale(.64)"/>
+  <use href="#pebbles" transform="translate(1112 810) scale(.6)"/>
+</svg>

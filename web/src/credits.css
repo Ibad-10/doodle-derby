@@ -1,0 +1,22 @@
+@font-face { font-family: Lilita; src: url(/assets/lilita.ttf); font-display: swap }
+@font-face { font-family: Patrick; src: url(/assets/patrick.ttf); font-display: swap }
+.game-credits {
+  position: fixed; inset: 0; overflow: auto; background: linear-gradient(#137c91,#64c9cf 44%,#f9b158);
+  padding: max(18px,env(safe-area-inset-top)) 12px max(24px,env(safe-area-inset-bottom));
+  color: #172d4b; font: 21px/1.35 Patrick,sans-serif;
+}
+.game-credits article {
+  max-width: 680px; margin: auto; background: #fff5db; padding: clamp(18px,4vw,40px);
+  border-radius: 18px; box-shadow: 0 5px #d5af79,0 13px 20px #14234345;
+}
+.game-credits h1, .game-credits h2, .game-credits summary { margin: 0; font: 34px/1.15 Lilita,sans-serif }
+.game-credits h2 { margin-top: 24px; font-size: 25px }
+.game-credits p { margin: 5px 0 12px }
+.game-credits button {
+  float: right; font: 19px Lilita,sans-serif; border: none; border-radius: 14px;
+  color: #172d4b; background: #ffce46; min-height: 44px; padding: 6px 20px; box-shadow: 0 4px #bf701c; cursor: pointer;
+}
+.game-credits a, .game-credits summary { color: #006454; text-underline-offset: 3px }
+.game-credits summary { font-size: 18px; line-height: 44px; cursor: pointer }
+.game-credits pre, .game-credits code { font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere }
+.game-credits :focus-visible { outline: 3px solid #172d4b; outline-offset: 3px }
