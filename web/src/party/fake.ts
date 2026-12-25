@@ -48,7 +48,7 @@ export function advance(s: Snapshot): Snapshot {
     case 'riddle': return { ...s, room: { ...r, phase: 'draw', phaseEndsAt: now + 90000 } }
     case 'draw': return { ...s, room: { ...r, phase: 'reveal', phaseEndsAt: now + 15000,
       players: r.players.map(p => ({ ...p, drawn: true })),
-      doodle: { artist: '1', strokes: sample, startsAt: now, endsAt: now + 15000, index: 1, of: 1, solved: [] },
+      doodle: { artist: '1', strokes: sample, startsAt: now, endsAt: now + 15000, index: 1, of: 1, solved: [], hint: "_______" },
     } }
     case 'reveal':
       if (r.doodle && !r.doodle.answer) return { ...s, room: { ...r, phaseEndsAt: now + 2500,
