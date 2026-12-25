@@ -1,0 +1,161 @@
+import * as T from 'three'
+import type { Road } from '../course.js'
+import type { Level } from './follow'
+import { Clay, cream, gold, ink, random, red } from './clay'
+import type { Contact } from './hazards'
+
+function cactus(k: Clay, h: number, rand: () => number) {
+  const green = rand() < .5 ? '#23865e' : '#459854'
+  k.tube(green, [0, 0, h / 2], .28, .24, h, undefined, 8)
+  k.ball(green, [0, 0, h], [.24, .24, .25], undefined, 6)
+  for (const i of [-1, 1]) {
+    const z = h * (.36 + rand() * .26)
+    k.box(green, [0, i * .32, z], [.34, .8, .34], .14)
+    k.ball(green, [0, i * .55, z + .34 * h / 2.4], [.2, .2, .52 * h / 2.4], undefined, 6)
+  }
+  for (const i of [-1, 0, 1])
+    k.ball('#f43a57', [0, i * .11, h + .26], [.1, .09, .16], [-i * .55, 0, 0], 5)
+}
+
+function pine(k: Clay, h: number) {
+  k.tube('#854435', [0, 0, .17 * h], .18, .13, .38 * h, undefined, 6)
+  for (let i = 0; i < 3; i++) {
+    const z = (.35 + i * .22) * h, width = (.32 - i * .065) * h
+    k.add(new T.ConeGeometry(width, h * .4, 8, 1, true).rotateX(Math.PI / 2),
+      i === 1 ? '#12596a' : '#15455e', [0, 0, z])
+    k.tube('#faffff', [0, 0, z + .075 * h], width * .985, 0, h * .395, undefined, 8)
+  }
+}
+
+function lodge(k: Clay) {
+  k.box('#9f4240', [0, 0, 1.55], [3.3, 3.7, 3.4], .12)
+  k.box('#a94137', [0, 0, 3.22], [3.25, 2.56, 2.56], 0, [Math.PI / 4, 0, 0])
+  for (const i of [-1, 1]) {
+    k.box(ink, [0, 1.1 * i, 4.02], [4, 3.2, .26], 0, [-i * .76, 0, 0])
+    k.box('#ffffff', [0, 1.1 * i, 4.21], [4.1, 3.34, .26], .1, [-i * .76, 0, 0])
+    k.box(gold, [-1.66, i * .89, 1.86], [.06, .89, 1.15])
+    k.box(ink, [-1.7, i * .89, 1.86], [.05, .075, 1.18])
+    k.box(ink, [-1.7, i * .89, 1.86], [.05, .92, .08])
+  }
+  k.box('#693839', [.9, .87, 4.73], [.55, .55, 1.66])
+  k.box(cream, [.9, .87, 5.55], [.68, .68, .17], .075)
+}
+
+function lizard(k: Clay) {
+  k.ball('#bc5735', [0, 0, .24], [.94, .83, .68])
+  const green = '#85ce31'
+  k.ball(green, [0, 0, .93], [.48, .25, .18])
+  k.ball(green, [.56, -.05, .83], [.47, .095, .09], [0, .23, -.25])
+  k.ball(green, [-.46, 0, 1.08], [.3, .32, .25])
+  for (const i of [-1, 1]) {
+    k.ball(cream, [-.57, i * .18, 1.24], [.12, .12, .13])
+    k.ball(ink, [-.65, i * .19, 1.26], [.066, .07, .084])
+    for (const d of [-1, 1]) k.ball(green, [d * .24, i * .25, .83], [.11, .23, .07])
+  }
+  k.box(red, [-.84, 0, 1.06], [.31, .06, .04])
+}
+
+export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
+  const rand = random(121), w = r.width / 2
+  const group = new T.Group()
+  const distant = new Clay()
+  distant.box(snow ? '#cce4fa' : '#eb8743', [45, 0, -4], [330, 300, 2])
+  for (let i = 0; i < 28; i++) {
+    const a = i * Math.PI / 14, x = 50 + 101 * Math.cos(a), y = 65 * Math.sin(a)
+    const h = snow ? 13 + rand() * 14 : 7 + rand() * 9
+    if (snow) {
+      distant.tube('#7797ba', [x, y, h / 2 - 4], 16, .5, h, undefined, 6)
+      distant.tube('#f4fdff', [x, y, h * .8 - 4], 9.3, .6, h * .62, [0, .13, a], 6)
+    } else {
+      distant.tube('#b0432c', [x, y, h / 2 - 4], 15, 10, h, undefined, 7)
+      distant.tube('#fb9150', [x, y, h - 4], 10.6, 10.2, 1.7, undefined, 7)
+    }
+    if (i % 2 === 0) {
+      const z = 9 + rand() * 8
+      for (let j = -1; j <= 1; j++)
+        distant.ball(snow ? '#ffffff' : '#fff1d9', [x * .89, y * .84 + j * 5, z + rand()], [6, 6, 2.8 - Math.abs(j)], undefined, 6)
+    }
+  }
+  group.add(new T.Mesh(distant.geometry(), mat))
+  // Keep the shoulders attached to the curve; fan out in world Y beyond the verge
+  // so the terrain cannot fold back through the inside of a hairpin.
+  const ground = new Clay()
+  const soil = new T.Color(snow ? '#e3f6ff' : '#ffad52')
+  for (const sign of [-1, 1]) {
+    for (let s = -16; s <= r.length + 16; s += 2) {
+      const p = r.at(s, sign * w)
+      for (const [j, d] of [-.12, 2.8, 5, 10, 21, 40].entries()) {
+        const n = ground.positions.length / 3
+        const z = j < 2 ? -.06 : -.48 + Math.sin(s * .27 + j) * .33 * j + j * .26
+        ground.positions.push(p.x, p.y + sign * d, p.z + z)
+        ground.colors.push(soil.r, soil.g, soil.b)
+        if (j && s > -16) {
+          const face = [n - 7, n - 1, n, n - 7, n, n - 6]
+          ground.indices.push(...(sign > 0 ? face : face.reverse()))
+        }
+      }
+    }
+  }
+  const g = ground.geometry()
+  g.deleteAttribute('normal')
+  g.computeVertexNormals()
+  const floor = new T.Mesh(g, mat)
+  floor.receiveShadow = true
+  group.add(floor)
+  const sections: { mesh: T.Mesh; x: number; roots: [number, number, number][] }[] = []
+  for (let start = -10; start < r.length + 10; start += 15) {
+    const k = new Clay()
+    const roots: [number, number, number][] = []
+    for (const sign of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const s = start + i * 5 + rand() * 2
+        const p = r.at(s, sign * w)
+        const h = 5 + rand() * 8
+        k.base.makeRotationZ(rand()).setPosition(p.x, p.y + sign * (10 + rand() * 3), p.z - 3)
+        if (snow) {
+          k.ball('#dff7ff', [0, 0, 0], [7.4, 6.8, h * .65])
+          k.base.setPosition(p.x, p.y + sign * 16, p.z - 1)
+          if (i !== 1) pine(k, h * .79)
+        } else {
+          k.ball('#ffa443', [0, 0, 0], [9, 8, 4 + rand() * 1.8])
+          k.base.setPosition(p.x, p.y + sign * (17 + rand() * 4), p.z - 4)
+          if (i !== 1) {
+            k.tube('#b44730', [0, 0, h * .5], 7, 5.3, h, undefined, 8)
+            k.tube('#e7753e', [0, 0, h * .66], 6.14, 6, .72, undefined, 8)
+            k.tube('#ff934e', [0, 0, h], 5.68, 5.62, .87, undefined, 8)
+          }
+        }
+        if (i === 2 && quality === 0) continue
+        const side = sign * (w + .84 + rand() * .66)
+        k.at(r, s, side, -.19, rand() * 1.6 - .8)
+        roots.push([s, side, snow ? 3.7 : 2.45])
+        if (snow) pine(k, 2.5 + rand() * 3.5)
+        else if (i !== 2) cactus(k, 1.45 + rand() * 1.64, rand)
+        for (let j = 0; j < Math.max(1, quality); j++) {
+          const radius = .26 + rand() * .58
+          k.ball(snow ? '#f5fbff' : j % 2 ? '#ea783e' : '#fc9142',
+            [rand() * 1.1, sign * .45, .05], [radius, radius * .72, radius * 1.12], [rand(), 0, 0], 5)
+        }
+      }
+    }
+    if (snow && (start === 20 || start === 35 || start === 80)) {
+      k.at(r, start + 10, start === 35 ? -9 : 9, -.45, start === 35 ? -.4 : .4)
+      lodge(k)
+    }
+    if (!snow && start === 5) {
+      k.at(r, 11, w + 1, -.14, .72)
+      lizard(k)
+      roots.push([11, w + 1, 3])
+    }
+    const mesh = new T.Mesh(k.geometry(), mat)
+    group.add(mesh)
+    sections.push({ mesh, x: r.at(start + 7).x, roots })
+  }
+  return { group, update(x: number, direction: number, contact: Contact) {
+    for (const section of sections) {
+      const dx = section.x - x
+      section.mesh.visible = Math.abs(dx) < [31, 38, 44][quality] && dx * direction > -15
+      if (section.mesh.visible) for (const [s, side, size] of section.roots) contact(s, side, size, size)
+    }
+  } }
+}

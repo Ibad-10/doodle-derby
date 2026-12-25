@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Course tour</title>
+  <link rel="icon" href="/favicon.svg">
+  <style>
+    @font-face{font-family:Lilita;src:url(/assets/lilita.ttf)}
+    :root{--ink:#202940;--paper:#fff8df;--sun:#ffbd32;--sea:#007b79}
+    body{margin:0;background:linear-gradient(#43b5db,#ffdc94);color:var(--ink);font:18px Lilita,sans-serif}
+    #root{height:100dvh;overflow:hidden}
+    canvas{touch-action:none;cursor:grab}
+    canvas:active{cursor:grabbing}
+    header,nav{position:fixed;left:50%;translate:-50%;display:flex;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 20px)}
+    header{top:max(12px,env(safe-area-inset-top));flex-wrap:wrap;justify-content:center}
+    nav{bottom:max(14px,env(safe-area-inset-bottom));background:var(--ink);padding:6px;border-radius:21px;box-shadow:0 5px 10px #321b2950}
+    select,button{font:inherit;border:0;background:var(--paper);color:inherit;padding:0 13px;border-radius:14px;min-height:44px;min-width:44px;cursor:pointer}
+    select{border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+    button:first-child{background:var(--sun)}
+    button:hover:not(:disabled),select:hover{background:#ffe19c}
+    button:disabled{opacity:.65;cursor:default}
+    input{width:clamp(60px,25vw,330px);height:44px;accent-color:var(--sun);cursor:pointer;margin:0}
+    :focus-visible{outline:3px solid var(--sea);outline-offset:3px}
+    output,span{color:var(--paper);text-align:center}
+    output{background:var(--ink);padding:7px 14px;border-radius:15px;font:600 14px/1.2 ui-monospace,monospace}
+    span{min-width:51px}
+    @media(max-width:680px){button{padding:0 7px}nav{gap:4px}select{font-size:17px}output{font-size:12px}input{width:20vw}}
+    @media(max-width:360px){button,span,select{font-size:15px}input{width:16vw}}
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/worlds.tsx"></script>
+</body>
+</html>
