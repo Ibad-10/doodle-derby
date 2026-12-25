@@ -23,14 +23,16 @@ const problems: Partial<Record<RoomError, [string, string]>> = {
 const offline: [string, string] = ['No connection', 'The rooms did not answer. Try again in a moment.']
 
 /** A room on the real server. code '' makes a new one. */
-export default function RealParty({ name, code, home, opened }: {
+export default function RealParty({ name, code, home, opened, ask }: {
   name: string; code: string; home: () => void; opened: (code: string) => void
+  ask: () => void // no name, and the room does not know this player any more
 }) {
   const [client, setClient] = useState<RoomClient>()
   const [failed, fail] = useState(false)
   const [attempt, again] = useState(0)
   useEffect(() => {
     let gone = false, mine: RoomClient | undefined
+    if (!name) void loadMatch().then(m => m.preload(), () => {}) // back in the middle of a game: the race comes along with the room
     fail(false)
     void (async () => {
       try {
@@ -42,7 +44,7 @@ export default function RealParty({ name, code, home, opened }: {
     return () => { gone = true; mine?.leave(); setClient(undefined) }
   }, [attempt])
   if (failed) return <Notice text={offline} home={home} retry={() => again(n => n + 1)}/>
-  return client ? <InRoom client={client} home={home} opened={opened} retry={() => again(n => n + 1)}/> :
+  return client ? <InRoom client={client} home={home} opened={opened} ask={ask} retry={() => again(n => n + 1)}/> :
     <Notice text={['Opening the room…', '']} home={home}/>
 }
 
@@ -54,8 +56,8 @@ function Notice({ text, home, retry }: { text: [string, string]; home: () => voi
   </section></main>
 }
 
-function InRoom({ client, home, opened, retry }: {
-  client: RoomClient; home: () => void; opened: (code: string) => void; retry: () => void
+function InRoom({ client, home, opened, ask, retry }: {
+  client: RoomClient; home: () => void; opened: (code: string) => void; ask: () => void; retry: () => void
 }) {
   const snapshot = useSyncExternalStore(client.subscribe, client.getSnapshot), { status, error, you, room } = snapshot
   const [feed, setFeed] = useState<GuessFeedItem[]>([])
@@ -64,6 +66,8 @@ function InRoom({ client, home, opened, retry }: {
   const racing = room?.mode === 'derby' && room.phase !== 'lobby' // Match has its own music
   useEffect(() => { if (!racing) return soundtrack('title') }, [racing, quiet])
   useEffect(() => { if (here) opened(client.code) }, [here])
+  const unknown = error === 'name' && !client.named
+  useEffect(() => { if (unknown) ask() }, [unknown])
   useEffect(() => client.on((m: FromRoom) => {
     const line: GuessFeedItem | undefined = m.t === 'react' ? { player: m.player, emoji: m.emoji } :
       m.t !== 'guess' ? undefined :

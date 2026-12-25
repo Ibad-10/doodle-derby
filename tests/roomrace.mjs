@@ -325,8 +325,6 @@ try {
       await Promise.all(all.map(async (x) => { await x.shot('race'); await x.fits('race') }))
       const before = await bo.p.evaluate(() => { const r = heat.racers[heat.me]; return { s: r.s, bytes: r.data.qpos.length, clock: heat.clock } })
       await bo.p.reload()
-      await bo.p.getByLabel('Your name').fill('Bo')
-      await bo.p.locator('dialog').getByRole('button', { name: 'Join room' }).click()
       await bo.p.locator('.r-lineup li').first().waitFor() // something to look at while the track is built
       await bo.shot('lineup')
       await bo.until(() => window.heat && window.heat.clock > 0 && !window.heat.racers[window.heat.me].remote && window.heat.race.time > 1, 'its animal back')

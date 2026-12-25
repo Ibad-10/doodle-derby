@@ -7,6 +7,7 @@ import { Recovery } from './Recovery'
 import type { Art } from './Draw'
 import { Title } from './party/Title'
 import type { Scene } from './party/fake'
+import { saved } from './room'
 import { accounts, bringsGuests, currentPlayer, restorePlayer, watchPlayer } from './player'
 import './draw.css'
 import './style.css'
@@ -53,9 +54,11 @@ function FinishCaption(){
   const line=useSyncExternalStore(watchSpeech,spokenLine)
   return line?<div className="finish-caption">{line}</div>:null
 }
+// The page was reloaded in a room: straight back to the same place, which still has the player's name.
+const back = !preview && saved((query.get('room') ?? '').toUpperCase()) ? query.get('room')!.toUpperCase() : ''
 function App() {
-  const [room, setRoom] = useState({ scene, name: 'Sprout', code: 'WXYZ' })
-  const [page, show] = useState(['title','help','join'].includes(scene) ? 'title' : 'party'),
+  const [room, setRoom] = useState(back ? { scene, name: '', code: back } : { scene, name: 'Sprout', code: 'WXYZ' })
+  const [page, show] = useState(back ? 'room' : ['title','help','join'].includes(scene) ? 'title' : 'party'),
     [demo, fallback] = useState(!api)
   const quiet = useSyncExternalStore(watchMute, isMuted)
   const [help, explain] = useState(scene === 'help')
@@ -184,7 +187,7 @@ function App() {
   if (page === 'guess' || page === 'credits' || page === 'room') return (
     <Recovery fallback={<section className="paper"><p>This page could not load.</p><button onClick={() => location.reload()}>Reload game</button></section>}>
       <Suspense fallback={null}>
-        {page === 'room' ? <RealParty name={room.name} code={room.code} home={goHome}
+        {page === 'room' ? <RealParty name={room.name} code={room.code} home={goHome} ask={() => show('title')}
             opened={code => { query.set('room', code); history.replaceState(null, '', '?room=' + code) }}/> :
           page === 'guess' ? <GuessGame onExit={goHome} onRace={play}/> : <Credits onBack={goHome}/>}
       </Suspense>
@@ -204,7 +207,7 @@ function App() {
       }}><img src="/favicon.svg" alt="" /></button>}
       {demo && !shelf && !preview && page !== 'party' && page !== 'title' && !accounts && (
         <div className="demo">
-          <i /> Demo data
+          <i /> Practice
         </div>
       )}
       {!shelf && <button className="audio" aria-label={quiet ? 'Unmute' : 'Mute'} onClick={() => mute(!quiet)}>

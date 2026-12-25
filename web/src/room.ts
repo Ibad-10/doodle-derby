@@ -124,7 +124,8 @@ export class Track {
 }
 
 const KEEP = 'doodle-room' // {code, token} of the last room, so a reload or a new tab gets the same place back
-function saved(code: string): string | undefined {
+/** The key to a place in this room, if this browser still has one. */
+export function saved(code: string): string | undefined {
   try {
     const x = JSON.parse(localStorage.getItem(KEEP) ?? '{}')
     return x.code === code ? x.token : undefined
@@ -179,6 +180,7 @@ export class RoomClient {
   readonly code: string
   private name: string
   private base?: string
+  get named() { return !!this.name }
 
   constructor(code: string, name: string, base?: string) {
     this.code = code

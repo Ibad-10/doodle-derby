@@ -58,7 +58,6 @@ try {
 
   // Bo loses the net for a moment, then reloads the page and gets the same seat back.
   await bo.reload()
-  await bo.typeName('Join room')
   await bo.getByLabel('Your guess').waitFor()
   assert.equal(await ann.locator('.g-card').count(), 3, 'no second Bo')
   await cy.getByRole('button', { name: 'Leave' }).click()
