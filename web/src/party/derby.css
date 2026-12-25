@@ -116,3 +116,13 @@
 @media (prefers-reduced-motion: reduce) {
   .r-derby *, .race > .race-tips, .race > .race-watch, .r-vote, .r-games * { animation: none !important; transition: none !important }
 }
+/* On a tall phone the buttons under the podium take two rows. */
+@media (max-width: 560px) and (orientation: portrait) {
+  .r-vote { bottom: calc(max(1.2dvh, env(safe-area-inset-bottom)) + 116px); padding-block: 3px }
+  .stage .r-vote button { width: 48px; height: 48px }
+}
+/* Sideways the vote sits in the right corner, so the buttons move left of it. */
+@media (orientation: landscape) and (max-height: 540px) {
+  body:has(.r-vote) .showtime footer { left: max(10px, env(safe-area-inset-left)); right: calc(min(236px, 50vw - 160px) + 20px); width: auto; max-width: none; translate: none; transform: none }
+  body:has(.r-vote) .next-keys { flex-wrap: nowrap; gap: 8px }
+}

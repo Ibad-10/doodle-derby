@@ -56,7 +56,7 @@ export default function Show({ client, snapshot, cast, world, home }: {
   return <>
     <Podium key={room.phase} team={team} order={row.map(x => x.i)} mine={mine} labels={players.map(p => p.name)} world={world} seed={room.courseSeed}
       headline={headline} time={champion ? undefined : row[rank]?.time} dnf={dnf} missed={row.map(x => x.time === null)} points={row.map(x => x.points)}
-      line={awards.find(a => a.player === you)?.text ?? (rank < 0 ? undefined : jab)} spotlight={singing} home={home}
+      line={ask ? undefined : awards.find(a => a.player === you)?.text ?? (rank < 0 ? undefined : jab)} spotlight={singing} home={home}
       room={champion && host ? () => client.send({ t: 'next' }) : undefined}
       again={!host ? undefined : champion ? () => client.start('derby') : () => client.send({ t: 'next' })}
       mainLabel={champion ? 'Play again' : room.round === ROUNDS ? 'Who won the cup?' : 'Next round'}

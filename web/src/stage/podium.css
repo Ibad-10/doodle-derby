@@ -148,7 +148,7 @@
 }
 @media (max-width:560px) {
   .next-keys:has(> :nth-child(4)) {flex-wrap:wrap}
-  .next-keys:has(> :nth-child(4)) .sun-key {order:-1;flex:1 0 100%}
+  .next-keys:has(> :nth-child(4)) :is(.sun-key,b) {order:-1;flex:1 0 100%;text-align:center}
   .next-keys:has(> :nth-child(4)) .sun-key ~ button, .next-keys:has(> :nth-child(4)) .sea-key {flex:1}
   .showtime footer:has(.next-keys > :nth-child(4)) {bottom:max(1.2%,env(safe-area-inset-bottom));gap:10px}
   .stage .showtime .next-keys:has(> :nth-child(4)) .sun-key {min-height:54px}
