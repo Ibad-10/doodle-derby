@@ -1,0 +1,147 @@
+.showtime header {position:absolute;top:5%;width:100%;display:grid;justify-items:center;gap:14px}
+.showtime h1 {
+  font-size:clamp(30px,min(8dvh,8vw),64px);line-height:1.05;max-width:82vw;
+  text-wrap:balance;overflow-wrap:anywhere
+}
+.showtime h1 em {paint-order:stroke fill}
+.showtime time,.next-keys>b {
+  font-size:18px;background:#172d4b;color:white;border-radius:15px;padding:5px 13px;
+  font-variant-numeric:tabular-nums;
+}
+.streamers {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rostrum-show {
+  position:absolute;inset:21% 3% 25%;display:flex;justify-content:center;align-items:end;
+  --step:15dvh;--animal:22dvh;
+}
+.standee {
+  width:18%;position:relative;--plinth:#70ae9f;--shade:#27776b;
+  transition:width .5s ease, bottom .5s ease;
+}
+.standee.step0 {width:26%;--step:18dvh;--animal:32dvh;--plinth:#ffce46;--shade:#d17b25;z-index:2}
+.step1 {--plinth:#c2dcf0;--shade:#708aa8;--step:17dvh}
+.step2 {--plinth:#ffa978;--shade:#b25232}
+.step3,.step4 {--animal:17dvh;--step:12dvh}
+.step4 {--plinth:#c3afff;--shade:#8273b7}
+.partners {position:relative;display:flex;align-items:end;justify-content:center;z-index:1;pointer-events:none}
+.rostrum-show .sculpture {
+  position:relative;width:var(--animal);height:var(--animal);flex:none;object-fit:contain;
+  transform-origin:50% 96%;transition:height .55s,width .55s,translate .55s;
+  animation:sulk 2.4s ease-in-out infinite;
+}
+.rostrum-show.opening .step0 .sculpture {
+  height:calc(35dvh * var(--ratio));width:calc(35dvh * var(--ratio));
+  translate:0 calc((var(--ratio) - 1)*17.5dvh);
+}
+.rostrum-show .step0 .sculpture {animation:leap 1.2s ease-in-out infinite}
+.opening .step2 .sculpture {animation:slip 2.2s ease-in-out}
+.rostrum-show .singing .sculpture {animation:leap .55s ease-in-out infinite}
+@keyframes leap {
+  0%,48%,100% {transform:translateY(0)} 12%,39% {transform:scale(1.05,.93)}
+  26% {transform:translateY(-11%) rotate(-6deg)}
+}
+@keyframes sulk {50% {transform:rotate(6deg) scaleY(.88)}}
+@keyframes slip {0%,32%,85%,100% {transform:none} 48%,60% {transform:translate(-18%,6%) rotate(48deg)} 74% {transform:translateY(-8%) rotate(-8deg)}}
+.plinth {
+  position:relative;height:max(62px,var(--step));display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:4px;border-radius:15px 15px 10px 10px;
+  background:linear-gradient(100deg,#ffffff50,transparent 21% 85%,#0001),var(--plinth);
+  box-shadow:inset 0 7px #fff7,0 7px var(--shade),0 12px 18px #14234361;
+}
+.plinth::before {
+  content:'';position:absolute;inset:-8px 1% auto;height:16px;border-radius:50%;
+  background:radial-gradient(ellipse,#172d4b50,transparent 67%),var(--plinth)
+}
+.plinth strong {font-size:clamp(20px,4dvh,34px)}
+.plinth span {display:flex;align-items:center;justify-content:center;gap:5px;max-width:95%;font-size:clamp(15px,2.7dvh,20px)}
+.plinth span svg {flex:none}
+.plinth span b {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plinth small {font-size:15px}
+.keepsake {
+  position:absolute;bottom:7%;left:1%;width:min(42%,14dvh);padding:3px;
+  border-radius:5px;background:white;box-shadow:0 3px #ded4c1,0 7px 15px #14234355;
+  transform-origin:top center;transform:rotate(-8deg);visibility:hidden;
+}
+.keepsake::after {height:16%;top:-9%}
+.keepsake img {width:100%;display:block;aspect-ratio:1;object-fit:contain}
+.paired .keepsake {visibility:visible;animation:swing-in .6s cubic-bezier(.19,.75,.3,1.3) both}
+@keyframes swing-in {from{opacity:0;transform:translateY(-55%) rotate(70deg)}}
+.paired .sculpture {translate:35% 0;width:min(59%,var(--animal));height:auto;aspect-ratio:1}
+.paired .step0 .keepsake {width:42%}
+.showtime footer {position:absolute;bottom:max(3%,env(safe-area-inset-bottom));width:100%;display:grid;justify-items:center;gap:16px}
+.next-keys {display:flex;align-items:center;justify-content:center;gap:12px;width:min(94vw,600px)}
+.next-keys .sun-key {flex:1}
+.stage .showtime .whisper {
+  position:relative;background:white;font:clamp(18px,3dvh,24px)/1.2 Patrick,sans-serif;
+  max-width:90vw;box-shadow:0 3px 0 #dfd5bc,0 6px 14px #172d4b45;
+}
+.whisper span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.whisper::before {content:'';position:absolute;left:7%;bottom:-9px;border:8px solid transparent;border-top:5px solid white;border-left-color:white}
+.extra-keys {display:grid;gap:12px}
+.stage-dialog .close-show {margin-top:20px}
+.showtime .ballot {flex-wrap:wrap;gap:12px}
+.stage .showtime .ballot button {background:white;flex:1 1 42%;flex-direction:column;overflow-wrap:anywhere;padding:6px}
+.ballot img {width:76px}
+.stage .showtime .ballot button[aria-pressed=true] {background:var(--sun)}
+.stage.page-results .finish-caption {
+  top:auto;bottom:15%;max-width:84vw;font:18px Patrick;
+}
+.stage.page-results:has(.finish-caption) .whisper {visibility:hidden}
+@media (orientation:landscape) {
+  .showtime header {display:flex;align-items:center;justify-content:center}
+  .rostrum-show {gap:5px}
+  .standee.step0 {width:28%}
+  .paired:is(.n1,.n2,.n3) .step0 {width:36%}
+}
+@media (max-aspect-ratio:1/1) {
+  .showtime header {top:7%;gap:9px}
+  .showtime h1 {font-size:min(10.7vw,6dvh);max-width:94vw}
+  .rostrum-show {inset:18% 3% 22%;display:block}
+  .standee,.standee.step0 {
+    position:absolute;bottom:0;width:48%;--animal:min(15dvh,31vw);--step:7dvh;
+    transition:bottom .52s,width .52s,left .52s;
+  }
+  .standee.step0 {left:25%;bottom:60%;width:50%;--animal:min(20dvh,43vw)}
+  .step1,.step3 {left:0}
+  .step2,.step4 {right:0}
+  .step1,.step2 {bottom:30%}
+  .step3,.step4 {--animal:min(12dvh,26vw)}
+  .plinth {
+    flex-direction:row;gap:6px;border-radius:11px;padding:0 6px;
+    height:clamp(38px,5.7dvh,52px);
+  }
+  .plinth strong {font-size:20px}
+  .plinth span {font-size:16px;min-width:0;gap:2px}
+  .plinth span svg {width:21px}
+  .plinth small {font-size:14px}
+  .opening .standee.step0 {bottom:29%;left:22%;width:56%}
+  .opening .step1,.opening .step2 {bottom:0}
+  .opening :is(.step1,.step2) .sculpture {width:11dvh;height:11dvh}
+  .opening .step3,.opening .step4 {visibility:hidden}
+  .paired .standee.step0 {width:62%;left:19%;bottom:62%}
+  .paired .step0 .keepsake {width:40%}
+  .paired:is(.n1,.n2,.n3) .step0 {bottom:43%;width:84%;left:8%;--animal:min(31dvh,54vw)}
+  .paired:is(.n2,.n3) :is(.step1,.step2) {bottom:6%;--animal:min(20dvh,35vw)}
+  .paired.n1 .step0 {bottom:20%}
+  .paired.n2 .step1,.paired.n4 .step3 {left:26%}
+  .next-keys {gap:8px}
+  .stage .showtime .next-keys button {padding-inline:10px;font-size:17px}
+  .stage .showtime .next-keys .sun-key {font-size:clamp(22px,7vw,30px);min-height:62px}
+  .showtime footer {bottom:max(4%,env(safe-area-inset-bottom))}
+  .stage.page-results .finish-caption {bottom:14%}
+  .showtime:has(.plinth small) .plinth span {font-size:14px}
+  .showtime:has(.plinth small) .plinth {gap:3px}
+}
+@media (orientation:landscape) and (max-height:540px) {
+  .showtime header {top:3%;gap:5px}
+  .showtime time {font-size:15px;padding:3px 9px}
+  .rostrum-show {inset:18% 2% 33%}
+  .plinth {gap:0;height:max(49px,var(--step))}
+  .plinth strong {font-size:18px}
+  .plinth span svg {width:20px;height:20px}
+  .plinth small {position:absolute;right:6px;top:4px;font-size:14px}
+  .showtime footer {bottom:3%;gap:9px}
+  .stage .showtime .next-keys .sun-key {min-height:49px}
+  .stage .showtime .whisper {font-size:17px;padding:4px 14px}
+  .stage.page-results .finish-caption {bottom:18%}
+  .extra-keys {grid-template-columns:1fr 1fr}
+}
