@@ -189,7 +189,7 @@ export function Results({
       </section>
     )
   const me=book.team[0]
-  const world=setting({id:riddleId,track})==='snow'?'mountain':'desert'
+  const place=setting({id:riddleId,track}),world=place==='snow'?'mountain':place
   const notes=review??localReview(f)
   return <Podium team={book.team} order={f.order} mine={0} world={world} time={f.time} dnf={f.dnf}
     headline={f.dnf?'You didn’t finish':<>You came <em>{placeName(f.place-1)}!</em></>}

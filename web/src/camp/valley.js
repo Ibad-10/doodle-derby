@@ -1,6 +1,6 @@
 // Paint the paper layers once per layout, behind the moving toy.
-export function valley(canvas, w, h, room, desert) {
-  const dpr = Math.min(2, devicePixelRatio)
+export function valley(canvas, w, h, room, world, dpr = Math.min(2, devicePixelRatio)) {
+  const desert = world === 'desert', jungle = world === 'jungle', candy = world === 'candy'
   canvas.width = w*dpr
   canvas.height = h*dpr
   const c = canvas.getContext('2d')
@@ -59,7 +59,43 @@ export function valley(canvas, w, h, room, desert) {
   function star(x,y,s) {
     local(x,y,s,() => path('M0 -10 Q1 -1 7 0 Q1 1 0 10 Q-1 1 -7 0 Q-1 -1 0 -10','#fff8d5'))
   }
-  if (desert) {
+  if (jungle || candy) {
+    rect(0,0,w,h,jungle ? fade(0,mid,'#119ead','#9eebd3','#fff0a0') : fade(0,mid,'#9286ef','#ffbcdf','#ffedcc'))
+    glow(w*.77,mid*.54,154*unit,'#fff295')
+    oval(w*.77,mid*.54,45*unit,45*unit,'#fff5b6')
+    for (let x = 0; x < w+140*unit; x += unit*105) {
+      const y = mid - unit*(76+random()*125)
+      rect(x-98*unit,y,184*unit,h,jungle ? '#389667' : '#e68b65',76*unit)
+      if (candy) {
+        rect(x-98*unit,y+51*unit,184*unit,13*unit,'#ffe9b7')
+        for (let i=-1;i<=1;i++) oval(x+i*36*unit,y+27*unit,8*unit,8*unit,'#924444')
+      } else {
+        oval(x-43*unit,y+27*unit,84*unit,52*unit,'#61b649')
+        oval(x+29*unit,y,60*unit,48*unit,'#92ca47')
+      }
+    }
+    rect(0,mid-75*unit,w,h,jungle ? '#29c5bd' : '#ffd994')
+    if (jungle) for (let i=0;i<28;i++) oval(w*random(),mid-unit*(28+45*random()),28*unit,2*unit,'#e0fff0')
+    for (const side of [-1,1]) {
+      local((side<0?.086:.914)*w,mid,unit*(mobile?.76:1),() => {
+        if (candy) {
+          rect(-9,-220,18,220,snow,9)
+          oval(0,-202,77,77,side<0?'#f3316a':'#16bcb3')
+          c.beginPath()
+          for (let i=0;i<190;i++) c.lineTo(i*.348*Math.cos(i*.085),-202+i*.348*Math.sin(i*.085))
+          c.strokeStyle=snow; c.lineWidth=12; c.lineCap='round'; c.stroke()
+          for (const d of [-1,1]) oval(d*19,-97,26,13,'#a047ac',-d*.51)
+        } else {
+          rect(-16,-205,32,210,'#713b2a',12)
+          for (let i=-2;i<=2;i++) oval(44*i,-219+17*Math.abs(i),77,31,['#0b8563','#39b84a','#99db3a','#44ac36','#086744'][i+2],i*.38)
+          for (const d of [-1,1]) oval(17*d,-177,19,20,'#ac6028')
+          for (let i=-2;i<=2;i++) oval(27*i,-43,23,74,i%2?'#12683f':'#52bf49',i*.53)
+          for (let j=0;j<5;j++) oval(16*Math.cos(j*1.257),-90+16*Math.sin(j*1.257),15,12,'#fe526a')
+          oval(0,-90,11,11,sun)
+        }
+      },side*.1)
+    }
+  } else if (desert) {
     rect(0,0,w,h,fade(0,mid,'#16779c','#61c9d1','#fff0c1','#ffb36d'))
     const x = w*.83, y = mid*.62
     glow(x,y,162*unit,'#fff69a')
@@ -170,10 +206,12 @@ export function valley(canvas, w, h, room, desert) {
       },(1-j)*.31)
     })
   }
-  oval(w*.47,mid+h*.29,w*1.36,h*.31,desert ? fade(mid,h,'#ffc66d','#ffdf96','#ffb061') : fade(mid-h*.03,h,'#c6e5f3','#fffcf0','#c4e3f4'))
+  const grass = fade(mid,h,'#b9e94f','#7cc94a','#36a657'), jelly = fade(mid,h,'#ff9ec9','#ff6d9d','#ec407d')
+  oval(w*.47,mid+h*.29,w*1.36,h*.31,jungle ? grass : candy ? jelly : desert ? fade(mid,h,'#ffc66d','#ffdf96','#ffb061') : fade(mid-h*.03,h,'#c6e5f3','#fffcf0','#c4e3f4'))
   for (let i = 0; i < 110; i++) {
     const x=random()*w, y=mid+random()*(h-mid)
-    oval(x,y,random()*6,1.6,random()>.5?(desert?'#af61364d':'#649ac231'):'#ffffffca')
+    if (candy) oval(x,y,6,2,[snow,'#43e3de',sun,'#89419f'][i%4],random()*3)
+    else oval(x,y,random()*6,1.6,random()>.5?(desert?'#af61364d':'#649ac231'):'#ffffffca')
   }
   if (!room) {
     // Two cut-out fans lean into the frame.
@@ -215,7 +253,7 @@ export function valley(canvas, w, h, room, desert) {
           path('M4 -75Q10 -69 16 -75',null,ink,2)
         } else {
           path('M0 -79Q12 -89 27 -78L12 -69Z',sun)
-          if (desert) {
+          if (desert || jungle || candy) {
             rect(-36,-158,68,45,'#ffe79c',12)
             rect(-36,-129,68,12,red)
             oval(0,-114,66,9,'#e49337')
@@ -233,8 +271,8 @@ export function valley(canvas, w, h, room, desert) {
     }
   }
   for (const s of [-1,1]) {
-    oval(s===1?w:0,h*1.085,w*.52,h*(mobile?.23:.272),desert ? fade(h*.81,h,'#ffe299','#f09149') : fade(h*.81,h,'#fffffa','#b1d7ed'))
-    oval(s===1?w:0,h*1.104,w*.3,h*.205,desert?'#ffcf75':'#f3fbfe')
+    oval(s===1?w:0,h*1.085,w*.52,h*(mobile?.23:.272),jungle ? '#2b964e' : candy ? '#fff6ea' : desert ? fade(h*.81,h,'#ffe299','#f09149') : fade(h*.81,h,'#fffffa','#b1d7ed'))
+    oval(s===1?w:0,h*1.104,w*.3,h*.205,jungle ? '#196a50' : candy ? '#ffb4ce' : desert?'#ffcf75':'#f3fbfe')
   }
   // Garland, two scallops meeting above the title.
   for (let j=0;j<2;j++) {
@@ -244,7 +282,7 @@ export function valley(canvas, w, h, room, desert) {
     for (let i=0;i<n;i++) {
       const f=(i+.5)/n, x=start+f*w*.5, y=-12+4*f*(1-f)*(sag+6)
       local(x,y,unit,() => {
-        if (desert) {
+        if (desert || jungle || candy) {
           path('M-19 0L0 35 19 0Z',[red,sun,'#146c5b'][(i+j)%3])
           rect(-15,4,30,3,'#fff4da')
           return

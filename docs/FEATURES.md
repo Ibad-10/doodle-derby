@@ -33,7 +33,7 @@ Status: `todo`, `designing`, `building`, `built` (its own tests pass), `done` (t
 | S3 | Share card for Twitter | One tap saves a picture with doodle, animal and place | built |
 | S4 | Animals shove each other when close | Never traps or throws anyone off the course | built |
 | S5 | Better drawing reader (`fix/drawing-reader`) | Scores clearly better than today's | todo |
-| S6 | Jungle and candy worlds | Same checks as M1 | an agent is building them |
+| S6 | Jungle and candy worlds | Same checks as M1 | built: jungle and candy; the jungle hippo needs a clearer shape |
 
 ## Nice to have
 | ID | Feature | Status |

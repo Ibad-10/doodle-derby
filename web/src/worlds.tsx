@@ -143,7 +143,7 @@ function Viewer() {
     jump(0)
     view.angle = view.height = 0
     setSeed(next)
-    change(road(next === undefined ? COURSES[id] : mix(id === 'mountain' ? id : 'desert', next)))
+    change(road(next === undefined ? COURSES[id] : mix(COURSES[id].id, next)))
   }
   useEffect(() => { if (distance >= end && play) run(false) }, [distance, play, end])
   return <>

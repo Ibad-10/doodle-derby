@@ -1,26 +1,40 @@
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, stat, writeFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright'
 import { build, createServer } from 'vite'
 
 // Exercise the same scene and scale models as the tour, with a deterministic clock.
 const stage = process.argv[2] ?? 'craft'
-assert.ok(['before', 'draft', 'after', 'craft', 'proof', 'budget', 'ground-before', 'ground-draft', 'ground-after'].includes(stage))
+assert.ok(['before', 'draft', 'after', 'craft', 'proof', 'budget', 'ground-before', 'ground-draft', 'ground-after', 'lands-draft', 'lands'].includes(stage))
+const lands = stage.startsWith('lands')
 const ground = stage.startsWith('ground-')
-const folder = ground ? '../agents/ground/shots' : process.env.WORLDS_PHOTOS || 'tools/photos'
+const folder = lands ? '../agents/lands/shots' : ground ? '../agents/ground/shots' : process.env.WORLDS_PHOTOS || 'tools/photos'
 const prefix = ground ? stage : `toys-${stage}`
 await mkdir(folder, { recursive: true })
-if (stage === 'after' || stage === 'craft') {
+if (stage === 'after' || stage === 'craft' || stage === 'lands') {
   const bundle = await build({ envDir: false, logLevel: 'error', build: {
     write: false, lib: { entry: 'src/course/scene/index.tsx', formats: ['es'] },
     rolldownOptions: { external: ['three', 'react', 'react/jsx-runtime', '@react-three/fiber'] },
   } })
   const bytes = Buffer.from([bundle].flat().flatMap(b => b.output.map(o => o.code)).join(''))
   console.log(`Scene: ${bytes.length} built, ${gzipSync(bytes).length} gzip`)
+  if (lands) {
+    const files = [bundle].flat().flatMap(b => b.output)
+    const base = (await stat('public/assets/toys/course.glb')).size
+    const runners = (await stat('public/assets/toys/runners.glb')).size
+    for (const id of ['jungle','candy']) {
+      const other = id === 'jungle' ? 'candy' : 'jungle'
+      const chunk = files.find(f => f.facadeModuleId?.endsWith(`/${id}.ts`))
+      assert.ok(chunk, `${id} must load separately`)
+      const size = base + Buffer.byteLength(files.filter(f => !f.facadeModuleId?.endsWith(`/${other}.ts`)).map(f => f.code).join(''))
+      console.log(`${id}: ${Buffer.byteLength(chunk.code)} lazy bytes; ${size} with scene and course; ${size+runners} including tour bodies`)
+      assert.ok(size + runners <= 1200000)
+    }
+  }
 }
 const server = await createServer({
-  envDir: false, cacheDir: 'tools/worlds-cache/node_modules/.vite', server: { hmr: false, host: '127.0.0.1' },
+  envDir: false, cacheDir: lands ? '../agents/lands/.cache' : 'tools/worlds-cache/node_modules/.vite', server: { hmr: false, host: '127.0.0.1' },
   plugins: [{
     name: 'photo-table', enforce: 'pre',
     transform(code, id) {
@@ -35,6 +49,9 @@ try {
   browser = await chromium.launch({ args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] })
   const page = await browser.newPage()
   const errors = []
+  if (lands) page.on('request', req => {
+    if (req.url().includes('/assets/worlds/')) errors.push(`Unexpected landscape download: ${req.url()}`)
+  })
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   await page.exposeFunction('save', async (name, url) => {
@@ -45,8 +62,8 @@ try {
     const { build, T } = await import('/src/course/scene/index.tsx')
     const { pack, runnersReady, splash } = await import('/src/worlds.tsx')
     const { toysReady } = await import('/src/course/scene/models.ts')
-    const [models, skins] = await Promise.all([toysReady, runnersReady])
-    if (!models?.Shale || !skins) throw Error('A GLB failed to load')
+    const skins = await runnersReady
+    if (!skins) throw Error('Runner GLB failed to load')
     const { road, COURSES, STARTS } = await import('/src/course/course.js')
     const { mix } = await import('/src/course/mix.js')
     const { follow } = await import('/src/course/scene/follow.ts')
@@ -64,7 +81,9 @@ try {
       c.fillStyle = '#fff8df'
       c.fillText(label, x + 8, y + 17)
     }
+    const kits = {}
     function setup(r, level, alone) {
+      const models = kits[r.course.id]
       const scene = new T.Scene(), course = build(r, level, undefined, models)
       scene.add(course.root)
       const bodies = pack(level, skins, r.course.id === 'mountain')
@@ -90,12 +109,64 @@ try {
           bodies.children[i].rotation.set(0, -Math.atan(p.slope), p.yaw, 'ZYX')
           splash(r, bodies.children[i], racer.s, time)
         }
+        camera.updateMatrixWorld()
         course.update(camera, time, racers, cheer)
         gl.render(scene, camera)
         return gl.info.render
       }
       return { draw, get ready() { return course.ready }, end() { dispose(course.root); dispose(bodies) } }
     }
+    if (stage.startsWith('lands')) {
+      const results = []
+      const worlds = stage === 'lands' ? ['jungle','candy','desert','mountain'] : ['jungle','candy']
+      for (const id of worlds) {
+        const original = id === 'desert' || id === 'mountain'
+        kits[id] = await toysReady(id)
+        if (original ? !kits[id]?.Shale : !kits[id]?.Tree || kits[id].Shale) throw Error(`Wrong kit: ${id}`)
+        if (!original) for (const {name} of performance.getEntriesByType('resource')) {
+          if (name.includes('/assets/ground/') || id === 'jungle' && name.includes('/scene/candy.ts')) throw Error(`Early download: ${name}`)
+        }
+        const fixed = road(COURSES[id])
+        const shots = [[0,0], ...fixed.obstacles.slice(0,5).map(o => [o.s-4,
+          ({boulder:1.53, pots:.25, logs:.6, geyser:2.79, beetle:5.37, buckets:1.87, cart:2.55, boots:.96, lift:2.18, zipper:2.6, plough:2.16})[o.kind]]),
+          [fixed.length-12,38], [fixed.length-4,42]]
+        const ride = setup(fixed,2,false)
+        ride.draw(0,0,390,844)
+        if (!await ride.ready) throw Error(`Missing ground: ${id}`)
+        for (const [width,height] of [[390,844],[844,390],[1280,720]]) {
+          const cols = width === 390 ? 4 : 2
+          sheet.width = cols*width
+          sheet.height = 8/cols*height
+          for (const [i,[s,t]] of shots.entries()) {
+            ride.draw(s,t,width,height)
+            tile(i%cols*width,Math.floor(i/cols)*height,width,height,`${id} ${s}m`)
+          }
+          await window.save(`${id}-${width}`,sheet.toDataURL('image/jpeg',.95))
+        }
+        ride.end()
+        for (const seed of !original && stage === 'lands' ? ['fixed', 1, 42, 2026] : ['fixed']) {
+          const r = seed === 'fixed' ? fixed : road(mix(id,seed))
+          for (const level of original ? [2] : [2,0]) {
+            const run = setup(r,level,false)
+            let triangles = 0, calls = 0, peak = 0
+            for (const [w,h] of [[390,844],[844,390],[1280,720]]) {
+              for (let s = 0; s <= r.length+5; s += stage === 'lands' ? 1 : 4) {
+                const info = run.draw(s,s/2.5,w,h,null,Math.floor(s/12))
+                if (info.triangles > triangles) peak = s
+                triangles = Math.max(triangles,info.triangles)
+                calls = Math.max(calls,info.calls)
+              }
+            }
+            results.push({id,seed,level,triangles,calls,peak})
+            run.end()
+          }
+        }
+      }
+      gl.dispose()
+      return results
+    }
+    for (const id of Object.keys(COURSES)) kits[id] = await toysReady(id)
+    if (!kits.desert?.Shale) throw Error('A GLB failed to load')
     if (stage.startsWith('ground-')) {
       for (const id of ['desert', 'mountain']) {
         const snow = id === 'mountain'
@@ -143,7 +214,7 @@ try {
       const kinds = new Set(course.obstacles.map(o => o.kind))
       let row = 0
       for (const kind of kinds) {
-        const r = road({ ...course, sections: [[64, 0, 0, id === 'desert' ? 'sand' : 'snow']], obstacles: [{ kind, s: 31 }] })
+        const r = road({ ...course, sections: [[64, 0, 0, course.sections[0][3]]], obstacles: [{ kind, s: 31 }] })
         const { draw, end } = setup(r, 2, true)
         for (const [i, t] of (before ? [0, kind === 'snowball' ? 6 : .77] : times[kind]).entries()) {
           const single = ['cart', 'boulder', 'lift', 'snowball', 'beetle'].includes(kind)
@@ -232,7 +303,7 @@ try {
     return results
   }, stage)
   for (const r of results) console.log(`${r.id} ${r.seed} ${r.level ? 'high' : 'low'}: ${r.triangles} tris / ${r.calls} draws (peak ${r.peak} m)`)
-  if (!stage.startsWith('ground-') && !['before', 'proof', 'budget'].includes(stage)) {
+  if (!lands && !stage.startsWith('ground-') && !['before', 'proof', 'budget'].includes(stage)) {
     await page.goto(server.resolvedUrls.local[0] + 'worlds.html?tour')
     await page.waitForSelector('canvas[data-frame]')
     for (const [width, height] of [[390, 844], [844, 390], [1280, 720]]) {

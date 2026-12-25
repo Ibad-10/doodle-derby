@@ -57,7 +57,7 @@ function Session(props: Props) {
   const { id, art, events, courseId, creature, compact, ready, notice, chat, children } = props
   const guess = events.find(e => e.type === 'guess')?.data
   const legs = guess?.legs, name = guess?.guesses?.[0]?.name ?? ''
-  const desert = courseId === 'desert'
+  const desert = courseId !== 'mountain' && courseId !== 'snow'
   const stage = useRef<HTMLCanvasElement>(null!), scenery = useRef<HTMLCanvasElement>(null!)
   const preview = useRef<Binding | null>(null), final = useRef<Binding | null>(null)
   const latest = useRef(props)
@@ -80,7 +80,7 @@ function Session(props: Props) {
     const resize = () => {
       const w = host.clientWidth, h = host.clientHeight
       if (!w || !h) return
-      valley(scenery.current, w, h, compact, desert)
+      valley(scenery.current, w, h, compact, courseId)
       const scale = scene?.resize(w, h, compact) ?? Math.min(w / 3, h / 4)
       host.style.setProperty('--toy', `${scale}px`)
       dirty = true
@@ -145,7 +145,7 @@ function Session(props: Props) {
       observer.disconnect()
       scene?.dispose()
     }
-  }, [desert, compact, id])
+  }, [courseId, compact, id])
 
   return <section className={`camp${compact ? ' camp-small' : ''}`} data-skin={skin} aria-label="Training camp">
     <canvas ref={scenery} aria-hidden />

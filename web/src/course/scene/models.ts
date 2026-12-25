@@ -23,7 +23,19 @@ export async function load(name: string) {
   return decode(await response.arrayBuffer())
 }
 
-// Keep the synchronous clay primitives if a download fails or the tour is offline.
-export const toysReady = typeof window === 'undefined' ? Promise.resolve(undefined) :
-  Promise.all([load('course'), load('verge').catch(() => ({}))])
-    .then(([course, verge]) => ({ ...course, ...verge })).catch(() => undefined)
+let common: Promise<Library> | undefined
+const cache = new Map<string, Promise<Library | undefined>>()
+
+// The fans and moving hardware are shared. Fetch only the selected landscape.
+export function toysReady(id: string) {
+  const key = id === 'jungle' || id === 'candy' ? id : 'verge'
+  let ready = cache.get(key)
+  if (!ready) {
+    const extra = key === 'jungle' ? import('./jungle').then(m => m.models) :
+      key === 'candy' ? import('./candy').then(m => m.models) : load('verge').catch(() => ({}))
+    ready = Promise.all([common ??= load('course'), extra])
+      .then(([course, models]) => ({ ...course, ...models })).catch(() => undefined)
+    cache.set(key, ready)
+  }
+  return ready
+}

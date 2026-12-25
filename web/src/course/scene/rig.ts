@@ -59,14 +59,15 @@ function logFaces(matrices: T.Matrix4[]) {
 
 function gantry(r: Road, o: Obstacle, level: Level) {
   const k = new Clay(!level)
+  const beam = r.course.id === 'candy' ? '#a44575' : r.course.id === 'jungle' ? '#47663a' : ink
   const span = o.kind === 'lift' ? 9.24 : 5.86
   const h = o.kind === 'lift' ? 6.27 : o.kind === 'logs' ? 5.6 : o.kind === 'boots' ? 5.18 : 5.55
   const bars = o.kind === 'logs' ? [-2.6, 0, 2.6] : o.kind === 'boots' ? [.245, 1.845] : [0]
   for (const ds of bars) {
     k.at(r, o.s + ds, o.side)
-    k.tube(ink, [0, 0, h], .085, .085, 2 * span, [Math.PI / 2, 0, 0], 8)
+    k.tube(beam, [0, 0, h], .085, .085, 2 * span, [Math.PI / 2, 0, 0], 8)
     for (const d of [-1, 1]) {
-      k.tube(ink, [0, d * span, h / 2 - .14], .121, .092, h + .28, undefined, 6)
+      k.tube(beam, [0, d * span, h / 2 - .14], .121, .092, h + .28, undefined, 6)
       k.box(red, [0, d * span, h], [.38, .39, .29], .074)
       k.tube(gold, [0, d * span, .36], .192, .159, .81, undefined, 6)
     }
@@ -77,6 +78,7 @@ function gantry(r: Road, o: Obstacle, level: Level) {
 type Batch = T.InstancedMesh<T.BufferGeometry, T.MeshPhongMaterial>
 type Put = (name: string, owner: number, matrix: T.Matrix4, color?: T.Color) => void
 const water = new T.Color('#6be9ff'), steam = new T.Color('#e4faff')
+const chocolate = new T.Color('#983925'), vanilla = new T.Color('#ffdfae')
 const white = new T.Color(), berry = new T.Color('#c8b3ff')
 
 function pour(put: Put, i: number, m: T.Matrix4, floor: T.Matrix4, h: number, t: number, still: boolean) {
@@ -224,7 +226,8 @@ function mechanism(r: Road, o: Obstacle, poses: Pose[], t: number, put: Put, sti
           const puff = geyser ? shift(radius*Math.cos(a), radius*Math.sin(a), h + .74 + (mist ? 1.33*u : 3*u*(1-u))) :
             shift(.62*Math.cos(a), -d*(2 + u*.49), .61 + (1.7 + j*.15)*u*(1-u))
           const scale = burst * Math.sin(u*Math.PI) * (mist ? .33 : .104)
-          put('Drop', -1-i, base.clone().multiply(puff).scale(new T.Vector3(scale, scale, scale*(mist ? .92 : 1.71))), mist ? steam : water)
+          const color = r.course.id === 'candy' ? mist ? vanilla : chocolate : mist ? steam : water
+          put('Drop', -1-i, base.clone().multiply(puff).scale(new T.Vector3(scale, scale, scale*(mist ? .92 : 1.71))), color)
         }
         break
       }
@@ -245,7 +248,8 @@ export function rig(r: Road, finish: () => T.MeshPhongMaterial, level: Level, mo
         const material = finish()
         material.userData.fades = true // Prepare.tsx readies both looks
         if (name === 'Curl') material.emissive.set('#879eb7')
-        if (name === 'Sail' || name === 'Shell') {
+        const snap = name === 'Pot' && r.course.id === 'jungle'
+        if (name === 'Sail' || name === 'Shell' || snap) {
           const light = material.onBeforeCompile, key = material.customProgramCacheKey()
           material.customProgramCacheKey = () => key + name
           material.onBeforeCompile = (shader, renderer) => {
@@ -253,7 +257,10 @@ export function rig(r: Road, finish: () => T.MeshPhongMaterial, level: Level, mo
             Object.assign(shader.uniforms, { clock, motion })
             shader.vertexShader = 'uniform float clock, motion;\n' + shader.vertexShader.replace(
               '#include <begin_vertex>', `#include <begin_vertex>
-              ${name === 'Sail' ? `float loose = smoothstep(.0,.4,-position.y)*smoothstep(.0,.15,position.z);
+              ${snap ? `float bite = smoothstep(.05,.38,sin(clock*6. + float(gl_InstanceID)*2.));
+                float lip = smoothstep(.26,.45,-position.x)*(1.-smoothstep(.14,.22,abs(position.z-.16)));
+                transformed.z += motion * lip * bite * (.16-position.z)*.87;`
+                : name === 'Sail' ? `float loose = smoothstep(.0,.4,-position.y)*smoothstep(.0,.15,position.z);
                 transformed.x += motion * loose * .092 * sin(clock*9. + position.y*6. + position.z*5.);`
                 : `if (abs(position.y) > .84 && position.z < -.08) {
                   float phase = sign(position.y) * (abs(position.x) < .32 ? 1. : -1.);

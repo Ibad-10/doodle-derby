@@ -44,7 +44,7 @@ export default function Finish({ client, art, scene, home }: {
   const cup=standings[0]
   const headline=champion && cup ? cup.id===you?'You won the cup!':`${cup.name} wins the cup!` :
     !result?title:dnf?'You didn’t finish':<>You came <em>{placeName(result.place-1)}!</em></>
-  const world=setting({id:room.courseId??'',track:team[0].race.meta.track})==='snow'?'mountain':'desert'
+  const place=setting({id:room.courseId??'',track:team[0].race.meta.track}),world=place==='snow'?'mountain':place
   const next=room.host===you?()=>send({t:'next'}):undefined
   const canVote=!champion && mine>=0 && eligible.length>0
   return <Podium key={room.phase} team={team} order={order.map(r=>players.findIndex(p=>p.id===r.player))}

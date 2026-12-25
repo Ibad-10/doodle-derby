@@ -85,9 +85,21 @@ export function seating(r: Road, snow: boolean, level: Level) {
   return seats.geometry()
 }
 
+function medal(arch: Clay) {
+  arch.tube(gold, [-.5, 0, 4.65], 1.29, 1.29, .4, [0, half, 0], 24)
+  arch.tube('#fa7520', [-.73, 0, 4.65], 1.08, 1.08, .14, [0, half, 0], 24)
+  const star = new T.Shape()
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5, rad = i % 2 ? .5 : .99
+    star[i ? 'lineTo' : 'moveTo'](Math.sin(a) * rad, Math.cos(a) * rad)
+  }
+  arch.add(new T.ExtrudeGeometry(star, { depth: .1, bevelThickness: .04, bevelSize: .034, bevelSegments: 1 }),
+    cream, [-.81, 0, 4.65], [half, 0, -half])
+}
+
 export function festival(r: Road, snow: boolean, mat: T.MeshPhongMaterial, level: Level, models?: Library) {
   const group = new T.Group(), arch = new Clay(!level), rand = random(44)
-  const accent = snow ? red : teal, w = r.width / 2
+  const accent = r.course.id === 'candy' ? '#e7337e' : r.course.id === 'jungle' ? '#196943' : snow ? red : teal, w = r.width / 2
   arch.at(r, r.length)
   for (const d of [-1, 1]) {
     const y = (w + .56) * d
@@ -103,20 +115,16 @@ export function festival(r: Road, snow: boolean, mat: T.MeshPhongMaterial, level
   arch.box(accent, [0, 0, 4.6], [.84, r.width + .47, 1.31], .29)
   for (let j = -10; j < 10; j++) for (let i = 0; i < 2; i++)
     arch.box((j + i) % 2 ? ink : cream, [-.42, (j + .5) * .5, 4.35 + .5 * i], [.062, .5, .5])
-  arch.tube(gold, [-.5, 0, 4.65], 1.29, 1.29, .4, [0, half, 0], 24)
-  arch.tube('#fa7520', [-.73, 0, 4.65], 1.08, 1.08, .14, [0, half, 0], 24)
-  const star = new T.Shape()
-  for (let i = 0; i < 10; i++) {
-    const a = i * Math.PI / 5, rad = i % 2 ? .5 : .99
-    star[i ? 'lineTo' : 'moveTo'](Math.sin(a) * rad, Math.cos(a) * rad)
-  }
-  arch.add(new T.ExtrudeGeometry(star, { depth: .1, bevelThickness: .04, bevelSize: .034, bevelSegments: 1 }),
-    cream, [-.81, 0, 4.65], [half, 0, -half])
+  if (models?.Cake) {
+    arch.add(models[level ? 'Cake' : 'CakeLow'].clone().scale(.62,.62,.62), '#ffffff', [-1.6,0,3.69])
+  } else medal(arch)
+
   const finish = new T.Mesh(arch.geometry(), mat.clone())
   finish.material.userData.fades = true // Prepare.tsx readies both looks
   finish.material.onBeforeCompile = mat.onBeforeCompile
   finish.material.customProgramCacheKey = mat.customProgramCacheKey
-  group.add(finish, new T.Mesh(seating(r, snow, level), mat))
+  const stands = new T.Mesh(seating(r, snow, level), mat)
+  group.add(finish, stands)
 
   const people = spectators(r)
   const crowd = new T.Group()
@@ -169,6 +177,7 @@ export function festival(r: Road, snow: boolean, mat: T.MeshPhongMaterial, level
     last = cheer
     const noise = !still && (time >= shout && time - shout < 1.35 || age >= 0 && age < 2.4)
     const opacity = T.MathUtils.smoothstep(r.length - view, .8, 4)
+    stands.visible = r.length - view < (level ? 45 : 34)
     finish.visible = r.length - view < (level ? 45 : 29) && opacity > 0
     finish.material.opacity = opacity
     if (finish.material.transparent !== (opacity < 1)) finish.material.needsUpdate = true

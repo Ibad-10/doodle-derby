@@ -4,7 +4,7 @@ import { Clay, cream, gold, ink, paint, random, red, teal } from './clay'
 import { busy, flagSites } from './place'
 import { surface } from './surface'
 
-const colors = { sand: '#f8bb74', mud: '#b96e4b', snow: '#dceeff', ice: '#469ed7', grass: '#aad766', jelly: '#ff8d86' }
+const colors = { sand: '#f8bb74', mud: '#b96e4b', snow: '#dceeff', ice: '#469ed7', grass: '#91cd55', jelly: '#fa70a4' }
 const runOut = 14
 
 function roadPaint(r: Road) {
@@ -20,9 +20,44 @@ function roadPaint(r: Road) {
     const w = r.width / 2
     c.fillStyle = colors[r.surface(0)]
     c.fillRect(-w, -runOut, r.width, r.length + runOut * 2)
-    const snow = r.course.id === 'mountain'
+    const snow = r.course.id === 'mountain', jungle = r.course.id === 'jungle', candy = r.course.id === 'candy'
+    if (jungle || candy) {
+      // Blades pressed into the grass or sweets suspended in the jelly.
+      for (let i = 0; i < (jungle ? 3600 : 820); i++) {
+        const x = (rand()-.5)*r.width, y = rand()*(r.length+28)-14
+        c.save()
+        c.translate(x,y)
+        c.rotate(rand()*3)
+        if (jungle) {
+          c.fillStyle = i%2 ? '#2f771d56' : '#fcff9285'
+          c.beginPath()
+          c.moveTo(-.11,.13); c.lineTo(0,0); c.lineTo(.08,.18); c.lineTo(0,.075)
+          c.fill()
+        } else {
+          c.fillStyle = [cream, '#ffcf22', '#15cdbe', '#ab41ab'][i%4]
+          c.beginPath(); c.roundRect(-.04,-.11,.08,.22,.04); c.fill()
+        }
+        c.restore()
+      }
+      for (let i = 0; i < 240; i++) {
+        const s = rand()*(r.length+28)-14, x = (rand()-.5)*r.width
+        if (jungle) {
+          const sun = c.createRadialGradient(x,s,0,x,s,1+rand()*1.4)
+          sun.addColorStop(0, i%3 ? '#fffc955c' : '#116a5379')
+          sun.addColorStop(1, '#fefd9700')
+          c.fillStyle = sun
+          c.fillRect(x-3,s-3,6,6)
+        } else {
+          const radius = .04+rand()*.14
+          c.beginPath(); c.arc(x,s,radius,0,Math.PI*2)
+          c.fillStyle = '#c3257c59'; c.fill()
+          c.beginPath(); c.arc(x,s,radius,.4,2.2)
+          c.strokeStyle = '#fff5ecac'; c.lineWidth = .04; c.stroke()
+        }
+      }
+    }
     for (const { from, to, world } of r.surfaces) {
-      if (world !== 'mud' && world !== 'ice') continue
+      if (world !== 'mud' && world !== 'ice' && !(candy && world === 'sand')) continue
       c.save()
       c.beginPath()
       for (const d of [1,-1]) for (let j = 0; j <= 64; j++) {
@@ -30,9 +65,14 @@ function roadPaint(r: Road) {
         c.lineTo(x, (d === 1 ? from : to) + seam(x))
       }
       c.closePath()
-      c.fillStyle = colors[world]
+      c.fillStyle = candy ? '#bf7039' : colors[world]
       c.fill()
       c.clip()
+      if (candy) for (let i = 0; i < 4200; i++) {
+        const x = (rand()-.5)*r.width, y = from - 1 + rand()*(to-from+2)
+        c.fillStyle = ['#ffcc7daa','#6c311d77','#ffedb87d'][i%3]
+        c.fillRect(x,y,.048+rand()*.073,.07)
+      }
       if (world === 'mud') {
         // Shared jittered corners keep the cracks joined.
         let last: number[][] = []
@@ -207,7 +247,7 @@ export function deckGeometry(r: Road, low: boolean) {
   const pos: number[] = [], uv: number[] = [], index: number[] = [], lane: number[] = []
   const column = (end + runOut) / 4, segments = Math.ceil(column * (low ? 1 : 1.45))
   const sides = [-w, -1.8, 0, 1.8, w]
-  const patches = r.surfaces.filter(a => a.world === 'ice' || a.world === 'mud')
+  const patches = r.surfaces.filter(a => a.world !== r.surface(0))
   for (let j = 0; j < 4; j++) for (let i = 0; i <= segments; i++) {
     const t = i * column / segments
     const s = j * column + t - runOut
@@ -233,7 +273,7 @@ export function deckGeometry(r: Road, low: boolean) {
 export function deck(r: Road, snow: boolean, material: T.MeshPhongMaterial, low: boolean) {
   material.map = roadPaint(r)
   const road = new T.Mesh(deckGeometry(r, low), material)
-  surface(road, snow, low)
+  surface(road, snow, low, r.course.id)
   road.receiveShadow = true
   const edges = edging(r, snow, low)
   const offsets: number[] = edges.userData.offsets
@@ -248,7 +288,8 @@ export function deck(r: Road, snow: boolean, material: T.MeshPhongMaterial, low:
 export function edging(r: Road, snow: boolean, low: boolean) {
   const w = r.width / 2, end = r.length + runOut
   const edges = new Clay(low)
-  const accent = snow ? red : teal
+  const candy = r.course.id === 'candy', jungle = r.course.id === 'jungle'
+  const accent = candy ? '#ff81bc' : jungle ? '#206137' : snow ? red : teal
   // Both sides and their flags share one draw, ordered in two-metre slices.
   const slices = Array.from({ length: Math.ceil((end+runOut)/2) }, () => [] as number[])
   for (const sign of [-1, 1]) {
@@ -258,11 +299,17 @@ export function edging(r: Road, snow: boolean, low: boolean) {
       if (busy(r, s + 1, 2)) continue
       edges.indices = slices[(s+runOut)/2]
       const color = new T.Color(s % 4 ? accent : cream)
-      const bank = new T.Color(snow ? '#edf9ff' : '#ffce8b')
+      const bank = new T.Color(candy ? '#fff4ed' : jungle ? '#48a736' : snow ? '#edf9ff' : '#ffce8b')
       if (!busy(r, s+1, 3.7)) {
         const h = (snow ? .43 : .31) * (.75 + .24*Math.sin(s*1.33+sign))
         edges.at(r, s+1, sign * (w+.32), -.095)
-        edges.ball(snow ? '#ecf7ff' : '#ffca81', [0,0,0], [1.34,.43,h+.12], undefined, 6)
+        if (candy) {
+          // Only the top half of each icing scallop sits above the bank.
+          for (const x of [-.66,0,.66]) {
+            const cap = new T.SphereGeometry(1, low ? 5 : 6, 2, 0, Math.PI*2, 0, Math.PI/2)
+            edges.add(cap.rotateX(Math.PI/2).scale(.49,.38,h+.12), '#fff5e1', [x,0,.1])
+          }
+        } else edges.ball(jungle ? '#439845' : snow ? '#ecf7ff' : '#ffca81', [0,0,0], [1.34,.43,h+.12], undefined, 6)
       }
       for (const t of [s, s + 1, s + 2]) for (let i = 0; i <= n; i++) {
         const p = r.at(t, sign * w)

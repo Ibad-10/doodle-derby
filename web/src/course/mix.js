@@ -1,5 +1,5 @@
 // A new course for every race. The room sends one number and every phone builds the same road from it.
-import { road } from './course.js'
+import { COURSES, road } from './course.js'
 
 /** Metres of road each kind needs before and after its place, a little more than it can touch. */
 export const REACH = {
@@ -9,6 +9,8 @@ export const REACH = {
 const WORLDS = {
   desert: { name: 'Sun Beetle Canyon', main: 'sand', patch: 'mud', kinds: ['pots', 'cart', 'boulder', 'geyser', 'beetle', 'buckets', 'logs'] },
   mountain: { name: 'Last Lift', main: 'snow', patch: 'ice', kinds: ['boots', 'logs', 'lift', 'zipper', 'plough', 'snowball', 'boulder'] },
+  jungle: { name: COURSES.jungle.name, main: 'grass', patch: 'mud', kinds: ['boulder', 'pots', 'logs', 'beetle', 'geyser'] },
+  candy: { name: COURSES.candy.name, main: 'jelly', patch: 'sand', kinds: ['pots', 'geyser', 'boulder', 'buckets', 'logs'] },
 }
 /** Small seeded random numbers (mulberry32). */
 function dice(seed) {
@@ -51,7 +53,7 @@ function good(c) {
   for (let i = 0; i < P.length; i += 4) for (let j = i + 76; j < P.length; j += 4) if (Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y) < c.width + 3) return false
   return true
 }
-/** A course for world 'desert' or 'mountain'. The same seed gives the same course on every phone. */
+/** The same world and seed give the same course on every phone. */
 export function mix(world, seed) {
   const rand = dice(seed)
   for (let i = 0; i < 200; i++) { const c = draft(world, rand); if (good(c)) return { ...c, seed } }

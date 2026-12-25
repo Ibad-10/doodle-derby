@@ -75,8 +75,9 @@ test('road and run-out clear of land and fans on 40 seeds per world', async () =
   const { decode } = await import('../src/course/scene/models.ts')
   const data = await readFile(new URL('../public/assets/ground/verge.glb', import.meta.url))
   const library = await decode(data.buffer.slice(data.byteOffset, data.byteOffset + data.length))
+  const kits = { jungle: (await import('../src/course/scene/jungle.ts')).models, candy: (await import('../src/course/scene/candy.ts')).models }
   for (const id of Object.keys(COURSES)) for (let seed = 1; seed <= 40; seed++) {
-    const r = road(mix(id, seed)), hills = land(r, id === 'mountain', 2, new T.MeshBasicMaterial(), library)
+    const r = road(mix(id, seed)), hills = land(r, id === 'mountain', 2, new T.MeshBasicMaterial(), kits[id] ?? library)
     assert.ok(hills.group.children.some(m => m.isInstancedMesh && m.count), 'no roadside instances')
     const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, 0, -1))
     const samples = Array.from({ length: (r.length + 28) * 2 + 1 }, (_, i) => r.at(i / 2 - 14))

@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { title } from '../game'
+import type { World } from '../../../shared/worlds'
+import { valley } from '../camp/valley.js'
 
 type Props = {
   image: string
   place: string
-  world: 'desert'|'mountain'
+  world: World
   dnf?: boolean
   doodle: string
   line?: string
@@ -20,11 +22,7 @@ async function picture({ image, place, world, dnf, doodle, line }: Props) {
   const clay = new Image()
   clay.src = image
   await Promise.all([img.decode(),clay.decode(),document.fonts.ready])
-  const sky = g.createLinearGradient(0,0,0,675)
-  sky.addColorStop(0,world==='desert'?'#137c91':'#3365aa')
-  sky.addColorStop(1,world==='desert'?'#ffd893':'#d2ecff')
-  g.fillStyle = sky
-  g.fillRect(0, 0, page.width, page.height)
+  valley(page, page.width, page.height, true, world, 1)
   const ink='#172d4b'
   for(let i=0;i<60;i++) for(let j=0;j<2;j++){
     g.fillStyle=(i+j)%2?ink:'white'

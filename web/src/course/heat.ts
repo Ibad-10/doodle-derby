@@ -22,8 +22,8 @@ export type HeatEvent =
 type Flight = { target: number; t: number }
 
 /** ?course= and ?seed= win. fixed: without a seed, the hand-made course instead of a random one. */
-export function chooseCourse(query: URLSearchParams, world: World, random = Math.random, fixed = false): CourseDef & { seed?: number } {
-  const asked = query.get('course'), seed = query.get('seed') ?? '', id = asked === 'desert' || asked === 'mountain' ? asked : world
+export function chooseCourse(query: URLSearchParams, world: World, random = Math.random, fixed = false): CourseDef & { id: World; seed?: number } {
+  const asked = query.get('course'), seed = query.get('seed') ?? '', id = asked && Object.hasOwn(COURSES, asked) ? asked as World : world
   if (fixed && !seed) return COURSES[id]
   try { return mix(id, /^\d{1,9}$/.test(seed) ? +seed : Math.floor(random() * 1e6)) } catch { return COURSES[id] }
 }

@@ -16,7 +16,7 @@ const bundle = await build({ ...config, build: {
   rolldownOptions: { external: ['three', 'react', 'react/jsx-runtime', '@react-three/fiber'] },
 } })
 const bytes = Buffer.from([bundle].flat().flatMap(b => b.output.map(o => o.code)).join(''))
-console.log(`Both worlds: ${source.length} source bytes, ${bytes.length} built, ${gzipSync(bytes).length} gzip`)
+console.log(`All worlds: ${source.length} source bytes, ${bytes.length} built, ${gzipSync(bytes).length} gzip`)
 assert.ok(bytes.length > 0 && bytes.length < 1500000)
 const server = await createServer({ ...config, server: { hmr: false, host: '127.0.0.1' } })
 let browser

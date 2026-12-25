@@ -29,7 +29,7 @@ function build(r: Road, level: Level, tick = crossing(r.length), models?: Librar
   const snow = r.course.id === 'mountain'
   const root = new T.Group(), world = new T.Group()
   world.rotation.x = -half
-  const lights = daylight(snow, level)
+  const lights = daylight(snow, level, r.course.id)
   const mat = lights.finish()
   const { road, edges, trim } = deck(r, snow, lights.finish(false), !level)
   const hills = land(r, snow, level, mat, models)
@@ -67,8 +67,14 @@ export function Scene({ road, time, racers, quality, cheer }: Props) {
   const level = typeof quality === 'number' ? quality :
     { low: 0, medium: 1, high: 2, auto: automatic }[quality] as Level
   const tick = useMemo(() => crossing(road.length), [road])
-  const [models, setModels] = useState<Library>()
-  useEffect(() => { void toysReady.then(setModels) }, [])
+  const id = road.course.id
+  const [loaded, setLoaded] = useState<{ id: string; models?: Library }>()
+  useEffect(() => {
+    let active = true
+    void toysReady(id).then(models => { if (active) setLoaded({ id, models }) })
+    return () => { active = false }
+  }, [id])
+  const models = loaded?.id === id ? loaded.models : undefined
   const scene = useMemo(() => build(road, level, tick, models), [road, level, tick, models])
   useEffect(() => () => dispose(scene.root), [scene])
   useFrame(({ camera }, dt) => {

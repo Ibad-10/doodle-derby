@@ -8,6 +8,7 @@ import { relief } from './road'
 export type Runner = { s?: number; side?: number; x?: number; y?: number }
 
 export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) {
+  const jungle = r.course.id === 'jungle', candy = r.course.id === 'candy', desert = r.course.id === 'desert'
   const group = new T.Group(), dummy = new T.Object3D(), rand = random(99)
   const flags = flagSites(r, !quality)
   const shadow = paint(64, 64, c => {
@@ -19,7 +20,7 @@ export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) 
     c.fillRect(0, 0, 64, 64)
   })
   const blobs = new T.InstancedMesh(new T.PlaneGeometry(), new T.MeshBasicMaterial({
-    map: shadow, transparent: true, depthWrite: false, color: snow ? '#233779' : '#6e2832',
+    map: shadow, transparent: true, depthWrite: false, color: jungle ? '#164437' : snow ? '#233779' : '#6e2832',
   }), 200)
   const paw = paint(64, 64, c => {
     c.fillStyle = '#ffffff'
@@ -33,9 +34,9 @@ export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) 
     }
   })
   const tracks = new T.InstancedMesh(new T.PlaneGeometry(2,2), new T.MeshBasicMaterial({
-    map: paw, transparent: true, depthWrite: false, opacity: .42, color: snow ? '#417cb9' : '#995033',
+    map: paw, transparent: true, depthWrite: false, opacity: .42, color: candy ? '#ae2763' : jungle ? '#347033' : snow ? '#417cb9' : '#995033',
   }), 100)
-  const grains = !snow && !quality ? 40 : 0
+  const grains = desert && !quality ? 40 : 0
   const dust = new T.InstancedMesh(quality ? new T.IcosahedronGeometry(1) : new T.OctahedronGeometry(1), new T.MeshBasicMaterial({
     transparent: true, depthWrite: false, opacity: .52, color: snow ? '#ffffff' : '#ffe1a1',
   }), 108 + grains)
@@ -53,16 +54,24 @@ export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) 
   }
   const contact = (s: number, side: number, l: number, w: number) => stamp(blobs, s, side, l, w)
   const weed = new Clay()
-  if (!snow) for (let i = 0; i < 5; i++)
+  if (desert) for (let i = 0; i < 5; i++)
     weed.add(new T.TorusGeometry(.51, .045, 3, 9), i % 2 ? '#af5425' : '#dd8433', [0, 0, 0], [i, i * .4, half])
   const tumble = new T.Mesh(weed.geometry(), mat)
   group.add(tumble)
   const points = new T.BufferGeometry()
-  const coords = new Float32Array((grains || 100 + quality * 110) * 3)
+  const coords = new Float32Array((jungle ? 46 : grains || 100 + quality * 110) * 3)
   for (let i = 0; i < coords.length; i++) coords[i] = rand() * 18
   points.setAttribute('position', new T.BufferAttribute(coords, 3))
   const flakes = new T.Points(points, new T.PointsMaterial({ size: snow ? .068 : .046,
     color: snow ? '#ffffff' : '#ffe8b3', transparent: true, opacity: snow ? .86 : .63 }))
+  if (jungle) {
+    flakes.material.map = shadow
+    flakes.material.size = .18
+    flakes.material.color.set('#fff969')
+    flakes.material.opacity = 1
+    flakes.material.blending = T.AdditiveBlending
+    flakes.material.depthWrite = false
+  }
   flakes.frustumCulled = false
   group.add(flakes)
   const feet = Array.from({ length: 5 }, () => ({ s: -Infinity, side: 0, left: 1 }))
@@ -80,14 +89,14 @@ export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) 
     }
     const dt = Math.min(.08, Math.max(0, time - previous))
     previous = time
-    flakes.visible = !still && !grains
-    if (!still) {
+    flakes.visible = !still && !grains && !candy
+    if (!still && !candy) {
       const focusZ = snow ? 0 : r.at(locate(r, eye.x, -eye.z).s + 8).z
       for (let i = 0; i < coords.length; i += 3) {
         coords[i] = (coords[i] + 20 - eye.x + dt * .6) % 18 + eye.x - 2
-        coords[i + 1] = (coords[i + 1] + 27 + eye.z + dt * (snow ? 1 : 3.2)) % 18 - eye.z - 9
+        coords[i + 1] = (coords[i + 1] + 27 + eye.z + dt * (jungle ? .42 : snow ? 1 : 3.2)) % 18 - eye.z - 9
         coords[i + 2] = snow ? (coords[i + 2] + 18 - dt * (1.6 + i % 5 * .27)) % 18 :
-          focusZ + .42 + .36*Math.sin(time*2 + i*47)
+          focusZ + (jungle ? .77+i%9*.31 : .42) + .36*Math.sin(time*2 + i*47)
         if (grains) {
           dummy.position.fromArray(coords, i)
           dummy.scale.set(.018,.067,.018)
@@ -97,7 +106,7 @@ export function trails(r: Road, snow: boolean, quality: Level, mat: T.Material) 
       }
       points.attributes.position.needsUpdate = true
     }
-    tumble.visible = !snow && !busy(r, 36, 5.1)
+    tumble.visible = desert && !busy(r, 36, 5.1)
     if (tumble.visible) {
       const s = 36 + (still ? 0 : 4 * Math.sin(time * .62)), side = -r.width / 2 - .82
       const p = r.at(s, side)

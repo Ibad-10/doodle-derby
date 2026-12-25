@@ -70,6 +70,10 @@ for (const [id, frame] of [['desert', 1 / 60], ['desert', 0.125], ['mountain', 1
   assert.equal(chooseCourse(q('course=nonsense&seed=-4x'), 'desert', () => 0.5).id, 'desert')
   assert.notDeepEqual(chooseCourse(q(''), 'desert', () => 0.1), chooseCourse(q(''), 'desert', () => 0.9))
   assert.equal(chooseCourse(q('course=mountain'), 'desert', undefined, true), COURSES.mountain)
+  for (const id of ['jungle', 'candy']) {
+    assert.equal(chooseCourse(q(`course=${id}&seed=7`), 'desert').id, id)
+    assert.equal(chooseCourse(q('course=constructor'), id, undefined, true), COURSES[id])
+  }
   assert.deepEqual([[['sand', 14], ['ice', 12]], [['snow', 9], ['sand', 9], ['ice', 9]], [['grass', 14], ['mud', 14]]].map(worldFor), ['desert', 'mountain', 'desert'])
   console.log('ok courses')
 }

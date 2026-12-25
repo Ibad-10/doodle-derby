@@ -1,3 +1,5 @@
+import type { World } from '../../../shared/worlds'
+
 export type Surface = 'sand' | 'ice' | 'snow' | 'grass' | 'mud' | 'jelly'
 export type Kind = 'pots' | 'cart' | 'boulder' | 'geyser' | 'beetle' | 'buckets' | 'boots' | 'logs' | 'lift' | 'zipper' | 'plough' | 'snowball'
 export type ObstacleDef = { kind: Kind; s: number; side?: number; way?: 'across' | 'along' }
@@ -21,7 +23,7 @@ export type Road = {
   find(x: number, y: number, near?: number): { s: number; side: number }
   surface(s: number): Surface
 }
-export const COURSES: Record<string, CourseDef>
+export const COURSES: Record<string, CourseDef & { id: World }>
 export const STARTS: number[]
 export function road(course: CourseDef): Road
 /**

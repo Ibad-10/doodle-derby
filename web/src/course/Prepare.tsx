@@ -36,9 +36,9 @@ function warm(gl: T.WebGLRenderer, scene: T.Scene, camera: T.Camera) {
 
 /** Calls done once all is drawn, and before that asks for the lightest scenery if this phone is slow.
  *  late: too close to GO for work that holds up the picture. */
-export function Prepare({ level, late, lighter, done }: { level: Level; late: () => boolean; lighter: () => void; done: () => void }) {
+export function Prepare({ world, level, late, lighter, done }: { world: string; level: Level; late: () => boolean; lighter: () => void; done: () => void }) {
   const own = useRef({ toys: false, wait: 3, asked: false, times: [] as number[], over: false }).current
-  useEffect(() => { void toysReady.catch(() => {}).then(() => { own.toys = true }) }, [own])
+  useEffect(() => { void toysReady(world).then(() => { own.toys = true }) }, [own, world])
   useFrame(({ gl, scene, camera }, dt) => {
     if (own.over) return
     if (late()) { own.over = true; return done() }

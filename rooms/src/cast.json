@@ -5,8 +5,8 @@
     {"id":"ridge","world":"mountain"},
     {"id":"peak","world":"mountain"},
     {"id":"village","world":"mountain"},
-    {"id":"garden","world":"desert"},
-    {"id":"party","world":"desert"}
+    {"id":"garden","world":"jungle"},
+    {"id":"party","world":"candy"}
   ],
   "bots": [
     {"answer":"camel","level":"easy","key":"6117177411239936","ids":{"lake":"cpu-camel-lake","ridge":"cpu-camel-ridge","peak":"cpu-camel-peak","village":"cpu-camel-village","garden":"cpu-camel-garden","party":"cpu-camel-party"},"strokes":[{"color":"#c98a3c","size":9,"points":[167,116,207,114,209,62,212,55,236,64,241,106,270,42,287,50,290,99,295,104,363,108,437,101,471,114]},{"color":"#c98a3c","size":9,"points":[162,109,155,91,162,55,152,43,94,42,45,55]},{"color":"#c98a3c","size":9,"points":[43,59,43,59]},{"color":"#c98a3c","size":9,"points":[50,52,40,70,48,86,69,97,101,101,101,157,113,170,133,177,160,177,195,170,214,160,190,272,209,265,221,250,228,228,231,175,238,158,248,157,234,261]}]},
