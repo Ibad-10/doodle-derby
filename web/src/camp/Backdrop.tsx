@@ -1,11 +1,12 @@
 import { useContext, useEffect, useRef } from 'react'
 import { CourseWorld } from '../course/setting'
+import type { World as Land } from '../../../shared/worlds'
 import { valley } from './valley.js'
 import './backdrop.css'
 
 // Keep the room light while the race canvas warms up behind it.
-export function World({ mood }: { mood?: string }) {
-  const world = useContext(CourseWorld)
+export function World({ mood, land }: { mood?: string; land?: Land }) {
+  const round = useContext(CourseWorld), world = land ?? round
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = ref.current!

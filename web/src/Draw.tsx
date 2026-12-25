@@ -1,3 +1,4 @@
+import { World } from './camp/Backdrop'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { getStroke } from 'perfect-freehand'
 import { useReducedMotion } from 'motion/react'
@@ -400,6 +401,11 @@ function Thumb({ idea }: { idea: Idea }) {
   return <canvas ref={ref} width="64" height="64" />
 }
 
+/** Desert and snow are pictures in draw.css. The other worlds use the painter of the training camp. */
+function Behind({ course }: { course: Course }) {
+  const land = setting(course)
+  return land === 'jungle' || land === 'candy' ? <World land={land}/> : null
+}
 export function Riddle({
   course,
   go,
@@ -411,6 +417,7 @@ export function Riddle({
 }) {
   useEffect(() => { void sound('close') }, [course])
   return <section className="ink-stage riddle" data-course={setting(course)}>
+    <Behind course={course}/>
     <div className="ink-ticket">
       <div className="ink-note" key={course.text} aria-live="polite">
         {course.day ? <p className="ink-today">Today’s race, the same for everybody</p> :
@@ -747,6 +754,7 @@ export function Draw({ course, done, clock }: { course: Course; done: (a: Art) =
   const extra = !crayons.slice(0,6).some(([,c]) => color === c)
   const more = () => { open(false); drawer.current.showModal() }
   return <section className="ink-stage board" data-course={setting(course)} inert={!!leaving}>
+    <Behind course={course}/>
     <header className="ink-head">
       <h1>Draw your racer</h1>
       <p>{clue(course)}</p>
