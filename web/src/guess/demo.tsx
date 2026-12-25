@@ -92,6 +92,7 @@ function LayerSample() {
       <GuessRound
         doodle={{
           artist: 'sample',
+          hint: doodle.answer.replace(/\S/g, '_'),
           strokes: doodle.strokes,
           startsAt: startedAt,
           endsAt: startedAt + 20000,

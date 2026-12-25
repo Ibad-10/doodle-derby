@@ -215,6 +215,7 @@ export function GuessGame({ onExit, onRace }: { onExit: () => void; onRace: () =
         key={index}
         doodle={{
           artist: 'quickdraw',
+          hint: doodle.answer.replace(/\S/g, '_'),
           strokes: doodle.strokes,
           startsAt: startedAt,
           endsAt,
