@@ -1,7 +1,7 @@
 // The phone's side (web/src/room.ts) without a server: poses, blending, reconnecting.
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
-import { RoomClient, Track, decodePose, encodePose } from '../../web/src/room.ts'
+import { RoomClient, Track, decodePose, doodleStep, encodePose } from '../../web/src/room.ts'
 import { POSE_MAX } from '../../shared/protocol.ts'
 
 test('a pose survives the trip', () => {
@@ -45,6 +45,13 @@ test('turning goes the short way round', () => {
   const p = track.at(1000 + 120 + 50)
   assert.ok(Math.abs(Math.hypot(...p.qpos.slice(3, 7)) - 1) < 1e-5)
   assert.ok(p.qpos[3] > 0.9 && p.qpos[6] > 0.3, [...p.qpos].join())
+})
+
+test('the prize on screen falls with the steps of the room, and is gone once a doodle is over', () => {
+  const d = { startsAt: 1000, endsAt: 21000 }
+  assert.deepEqual([900, 1000, 4999, 5000, 9000, 13000, 17000, 20999, 25000].map((now) => doodleStep(d, now).prize), [500, 500, 500, 400, 300, 200, 100, 100, 100])
+  assert.deepEqual(doodleStep(d, 9500), { step: 2, prize: 300, from: 9000, until: 13000 })
+  assert.equal(doodleStep({ ...d, endsAt: 6000, answer: 'cat' }, 6100).prize, 0)
 })
 
 test('a line that keeps failing is tried again after growing waits, and what matters is sent later', (t) => {
