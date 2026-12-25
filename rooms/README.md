@@ -13,6 +13,19 @@ The referee for a party: one Cloudflare Worker, and one small object with its ow
 
 A room plays one of two games. `derby` is draw, guess and race. `guess` is Guess the Doodle alone, for 1 to 5 people without bots (`docs/GUESS.md`). It uses the phases `reveal` (ten doodles), `podium` (the end) and `lobby`.
 
+## A race on several phones
+
+`courseId` picks the world, `courseSeed` the course: `mix(world, courseSeed)` gives every phone the same road. Each phone simulates its own animal; the host's phone also the bots and the animals of people who are away (`RoomClient.drives`). Everybody sends about 10 poses a second for what they drive, and draws the rest from the poses that come (`web/src/course/race.js`, `web/src/party/link.ts`).
+
+| What happens | Who drives |
+|---|---|
+| A phone is silent for 3 s (`silence`), or its line is cut for 1.2 s (`cut`) | The host. Until then the animal runs on by itself on every screen, so the new driver picks it up there |
+| It comes back | It takes its animal over from the newest pose |
+| The host presses Leave, is cut off or falls silent | The next person, at once or after the same times |
+| Somebody comes in the middle | Nobody: they watch and play the next round |
+
+Pressing Leave closes the line with code 4005. Then nobody waits, and the row shows the player as gone.
+
 ## Run it here
 
 Needs Node 22.19 or newer. No Cloudflare account.
@@ -28,9 +41,11 @@ Then start the game with `VITE_ROOMS_URL=http://localhost:8787` in `web/`. If th
 ```
 npm run check        # types
 npm run test:rules   # rules on a pretend clock, the client and the closeness list; about 10 seconds
+npm run test:race    # whole races on three pretend phones with the real physics: naps, reloads, a host who leaves; about a minute
 npm run test:match   # robot players in Guess the Doodle on a local Worker; about 25 seconds
 npm run test:derby   # robot players in the derby on a local Worker; just over a minute
-npm test             # all three, one after the other
+npm test             # all four, one after the other
+node ../tests/roomrace.mjs   # a whole derby in three real browsers; --rounds=1, --train and --odd are shorter
 ```
 
 ## Settings

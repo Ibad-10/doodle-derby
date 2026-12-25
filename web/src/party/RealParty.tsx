@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { RACERS, type FromRoom } from '../../../shared/protocol'
+import camel from '../stage/camel.webp'
 import { title } from '../game'
 import { GuessStage, World, Face } from '../guess/GuessStage'
 import type { GuessFeedItem } from '../guess/types'
 import { createRoom, RoomClient, type RoomError } from '../room'
 import './lobby.css'
+import './derby.css'
+
+const loadMatch = () => import('./Match')
+const Match = lazy(loadMatch)
 
 const reactions = ['👏', '🔥', '😂', '💛']
 const problems: Partial<Record<RoomError, [string, string]>> = {
@@ -52,7 +57,7 @@ function Notice({ text, home, retry }: { text: [string, string]; home: () => voi
 function InRoom({ client, home, opened, retry }: {
   client: RoomClient; home: () => void; opened: (code: string) => void; retry: () => void
 }) {
-  const { status, error, you, room } = useSyncExternalStore(client.subscribe, client.getSnapshot)
+  const snapshot = useSyncExternalStore(client.subscribe, client.getSnapshot), { status, error, you, room } = snapshot
   const [feed, setFeed] = useState<GuessFeedItem[]>([])
   const typed = useRef('')
   const here = status === 'open'
@@ -71,10 +76,12 @@ function InRoom({ client, home, opened, retry }: {
     retry={error === 'full' || error === 'no-room' || error === 'version' ? undefined : retry}/>
   if (!room || !you) return <Notice text={error ? offline : ['Opening the room…', '']} home={home}/>
   const react = (emoji: string) => client.send({ t: 'react', emoji })
+  const guess = (text: string) => { typed.current = text; client.send({ t: 'guess', text }) }
   return <>
     {room.phase === 'lobby' ? <Lobby client={client} feed={feed} react={react} home={home}/> :
-      <GuessStage room={room} you={you} feed={feed} now={() => client.now()} onLeave={home} onReact={react}
-        onGuess={text => { typed.current = text; client.send({ t: 'guess', text }) }} onAgain={() => client.start('guess')}/>}
+      room.mode === 'derby' ? <Suspense fallback={<main className="g-stage"><World/></main>}>
+        <Match client={client} snapshot={snapshot} feed={feed} react={react} guess={guess} home={home}/></Suspense> :
+      <GuessStage room={room} you={you} feed={feed} now={() => client.now()} onLeave={home} onReact={react} onGuess={guess} onAgain={() => client.start('guess')}/>}
     {status === 'lost' && <p className="r-lost" role="status">Connection lost. Finding the room again…</p>}
   </>
 }
@@ -86,6 +93,8 @@ function Lobby({ client, feed, react, home }: {
   const [note, tell] = useState('')
   const { players, code, host } = room!
   const last = feed.filter(x => 'emoji' in x).at(-1)
+  // The race, the physics and the drawing board come while people wait for each other.
+  useEffect(() => { void loadMatch().then(m => m.preload(), () => {}) }, [])
   async function invite() {
     const url = `${location.origin}/?room=${code}`
     try {
@@ -110,7 +119,14 @@ function Lobby({ client, feed, react, home }: {
       })}
     </ul>
     <div className="g-actions">{reactions.map(x => <button key={x} aria-label={`Send ${x}`} onClick={() => react(x)}>{x}</button>)}</div>
-    {host === you ? <button className="g-gold" onClick={() => client.start('guess')}>Guess the Doodle</button> :
+    {host === you ? <div className="r-games">
+      <button onClick={() => client.start('derby')}><span className="r-run"><i style={{ backgroundImage: `url(${camel})` }}/></span>Draw and race</button>
+      <button onClick={() => client.start('guess')}><span className="r-guess-it"><svg viewBox="0 0 120 76" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="16" y="4" width="66" height="70" rx="4" fill="white" stroke="none" transform="rotate(-5 49 39)"/>
+        <path className="r-doodle" pathLength="1" strokeDasharray="1" stroke="#172d4b" strokeWidth="3.6" d="M31 57Q25 36 33 27L32 15L42 23Q49 21 56 23L66 14L65 28Q72 40 66 56Q49 65 31 57M41 36v1M57 36v1M46 45q3 4 6 0M24 42l9 2M75 40l-9 3"/>
+        <circle cx="97" cy="30" r="17" fill="#ffce46" stroke="#172d4b" strokeWidth="3"/><path stroke="#172d4b" strokeWidth="4.4" d="M91 26q1-7 7-6 7 2 4 8-4 3-4 6M98 40v.5"/>
+      </svg></span>Guess the Doodle</button>
+    </div> :
       <p>Waiting for {players.find(p => p.id === host)?.name ?? 'the host'} to start…</p>}
     <div className="g-actions"><button onClick={home}>Leave</button></div>
   </section></main>

@@ -23,6 +23,7 @@ const SAY: Record<Refusal, string> = {
 const refusal = (code: Refusal) => JSON.stringify({ t: 'error', code, text: SAY[code] } satisfies FromRoom)
 const TEXT_MAX = 48000 // a drawing is at most 30 KB
 const SMALL = 1000 // everything else
+const LEFT = 4005 // how a phone closes its line when somebody presses Leave; the same number is in web/src/room.ts
 const SOCKETS = 20 // open lines in one room, counting people who have not said their name yet
 
 /** Browsers cannot read why a WebSocket was turned down, so open it, say why and close it. */
@@ -232,7 +233,7 @@ export class RoomServer extends DurableObject<Env> {
     return false
   }
 
-  webSocketClose(ws: WebSocket) {
+  webSocketClose(ws: WebSocket, code?: number) {
     try {
       ws.close() // without an answer the phone hangs in a half-closed line and never comes back
     } catch {
@@ -241,7 +242,7 @@ export class RoomServer extends DurableObject<Env> {
     const { id } = ws.deserializeAttachment() as Line
     if (!id || this.sockets.get(id) !== ws) return // moved to another tab
     this.sockets.delete(id)
-    this.game?.left(id)
+    this.game?.left(id, code === LEFT)
     this.settle()
   }
   webSocketError(ws: WebSocket) {

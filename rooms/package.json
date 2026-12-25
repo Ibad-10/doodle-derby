@@ -5,8 +5,9 @@
   "scripts": {
     "dev": "wrangler dev",
     "check": "tsc --noEmit",
-    "test": "npm run test:rules && npm run test:match && npm run test:derby",
+    "test": "npm run test:rules && npm run test:race && npm run test:match && npm run test:derby",
     "test:rules": "node --import ./test/resolve.mjs --test test/client.test.mjs test/game.test.mjs ../tests/near.mjs",
+    "test:race": "node --import ./test/resolve.mjs --test test/derby.test.mjs",
     "test:match": "node --import ./test/resolve.mjs --test test/match.live.test.mjs",
     "test:derby": "node --import ./test/resolve.mjs --test test/live.test.mjs",
     "bots": "node tools/make-bots.mjs",

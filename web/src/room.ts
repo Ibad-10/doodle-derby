@@ -1,5 +1,5 @@
 // The phone's side of a room (rooms/): connection, shared clock and everybody's poses. No screens in here.
-import { CODE, POSE_HEAD, POSE_MAX, type Award, type Doodle, type FromRoom, type Mode, type Room, type ToRoom } from '../../shared/protocol'
+import { CODE, POSE_HEAD, POSE_MAX, type Award, type Doodle, type FromRoom, type Mode, type Player, type Room, type Stroke, type ToRoom } from '../../shared/protocol'
 
 export type RoomError = Extract<FromRoom, { t: 'error' }>['code'] | 'moved' | 'closed' | 'offline'
 export type Snapshot = {
@@ -9,8 +9,19 @@ export type Snapshot = {
   you?: string // not in room.players = watching until the next round
   room?: Room
   taken: string[] // animals the host's phone drives for now
+  drawings: Record<string, Stroke[]> // this round's, by player. Other people's only once their guessing began
 }
-export type Pose = { index: number; gear: number; falls: number; stamina: number; time: number; qpos: ArrayLike<number> } // stamina 0 to 1
+/** What befell an animal in the last half second, so other phones can show it. */
+export const DID = ['', 'hit', 'launch', 'paint', 'snow', 'boost', 'jump'] as const
+/** stamina: 0 to 1. did: number in DID. colour: of paint, 0 to 3. */
+export type Pose = { index: number; gear: number; falls: number; stamina: number; time: number; qpos: ArrayLike<number>; did?: number; colour?: number }
+
+// The room sends or understands these, but the protocol does not have them yet: see agents/derby/PROGRESS.md.
+/** Somebody who pressed Leave. */
+export const quit = (p: Player) => !!(p as Player & { left?: boolean }).left
+/** Is the vote for the best drawing still open? */
+export const voting = (room: Room) => !!(room as Room & { voting?: boolean }).voting
+const LEFT = 4005 // closes the line for good; the same number is in rooms/src/index.ts
 
 // The room sends these in guess mode, but the protocol does not have them yet.
 /** The furthest wrong guess of this doodle, once it is over. */
@@ -40,7 +51,7 @@ export function encodePose(p: Pose) {
   const data = new ArrayBuffer(POSE_HEAD + 4 * n),
     view = new DataView(data)
   view.setUint8(0, p.index)
-  view.setUint8(1, p.gear)
+  view.setUint8(1, (p.gear & 7) | ((p.did ?? 0) << 3) | ((p.colour ?? 0) << 6))
   view.setUint8(2, Math.min(255, p.falls))
   view.setUint8(3, Math.round(255 * Math.min(1, Math.max(0, p.stamina))))
   view.setFloat32(4, p.time, true)
@@ -48,11 +59,12 @@ export function encodePose(p: Pose) {
   return data
 }
 
-export function decodePose(data: ArrayBuffer): Pose & { qpos: Float32Array } {
+export function decodePose(data: ArrayBuffer): Required<Pose> & { qpos: Float32Array } {
   const view = new DataView(data),
     qpos = new Float32Array((data.byteLength - POSE_HEAD) >> 2)
   for (let i = 0; i < qpos.length; i++) qpos[i] = view.getFloat32(POSE_HEAD + 4 * i, true)
-  return { index: view.getUint8(0), gear: view.getUint8(1), falls: view.getUint8(2), stamina: view.getUint8(3) / 255, time: view.getFloat32(4, true), qpos }
+  const mix = view.getUint8(1)
+  return { index: view.getUint8(0), gear: mix & 7, did: (mix >> 3) & 7, colour: mix >> 6, falls: view.getUint8(2), stamina: view.getUint8(3) / 255, time: view.getFloat32(4, true), qpos }
 }
 
 type Sample = ReturnType<typeof decodePose>
@@ -62,8 +74,11 @@ export class Track {
   private samples: Sample[] = []
   private lag = 0 // usual arrival time minus race time, ms
   private out?: Sample
+  /** When the newest pose came, on this phone's own clock, ms. */
+  heardAt = -Infinity
 
   add(p: Sample, now: number) {
+    this.heardAt = now
     const sample = now - p.time * 1000
     this.lag = !this.samples.length || Math.abs(sample - this.lag) > 500 ? sample : this.lag + (sample - this.lag) * 0.1
     while (this.samples.length && this.samples.at(-1)!.time >= p.time) this.samples.pop() // a new driver picked it up a moment earlier
@@ -90,7 +105,7 @@ export class Track {
     if (!this.out || this.out.qpos.length !== b.qpos.length) this.out = { ...b, qpos: new Float32Array(b.qpos.length) }
     const { out } = this,
       q = out.qpos
-    Object.assign(out, { index: b.index, gear: b.gear, falls: b.falls, stamina: b.stamina, time: a.time + (b.time - a.time) * u })
+    Object.assign(out, { index: b.index, gear: b.gear, did: b.did, colour: b.colour, falls: b.falls, stamina: b.stamina, time: a.time + (b.time - a.time) * u })
     const same = a.qpos.length === q.length ? a.qpos : b.qpos
     for (let k = 0; k < q.length; k++) q[k] = same[k] + (b.qpos[k] - same[k]) * u
     if (q.length >= 7) {
@@ -146,7 +161,7 @@ const LASTING = new Set<ToRoom['t']>(['stroke', 'drawn', 'ready', 'vote', 'finis
 
 export class RoomClient {
   private ws?: WebSocket
-  private view: Snapshot = { status: 'joining', taken: [] }
+  private view: Snapshot = { status: 'joining', taken: [], drawings: {} }
   private watchers = new Set<() => void>()
   private listeners = new Set<(m: FromRoom) => void>()
   private waiting: ToRoom[] = []
@@ -157,8 +172,9 @@ export class RoomClient {
   private asked = 0 // when the oldest unanswered ping left
   private clock: { trip: number; offset: number }[] = []
   private tracks = new Map<number, Track>()
-  private sent = new Map<number, number>()
+  private sent = new Map<number, Pose & { at: number }>()
   private race?: number
+  private settled = false // after coming back: do we know by now who drives what?
 
   readonly code: string
   private name: string
@@ -261,24 +277,28 @@ export class RoomClient {
     old.close()
   }
 
-  private finish(error?: RoomError) {
+  private finish(error?: RoomError, code?: number) {
     clearTimeout(this.retry)
     clearInterval(this.pinger)
     globalThis.removeEventListener?.('online', this.hurry)
     globalThis.document?.removeEventListener('visibilitychange', this.hurry)
     const ws = this.ws
     this.ws = undefined
-    ws?.close()
+    ws?.close(code)
     this.set({ status: 'over', error })
   }
 
+  /** For good: the others see that you left. */
   leave() {
+    if (this.view.status === 'over') return // another tab may be using the place
     save()
-    this.finish()
+    this.finish(undefined, LEFT)
   }
 
-  private receive(m: FromRoom) {
+  private receive(m: FromRoom | { t: 'doodles'; strokes: Record<string, Stroke[]> }) {
+    if (m.t === 'doodles') return this.set({ drawings: { ...this.view.drawings, ...m.strokes } })
     if (m.t === 'welcome') {
+      this.settled = false
       this.token = m.token
       this.tries = 0
       save({ code: this.code, token: m.token })
@@ -288,6 +308,7 @@ export class RoomClient {
       for (const wait of [0, 300, 700]) setTimeout(() => this.raw({ t: 'ping', at: Date.now() }), wait)
     } else if (m.t === 'state') this.show(m.room)
     else if (m.t === 'pong') {
+      this.settled = true // whatever the room had to tell came before this
       const now = Date.now(),
         trip = now - m.at
       this.clock = [...this.clock, { trip, offset: m.now - (m.at + now) / 2 }].slice(-8)
@@ -302,16 +323,26 @@ export class RoomClient {
   }
 
   private show(room: Room, more: Partial<Snapshot> = {}) {
-    if (room.raceStartsAt !== this.race) {
+    // The race stays on screen for a moment after the room has closed it.
+    if (room.raceStartsAt !== this.race && !(room.phase === 'podium' && this.race !== undefined)) {
       this.race = room.raceStartsAt
       this.tracks.clear()
       this.sent.clear()
       more = { taken: [], ...more }
     }
     // Leftovers for a round or phase that has passed would only confuse the next one.
-    if (room.round !== this.view.room?.round) this.waiting = []
+    if (room.round !== this.view.room?.round) {
+      this.waiting = []
+      more = { drawings: {}, ...more }
+    }
+    const { doodle } = room
+    if (room.mode === 'derby' && doodle?.artist) {
+      const drawings = more.drawings ?? this.view.drawings
+      if (!drawings[doodle.artist]) more = { ...more, drawings: { ...drawings, [doodle.artist]: doodle.strokes } }
+    }
     if (room.phase !== 'race') this.waiting = this.waiting.filter((m) => m.t !== 'finish')
-    if (room.phase !== 'draw') this.waiting = this.waiting.filter((m) => m.t !== 'drawn' && m.t !== 'stroke')
+    // A drawing without an animal can come later too: its training failed.
+    if (room.phase !== 'draw') this.waiting = this.waiting.filter((m) => (m.t === 'drawn' ? room.phase === 'reveal' && !m.creatureId : m.t !== 'stroke'))
     this.set({ room, ...more })
   }
 
@@ -330,6 +361,11 @@ export class RoomClient {
   /** clay false: the animal can race, its clay is still coming. Call again with true when it is here. */
   ready(clay: boolean) {
     this.send({ t: 'ready', clay })
+  }
+
+  /** Tell the room that somebody threw a ball. player: who threw, if this phone drives a bot or a dropped-out player. */
+  toss(target: string, player?: string) {
+    this.send({ t: 'toss', target, ...(player && { player }) } as ToRoom)
   }
 
   // ---------- time and poses ----------
@@ -356,16 +392,26 @@ export class RoomClient {
    */
   sendPose(p: Pose) {
     const now = performance.now()
-    if (this.view.status !== 'open' || !this.ws || this.ws.bufferedAmount > 4000 || now - (this.sent.get(p.index) ?? -Infinity) < EVERY) return
-    this.sent.set(p.index, now)
+    if (this.view.status !== 'open' || !this.settled || !this.ws || this.ws.bufferedAmount > 4000 || now - (this.sent.get(p.index)?.at ?? -Infinity) < EVERY) return
+    this.sent.set(p.index, { ...p, qpos: Float32Array.from(p.qpos), at: now })
     this.ws.send(encodePose(p))
   }
   /** Where to draw an animal driven by another phone. */
   pose(index: number) {
     return this.tracks.get(index)?.at(performance.now())
   }
-  /** The newest pose that arrived for an animal, to carry on from when you start driving it. */
-  latest(index: number) {
-    return this.tracks.get(index)?.latest
+  /** Seconds since an animal's driver was last heard. */
+  quiet(index: number) {
+    return (performance.now() - (this.tracks.get(index)?.heardAt ?? -Infinity)) / 1000
+  }
+  /** False for a moment after coming back, while the room tells who drives what. */
+  get informed() {
+    return this.view.status === 'open' && this.settled
+  }
+  /** The newest pose of an animal, from its driver or sent from here, to carry on from when you start driving it. */
+  latest(index: number): Pose | undefined {
+    const theirs = this.tracks.get(index)?.latest,
+      ours = this.sent.get(index)
+    return ours && ours.time > (theirs?.time ?? -1) ? ours : theirs
   }
 }

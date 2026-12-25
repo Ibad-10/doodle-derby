@@ -353,6 +353,7 @@ test('race: poses go to the others, with the index checked', () => {
   t.game.pose(guest, new ArrayBuffer(7))
   t.game.pose(guest, new ArrayBuffer(10))
   t.game.pose(guest, new ArrayBuffer(400))
+  t.game.pose(guest, encodePose({ index: t.game.s.seats.findIndex((x) => x.id === guest), gear: 0, falls: 0, stamina: 1, time: 1, qpos: [1, 2, 3] })) // no body has so few numbers
   const broken = encodePose({ index: t.game.s.seats.findIndex((x) => x.id === guest), gear: 0, falls: 0, stamina: 1, time: 1, qpos: [NaN] })
   t.game.pose(guest, broken)
   assert.equal(count(), 2)
@@ -465,6 +466,7 @@ test('votes, three rounds, a champion, and back to the lobby', () => {
     finishAll(t)
     const [a, b, c] = t.ids
     const before = t.game.s.people.find((p) => p.id === a).points
+    assert.equal(t.game.view(a).voting, true)
     t.say(a, { t: 'vote', player: a })
     assert.deepEqual(t.game.s.votes, {}, 'not for yourself')
     t.say(a, { t: 'vote', player: b })
@@ -472,6 +474,7 @@ test('votes, three rounds, a champion, and back to the lobby', () => {
     t.say(c, { t: 'vote', player: a })
     assert.equal(t.game.s.people.find((p) => p.id === a).points, before + 100)
     assert.ok(t.game.view(a).awards.some((x) => x.kind === 'votes' && x.player === a))
+    assert.equal(t.game.view(a).voting, undefined, 'closed once everybody has voted')
     t.say(c, { t: 'vote', player: b })
     assert.equal(t.game.s.people.find((p) => p.id === b).points, t.game.s.people.find((p) => p.id === b).points)
   }
@@ -1021,3 +1024,121 @@ test('derby: ready-made drawings fill the wait after everybody\'s own, up to 4, 
   assert.equal(play(true).length, 2, 'everybody is ready, so off they go')
 })
 
+
+// ---------- the derby on real phones ----------
+const seatOf = (t, id) => t.game.s.seats.find((x) => x.id === id)
+
+test('every race has its own course number, the same for everybody', () => {
+  const t = friends(2)
+  const seeds = []
+  for (let round = 1; round <= 3; round++) {
+    toRace(t)
+    const [a, b] = t.ids.map((id) => t.game.view(id).courseSeed)
+    assert.ok(Number.isInteger(a) && a >= 0 && a < 1e6)
+    assert.equal(a, b)
+    seeds.push(a)
+    finishAll(t)
+  }
+  assert.equal(new Set(seeds).size, 3)
+})
+
+test('Leave is for good: no waiting, a new host at once, and the others see it', () => {
+  const lobby = friends(3)
+  lobby.game.left(lobby.ids[0], true)
+  lobby.settle()
+  assert.deepEqual(lobby.game.view(lobby.ids[1]).players.map((p) => p.id), lobby.ids.slice(1), 'the place in the lobby is free')
+  assert.equal(lobby.game.s.host, lobby.ids[1])
+
+  const t = friends(3)
+  toRace(t)
+  const [host, a, b] = t.ids
+  t.wait(TIMES.countdown)
+  drive(t, 4)
+  t.game.left(host, true)
+  t.settle()
+  assert.equal(t.game.s.host, a)
+  assert.equal(seatOf(t, host).taken, true)
+  const row = t.game.view(b).players
+  assert.equal(row.find((p) => p.id === host).left, true)
+  assert.ok(row.filter((p) => p.id !== host).every((p) => p.left === undefined))
+  t.game.left(b)
+  t.settle()
+  assert.equal(t.game.view(a).players.find((p) => p.id === b).left, undefined, 'a lost line is not a goodbye')
+
+  const drawing = friends(2)
+  drawing.say(drawing.ids[0], { t: 'start' })
+  drawing.wait(TIMES.riddle)
+  drawing.say(drawing.ids[0], { t: 'drawn', creatureId: hex(1), answer: 'zebra', strokes: ink })
+  assert.equal(drawing.game.s.phase, 'draw')
+  drawing.game.left(drawing.ids[1], true)
+  drawing.settle()
+  assert.equal(drawing.game.s.phase, 'reveal', 'nobody waits for somebody who left')
+})
+
+test('an animal whose line was cut is handed over sooner than a silent one', () => {
+  const t = friends(3)
+  toRace(t)
+  const [, a] = t.ids
+  t.wait(TIMES.countdown)
+  drive(t, 4)
+  t.game.left(a)
+  t.settle()
+  drive(t, TIMES.cut / 1000 - 0.3)
+  assert.equal(seatOf(t, a).taken, false, 'a blip')
+  drive(t, 0.8)
+  assert.equal(seatOf(t, a).taken, true)
+})
+
+test('training that failed: a ready-made animal at once, and nobody waits for the old one', () => {
+  const t = friends(2)
+  toReveal(t)
+  const [a, b] = t.ids
+  t.say(b, { t: 'ready' })
+  t.say(a, { t: 'drawn', creatureId: '', answer: '', strokes: [] })
+  assert.equal(seatOf(t, a).own, false)
+  assert.match(seatOf(t, a).creatureId, /^cpu-/)
+  assert.equal(seatOf(t, a).answer, 'zebra', 'it is still guessed')
+  t.say(b, { t: 'drawn', creatureId: '', answer: '', strokes: [] })
+  assert.equal(seatOf(t, b).creatureId, hex(2), 'a trained animal is kept')
+
+  const early = friends(2)
+  early.say(early.ids[0], { t: 'start' })
+  early.wait(TIMES.riddle)
+  early.say(early.ids[0], { t: 'drawn', creatureId: hex(1), answer: 'zebra', strokes: ink })
+  early.say(early.ids[0], { t: 'drawn', creatureId: '', answer: '', strokes: [] })
+  early.say(early.ids[1], { t: 'drawn', creatureId: hex(2), answer: 'teapot', strokes: ink })
+  assert.equal(early.game.s.phase, 'reveal')
+  assert.match(seatOf(early, early.ids[0]).creatureId, /^cpu-/)
+})
+
+test('everybody gets all the drawings when the race starts, and so does a phone that comes back', () => {
+  const t = friends(2)
+  toReveal(t)
+  const [a, b] = t.ids
+  const got = (id) => t.sent.filter((x) => x.to === id && x.msg.t === 'doodles').map((x) => x.msg.strokes)
+  t.game.catchUp(a, () => {})
+  assert.deepEqual(Object.keys(got(a).at(-1)), [a], 'before the race only your own')
+  const before = got(b).length
+  for (const id of t.ids) t.say(id, { t: 'ready' })
+  while (t.game.s.phase === 'reveal') t.wait(500)
+  assert.equal(got(b).length, before + 1)
+  assert.deepEqual(Object.keys(got(b).at(-1)).sort(), [a, b].sort())
+  assert.deepEqual(got(b).at(-1)[a], ink)
+  finishAll(t)
+  t.game.catchUp(a, () => {})
+  assert.deepEqual(Object.keys(got(a).at(-1)).sort(), [a, b].sort())
+})
+
+test('only the host throws for bots', () => {
+  const t = friends(2)
+  toRace(t)
+  const [host, guest] = t.ids
+  const bot = t.game.s.seats.find((x) => x.bot).id
+  t.wait(TIMES.countdown + 500)
+  const tosses = () => t.sent.filter((x) => x.msg.t === 'toss' && x.to === guest).map((x) => [x.msg.from, x.msg.target])
+  t.say(host, { t: 'toss', target: guest, player: bot })
+  t.say(guest, { t: 'toss', target: host, player: bot })
+  t.say(host, { t: 'toss', target: guest, player: guest })
+  t.say(guest, { t: 'toss', target: bot })
+  assert.deepEqual(tosses(), [[bot, guest], [guest, bot]])
+})

@@ -1,0 +1,61 @@
+// The end of a round, and of the match: Podium.tsx with what the room decided.
+import { useEffect, useMemo, useState } from 'react'
+import { ROUNDS } from '../../../shared/protocol'
+import { colourPicture } from '../Crayon'
+import type { Creature } from '../game'
+import { Podium, placeName } from '../Podium'
+import { restoreClay } from '../Sculpture'
+import { quit, voting, type RoomClient, type Snapshot } from '../room'
+import { clay, lent, picture, type Cast } from './cast'
+
+export default function Show({ client, snapshot, cast, world, home }: {
+  client: RoomClient; snapshot: Snapshot; cast: Cast; world: 'desert' | 'mountain'; home: () => void
+}) {
+  const { you, drawings } = snapshot, room = snapshot.room!, { players, results = [], awards = [] } = room
+  const champion = room.phase === 'champion', host = room.host === you
+  const mine = players.findIndex(p => p.id === you)
+  const [vote, choose] = useState<string>()
+  // Everybody next to their own drawing, also people who raced a lent animal.
+  const dressed = useMemo(() => cast.looks.map((c, i): Creature => {
+    const lines = drawings[players[i].id]
+    if (!lines || !lent(c.id)) return c
+    return { ...c, cutout: c.cutout ?? c.doodle, doodle: picture(lines).doodle }
+  }), [])
+  const [team, colour] = useState<Creature[]>()
+  useEffect(() => {
+    let here = true
+    void Promise.all(dressed.map(async (c, i) => {
+      if (players[i].bot) return { ...c, doodle: await colourPicture(c).catch(() => c.doodle) }
+      const path = cast.looks[i].skin_url
+      if (path?.startsWith('/skins/')) { const bytes = await clay(path).catch(() => undefined); if (bytes) restoreClay(c, bytes) }
+      return c
+    })).then(x => { if (here) colour(x) })
+    return () => { here = false }
+  }, [dressed])
+  const seats = [...results].sort((a, b) => a.place - b.place).map(r => ({ i: players.findIndex(p => p.id === r.player), points: r.points, time: r.time })).filter(x => x.i >= 0)
+  const people = players.map((p, i) => ({ p, i, points: p.points, time: 0 as number | null })).filter(x => !x.p.bot).sort((a, b) => b.points - a.points)
+  const row = champion ? people : seats, rank = row.findIndex(x => x.i === mine), dnf = !champion && row[rank]?.time === null
+  const name = (id: string) => id === you ? 'You' : players.find(p => p.id === id)?.name ?? 'Somebody'
+  const [cup, second] = people, tie = champion && second && cup.points === second.points
+  const headline = champion ? tie ? 'A tie for the cup!' : cup.i === mine ? 'You won the cup!' : `${cup.p.name} wins the cup!` :
+    rank < 0 ? `Round ${room.round}` : dnf ? 'You didn’t finish' : <>You came <em>{placeName(rank)}!</em></>
+  const others = people.filter(x => x.i !== mine && drawings[x.p.id])
+  const ask = voting(room) && !vote && others.length > 0
+  if (!team) return null
+  return <>
+    <Podium key={room.phase} team={team} order={row.map(x => x.i)} mine={mine} labels={players.map(p => p.name)} world={world} seed={room.courseSeed}
+      headline={headline} time={champion ? undefined : row[rank]?.time} dnf={dnf} missed={row.map(x => x.time === null)} points={row.map(x => x.points)}
+      line={awards.find(a => a.player === you)?.text}
+      again={!host ? undefined : champion ? () => client.start('derby') : () => client.send({ t: 'next' })}
+      mainLabel={champion ? 'Play again' : room.round === ROUNDS ? 'Who won the cup?' : 'Next round'}
+      choices={[
+        { name: 'Points', content: people.map(x => <div className="score-line" key={x.p.id}>{name(x.p.id)}{quit(x.p) && ' (left)'}<b>{x.points}</b></div>) },
+        ...(awards.length ? [{ name: 'Awards', content: awards.map((a, i) => <div className="score-line" key={i}>{name(a.player)}<b>{a.text}</b></div>) }] : []),
+        ...(champion && host ? [{ name: 'Back to the lobby', action: () => client.send({ t: 'next' }) }] : []),
+        { name: 'Leave', action: home },
+      ]}/>
+    {ask && <aside className="r-vote" aria-label="Vote"><b>Best drawing?</b>{others.map(x =>
+      <button key={x.p.id} aria-label={`Vote for ${x.p.name}`} onClick={() => { choose(x.p.id); client.send({ t: 'vote', player: x.p.id }) }}>
+        <img src={team[x.i].doodle} alt=""/></button>)}</aside>}
+  </>
+}
