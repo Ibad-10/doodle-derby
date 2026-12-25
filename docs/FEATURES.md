@@ -22,7 +22,8 @@ Status: `todo`, `building`, `done`. "Done when" is something anybody can check.
 | M12 | Obstacles, crowd and finish that look finished | The owner is not sure about some obstacles, wants a better crowd and a line you cross under the board | The owner has seen and kept each obstacle; the arch stands on the line | building |
 | M13 | Runs smoothly on phones | Hits, jumps and new scenery must not make it heavy | Five racers under 6 ms a frame on the laptop, scene within 45,000 triangles and 55 draws, automatic quality, and tried on the owner's phone | building |
 | M14 | Guess the Doodle as its own game with friends | The owner wants our own idea, not a skribbl.io copy | See `docs/GUESS.md`; 5 robot players finish a match in a room, no answer leaks, nothing costs money per guess | designing |
-| M15 | A race playing behind the title | The owner liked the old moving background and calls it a must have, polished later | It starts by itself on laptop and phone without delaying the buttons; shows the new desert and snow | old one restored on laptop |
+| M15 | A landing page where something is always happening, and you can draw right on it | The owner found the new one empty and wants fun and movement | A scribble on the title comes alive and runs, with no server; the real desert and snow race plays behind it once the tracks are finished | building |
+| M16 | Results as a show with one clear next step | The owner called the board cluttered | Big podium, one main button, one share button, everything else under More with nothing removed; no scrolling on a phone | building |
 
 ## Should have
 | ID | Feature | Done when | Status |
