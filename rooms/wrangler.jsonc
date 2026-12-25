@@ -15,8 +15,8 @@
   "vars": {
     // Sites that may use the rooms, with commas between. A * stands for part of a name.
     "ORIGINS": "https://doodle-derby-six.vercel.app,http://localhost:5173",
-    // The game's API (Modal), used to wake machines. Empty: nothing is ever woken. The key is the secret ROOM_KEY.
-    "API": "",
+    // The game's API (Modal), used to wake machines. Without the key nothing is ever woken. The key is the secret ROOM_KEY.
+    "API": "https://ibad-10--doodle-derby-web.us-east.modal.run",
     // Any of the times in src/game.ts, in ms, such as { "draw": 60000 }.
     "TIMES": {}
   }
