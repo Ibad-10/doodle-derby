@@ -77,3 +77,43 @@ def test_impossible_times_are_still_refused(api):
 
 def test_a_race_needs_a_known_creature(api):
     assert api[0].post("/races", json={"id": "b" * 32}).status_code == 404
+
+
+@pytest.fixture
+def machines(monkeypatch):
+    """The API plus a list of every machine it wakes."""
+    from types import SimpleNamespace as N
+    from fastapi.testclient import TestClient
+    monkeypatch.setenv("ROOM_KEY", "k" * 32)
+    app, store, _ = fake_modal.load()
+    woken = []
+    app.modal.Function = N(from_name=lambda a, f: N(spawn=lambda *x: woken.append("clay")))
+    app.gait_try = N(spawn=lambda *x: woken.append("training"))
+    return TestClient(app.web()), woken
+
+
+def test_reading_a_riddle_wakes_nothing(machines):
+    web, woken = machines
+    assert web.get("/riddle").status_code == 200 and not woken
+
+
+def test_a_room_wakes_training_for_every_player_within_the_limit(machines):
+    web, woken = machines
+    room = {"x-room-key": "k" * 32}
+    assert web.post("/warm", json={"kind": "clay"}, headers=room).status_code == 200
+    web.post("/warm", json={"kind": "training", "count": 2}, headers=room)
+    assert woken.count("clay") == 1 and woken.count("training") == 16
+    assert web.post("/warm", json={"kind": "training", "count": 900}, headers=room).status_code == 422
+    assert web.post("/warm", json={"kind": "coffee"}, headers=room).status_code == 422
+
+
+def test_a_stranger_can_only_wake_one_players_worth_a_few_times(machines):
+    web, woken = machines
+    for _ in range(40):
+        web.post("/warm", json={"kind": "training", "count": 5}, headers={"x-room-key": "wrong"})
+    assert woken.count("training") == 8 * 12
+
+
+def test_the_warm_up_job_does_no_training():
+    app, _, _ = fake_modal.load()
+    assert app.gait_try(None, None, None) is None

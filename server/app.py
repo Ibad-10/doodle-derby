@@ -4,13 +4,15 @@ gait_try   one training try, one container. The coach launches several at once.
 coach_run  the agent for one drawing. Writes its log to a Dict as it goes.
 web        the public API. Everything scales to zero when nobody is playing.
 """
-import hashlib, json, os, pathlib, random, time, uuid
+import hashlib, hmac, json, os, pathlib, random, time, uuid
+
+from typing import Literal
 
 import modal
 
 HERE = pathlib.Path(__file__).parent
 FIXTURES = HERE.parent / "web/public/fixtures"
-KEYS = ("MISTRAL_API_KEY", "ELEVENLABS_API_KEY", "MISTRAL_MODEL")
+KEYS = ("MISTRAL_API_KEY", "ELEVENLABS_API_KEY", "MISTRAL_MODEL", "ROOM_KEY")
 
 
 def local_secrets():
@@ -41,12 +43,14 @@ with web_image.imports():
 secrets = [modal.Secret.from_dict(local_secrets())]
 store = modal.Dict.from_name("doodle-derby", create_if_missing=True)  # entries expire after 7 idle days
 
-DAILY = {"creature": 250, "speak": 800, "debrief": 400, "sound": 250, "skin": 120}  # hard stop on credit use
-HOURLY = {"creature": 30, "speak": 250, "debrief": 40, "sound": 60}  # per visitor; a whole venue can share one address
+DAILY = {"creature": 250, "speak": 800, "debrief": 400, "sound": 250, "skin": 250}  # hard stop on credit use
+HOURLY = {"creature": 30, "speak": 250, "debrief": 40, "sound": 60, "wake": 24}  # per visitor; a whole venue can share one address
 
 
-@app.function(image=train_image, cpu=4.0, memory=1024, timeout=90, max_containers=40, scaledown_window=120, retries=0, enable_memory_snapshot=True)
+@app.function(image=train_image, cpu=4.0, memory=1024, timeout=90, max_containers=40, scaledown_window=30, retries=0, enable_memory_snapshot=True)
 def gait_try(plan, world, recipe, start=None):
+    if plan is None:  # only waking the machine up
+        return None
     t = time.time()
     out = sim.train(plan, world, recipe, start=start, cores=4)
     # Shown in the notebook: which machine did the work, where, and for how long.
@@ -215,15 +219,28 @@ def web():
         return {"ok": True}
 
     @api.get("/riddle")
-    def riddle(request: Request):
-        # A cold sculptor takes about 85 s, so wake it while the player draws. An empty doodle loads the models and returns.
-        try:
-            if coach.claim(store, f"count:wake:{time.strftime('%Y%m%d%H')}", 12) and coach.claim(store, f"who:{visitor(request)}:wake", 3):
-                modal.Function.from_name("doodle-derby-skin", "make_skin").spawn("", {})
-        except Exception as e:
-            print("sculptor not woken", repr(e))
+    def riddle():
         r = dice.choice(list(riddles.values()))
         return {**{k: r[k] for k in ("id", "hint", "track")}, "text": dice.choice(r["texts"])}
+
+    @api.post("/warm")
+    def warm(request: Request, kind: Literal["clay", "training"] = Body(), count: int = Body(default=1, ge=1, le=5)):
+        """Wake machines while people draw, so nobody waits: a cold sculptor needs 25 to 85 s. Rooms send a key; anyone else gets one player's worth."""
+        key = os.environ.get("ROOM_KEY", "")
+        room = bool(key) and hmac.compare_digest(key.encode(), request.headers.get("x-room-key", "").encode())
+        if not room and not coach.claim(store, f"who:{visitor(request)}:wake:{kind}", HOURLY["wake"] // 2 if kind == "training" else HOURLY["wake"]):
+            return {"ok": False}
+        if not coach.claim(store, f"count:wake:{kind}:{time.strftime('%Y%m%d%H')}", 240):
+            return {"ok": False}
+        try:
+            if kind == "clay":
+                modal.Function.from_name("doodle-derby-skin", "make_skin").spawn("", {})
+            else:
+                for _ in range(8 * (count if room else 1)):  # one machine per job of the coach's first round
+                    gait_try.spawn(None, None, None)
+        except Exception as e:
+            print("not woken", kind, repr(e))
+        return {"ok": True}
 
     @api.post("/creatures")
     def create(request: Request, riddle_id: str = Body(), doodle: str = Body(), legs: int | None = Body(default=None, ge=0, le=8)):
