@@ -399,8 +399,9 @@ function readDrawing(img, colors) {
   const bright = lead >= 0 // the drawing has a colour of its own; otherwise it is all dark ink
   const given = (colors || []).map(parseColour).filter(Boolean)
   let main
+  const pick = given.find((c) => Math.max(...brighten(c, 150)) >= 110) // black stays black however much it is brightened
   if (bright) main = palette[lead].c
-  else if (given.length) main = brighten(given[0], 150)
+  else if (pick) main = brighten(pick, 150)
   else if (palette.length && Math.max(...palette[0].c) - Math.min(...palette[0].c) >= 14) main = brighten(palette[0].c, 150)
   else main = TOY_COLOURS[(inkCount * 7 + area * 13 + W * 31 + H) % TOY_COLOURS.length]
   // Every part keeps the colour it was drawn with: an area takes the colour of the ink around it, a little
@@ -684,10 +685,20 @@ function describe(racer, rest) {
   return { nb, parts, all, torso, legs, chain, radius: main ? main.radius : 0.15 }
 }
 
-/** Plain clay legs for the physics legs in `bodies` (all when null), as one skinned mesh in the rest pose. */
-function clayLegs(body, rest, colA, colB, bodies, tuck) {
+/** Plain clay legs for the physics legs in `bodies` (all when null), as one skinned mesh in the rest pose.
+ *  haunches: [hip, point of the drawing] pairs, for hips that hang in the air beside an open drawing. */
+function clayLegs(body, rest, colA, colB, bodies, tuck, haunches = []) {
   const pos = [], nor = [], col = [], idx = [], bone = []
   const m = new THREE.Matrix4(), up = new THREE.Matrix4().makeRotationX(Math.PI / 2)
+  const keep = (geo, base, c, b) => {
+    const P = geo.attributes.position, Nn = geo.attributes.normal, ix = geo.index.array
+    for (let i = 0; i < P.count; i++) {
+      pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(Nn.getX(i), Nn.getY(i), Nn.getZ(i))
+      col.push(c.r, c.g, c.b); bone.push(b, 0, 0, 0)
+    }
+    for (let i = 0; i < ix.length; i++) idx.push(base + ix[i])
+    geo.dispose()
+  }
   for (const s of body.parts) {
     if (s.body < 2 || (bodies && !bodies.has(s.body))) continue
     const ball = s.kind === 'sphere'
@@ -706,13 +717,15 @@ function clayLegs(body, rest, colA, colB, bodies, tuck) {
         Nn.setXYZ(i, nx / l, ny / l, nz / l)
       }
     }
-    for (let i = 0; i < P.count; i++) {
-      pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(Nn.getX(i), Nn.getY(i), Nn.getZ(i))
-      col.push(c.r, c.g, c.b); bone.push(s.body, 0, 0, 0)
-    }
-    const ix = geo.index.array
-    for (let i = 0; i < ix.length; i++) idx.push(base + ix[i])
-    geo.dispose()
+    keep(geo, base, c, s.body)
+  }
+  const from = new THREE.Vector3(), to = new THREE.Vector3(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0)
+  for (const [hip, end] of haunches) {
+    from.fromArray(hip); to.fromArray(end)
+    const long = from.distanceTo(to), geo = new THREE.CapsuleGeometry(0.05, long, 4, 10)
+    q.setFromUnitVectors(Y, to.clone().sub(from).normalize())
+    geo.applyQuaternion(q).translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2)
+    keep(geo, pos.length / 3, colA, 1)
   }
   if (!idx.length) return null
   const geo = new THREE.BufferGeometry()
@@ -946,6 +959,7 @@ function bind(art, plan, racer) {
   }
   const mass = 1.05 / Math.sqrt(dw * dh) // metres per pixel that give every toy a similar visual size
   let mode, s, cx, clay = null, tuck = null, spine = null, rolling = []
+  const haunches = []
   const debug = { box: body.all, dw, dh, T: art.T }
 
   if (legless) {
@@ -1061,6 +1075,21 @@ function bind(art, plan, racer) {
         pos[3 * v] = cx + sgn * (vx[v] - pcx) * s; pos[3 * v + 1] = vh[v] * depth; pos[3 * v + 2] = zBottom + (pBottom - vy[v]) * s
         weigh(v, 1, 1)
       }
+      // an open drawing has holes where a belly should be: join each hip to the nearest thick part, not to a drawn leg or tail
+      const thick = 0.45 * art.D.reduce((a, d) => Math.max(a, d), 0)
+      if (!wheels) for (const { hip } of body.legs) {
+        const X = pcx + (sgn * (hip[0] - cx)) / s, Y = pBottom - (hip[2] - zBottom) / s
+        if (sample(art.D, art.W, art.H, X, Y) > 0.5) continue // already joined
+        let best = Infinity, bx = 0, by = 0
+        for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) {
+          if (art.D[y * art.W + x] < thick) continue
+          const d = (x - X) ** 2 + (y - Y) ** 2
+          if (d < best) { best = d; bx = x; by = y }
+        }
+        if (Math.sqrt(best) * s < 0.03) continue
+        haunches.push([[hip[0], Math.sign(hip[1]) * tuck, hip[2]], [cx + sgn * (bx - pcx) * s, 0, zBottom + (pBottom - by) * s]])
+      }
+      debug.haunches = haunches.length
       // drawn wheels become fat discs on both sides of the body, and roll
       rolling = discs.map((d) => ({ ...d, x: cx + sgn * (d.cx - pcx) * s, z: zBottom + (pBottom - d.cy) * s, radius: d.r * s, out: 0.9 * mesh.T * depth + 0.03, angle: 0 }))
     }
@@ -1136,7 +1165,7 @@ function bind(art, plan, racer) {
   if (!legless && (!clay || clay.size)) {
     const col = (c) => new THREE.Color(hex(c))
     // slim legs in the drawing's own colour, feet a shade darker
-    const legGeo = clayLegs(body, rest, col(mix(art.main, art.tint, 0.2)), col(mix(art.main, [0, 0, 0], 0.22)), clay, tuck)
+    const legGeo = clayLegs(body, rest, col(mix(art.main, art.tint, 0.2)), col(mix(art.main, [0, 0, 0], 0.22)), clay, tuck, haunches)
     if (legGeo) {
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 })
       materials.push(mat)
