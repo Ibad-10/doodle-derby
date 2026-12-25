@@ -1,5 +1,5 @@
 // The phone's side of a room (rooms/): connection, shared clock and everybody's poses. No screens in here.
-import { CODE, POSE_HEAD, POSE_MAX, type FromRoom, type Room, type ToRoom } from '../../shared/protocol'
+import { CODE, POSE_HEAD, POSE_MAX, type Award, type Doodle, type FromRoom, type Mode, type Room, type ToRoom } from '../../shared/protocol'
 
 export type RoomError = Extract<FromRoom, { t: 'error' }>['code'] | 'moved' | 'closed' | 'offline'
 export type Snapshot = {
@@ -11,6 +11,25 @@ export type Snapshot = {
   taken: string[] // animals the host's phone drives for now
 }
 export type Pose = { index: number; gear: number; falls: number; stamina: number; time: number; qpos: ArrayLike<number> } // stamina 0 to 1
+
+// The room sends these in guess mode, but the protocol does not have them yet.
+/** The furthest wrong guess of this doodle, once it is over. */
+export const funniest = (d: Doodle) => (d as Doodle & { funniest?: { player: string; text: string } }).funniest
+/** eye: needed the fewest strokes. robot: beat the robot most often. wildest: the furthest guess of the match. */
+export type EndAward = { kind: Award['kind'] | 'eye' | 'robot' | 'wildest'; player: string; text: string }
+
+const PRIZES = [500, 400, 300, 200, 100]
+/**
+ * Guess mode: which of the five steps a doodle is in (from 0), what a right guess is worth now, and when the step began
+ * and ends. New strokes arrive when a step begins; draw them well before it ends, so there is a short breath.
+ */
+export function doodleStep(d: Pick<Doodle, 'startsAt' | 'endsAt' | 'answer'>, now: number) {
+  // A doodle that everybody solved ends early, so its length says nothing any more.
+  if (d.answer !== undefined) return { step: 4, prize: 0, from: d.endsAt, until: d.endsAt }
+  const long = (d.endsAt - d.startsAt) / PRIZES.length,
+    step = Math.min(PRIZES.length - 1, Math.max(0, Math.floor((now - d.startsAt) / long)))
+  return { step, prize: PRIZES[step], from: d.startsAt + step * long, until: d.startsAt + (step + 1) * long }
+}
 
 const LATE = 120 // ms that other animals are shown behind
 const EVERY = 95 // ms between poses of one animal
@@ -304,9 +323,13 @@ export class RoomClient {
     if (this.view.status === 'open' && this.ws?.readyState === 1) this.raw(m)
     else if (LASTING.has(m.t)) this.waiting.push(m)
   }
+  /** Host only, from the lobby. From the end screen of a guess match it means play again. */
+  start(mode: Mode) {
+    this.send({ t: 'start', mode })
+  }
   /** clay false: the animal can race, its clay is still coming. Call again with true when it is here. */
   ready(clay: boolean) {
-    this.send({ t: 'ready', clay } as ToRoom)
+    this.send({ t: 'ready', clay })
   }
 
   // ---------- time and poses ----------

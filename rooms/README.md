@@ -8,6 +8,10 @@ The referee for a party: one Cloudflare Worker, and one small object with its ow
 | `src/index.ts` | Web addresses, WebSockets, storage and the alarm |
 | `src/cast.json` | Bots, their doodles, courses, riddles and bot names. Written by `npm run bots` |
 | `src/guess.ts` | A small stand-in for `shared/guess.ts` |
+| `src/doodles.json` | 600 ready-made drawings with the robot's thoughts. Written by `npm run doodles` |
+| `../shared/near.ts` | How close a wrong guess is. For the server only: in the game's own files it would give answers away |
+
+A room plays one of two games. `derby` is draw, guess and race. `guess` is Guess the Doodle alone, for 1 to 5 people without bots (`docs/GUESS.md`). It uses the phases `reveal` (ten doodles), `podium` (the end) and `lobby`.
 
 ## Run it here
 
@@ -22,8 +26,11 @@ npm run dev     # http://localhost:8787
 Then start the game with `VITE_ROOMS_URL=http://localhost:8787` in `web/`. If the game runs on another address than `http://localhost:5173`, for instance to try it on a phone, add that address to `ORIGINS`: put `ORIGINS=http://192.168.1.20:5173` in `rooms/.dev.vars` and start `npx wrangler dev --ip 0.0.0.0`.
 
 ```
-npm run check   # types
-npm test        # rules on a pretend clock, the client, then robot players against a local Worker; just over a minute
+npm run check        # types
+npm run test:rules   # rules on a pretend clock, the client and the closeness list; about 10 seconds
+npm run test:match   # robot players in Guess the Doodle on a local Worker; about 25 seconds
+npm run test:derby   # robot players in the derby on a local Worker; just over a minute
+npm test             # all three, one after the other
 ```
 
 ## Settings
@@ -54,6 +61,18 @@ Set `API` and `ORIGINS` first. Then give the address it prints to the web build 
 ## Free plan
 
 Limits read on 25 December 2026: 100,000 requests, 13,000 GB-s and 100,000 rows written a day. 20 incoming messages count as one request, and outgoing messages are free. A quiet room is unloaded while its lines stay open, and that time is not counted. When a daily limit is reached, rooms stop working until midnight UTC.
+
+## New drawings to guess
+
+`tools/doodles.txt` lists the chosen drawings by their key in the Quick, Draw! dataset (Google, CC BY 4.0), each with the robot's five thoughts.
+
+```
+npm run doodles -- look    # sheets of candidates for every kind, to choose from
+npm run doodles -- steps   # the chosen ones step by step, to write the thoughts from
+npm run doodles            # writes src/doodles.json
+```
+
+The sheets go to the system's temp folder. A new kind also needs its own list of related words in `shared/near.ts`; `node tests/near.mjs` says so if it is missing.
 
 ## New bots or courses
 

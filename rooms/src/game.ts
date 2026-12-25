@@ -1,9 +1,11 @@
 // The rules of one room. No network, storage or timers in here: index.ts brings those, tests bring a fake clock.
 import {
   NAME_MAX, POSE_HEAD, POSE_MAX, RACERS, ROUNDS,
-  type Award, type FromRoom, type Phase, type Player, type Result, type Room, type Stroke,
+  type Award, type FromRoom, type Mode, type Phase, type Player, type Result, type Room, type Stroke,
 } from '../../shared/protocol'
+import { closeness, gives, known as isWord } from '../../shared/near'
 import cast from './cast.json' with { type: 'json' }
+import library from './doodles.json' with { type: 'json' }
 import { guessPoints, judge, type Level } from './guess'
 
 /** All in ms. Any of them can be changed with the TIMES variable. */
@@ -14,6 +16,9 @@ export const TIMES = {
   redraw: 12000,
   guess: 5000,
   answer: 3000,
+  step: 4000, // guess mode: five of these in a doodle
+  think: 2800, // into a step, when its strokes have been drawn, the robot says what it sees
+  reveal: 4000, // guess mode: the answer, who was closest, points
   train: 90000, // after the last drawing
   clay: 20000, // after the last guess
   countdown: 4000,
@@ -32,12 +37,29 @@ export const TIMES = {
 }
 export type Times = typeof TIMES
 export const PLACES = [300, 220, 160, 110, 70]
-const DOODLES = 4 // bots' doodles fill up to this many, about as long as training takes
+const DOODLES = 4 // bots' and then ready-made doodles fill up to this many, about as long as training takes
 const INK_MAX = 30000
+// Guess the Doodle as its own game, docs/GUESS.md
+export const PRIZES = [500, 400, 300, 200, 100] // by step
+const FASTER = 50 // for naming it before the robot
+const NEAREST = 80 // most for a wrong guess
+const LEVELS: Level[] = ['easy', 'medium', 'hard']
+const MATCH: Level[] = ['easy', 'easy', 'easy', 'easy', 'medium', 'medium', 'medium', 'hard', 'hard', 'hard']
+const HINTS = [0.6, 0.8] // when a letter is shown, as part of the time
 // Faces, hands, hearts and party bits. No animals: a camel emoji would give a doodle away.
 const EMOJI = /^(?:[\u{1F600}-\u{1F637}\u{1F641}-\u{1F644}\u{1F910}-\u{1F917}\u{1F920}-\u{1F92F}\u{1F970}-\u{1F976}\u{1F97A}\u{1F44A}-\u{1F44F}\u{1F64C}\u{1F64F}\u{1F493}-\u{1F49F}\u{1F389}\u{1F38A}\u{1F3C1}\u{1F3C6}\u{1F440}\u{1F480}\u{1F4A5}\u{1F4A8}\u{1F4A9}\u{1F4AF}\u{1F525}\u{1F680}\u2728\u2B50\u2764]\uFE0F?)$/u
 
-type Person = { id: string; token: string; name: string; points: number; since: number; connected: boolean; leftAt: number }
+type Person = {
+  id: string; token: string; name: string; points: number; since: number; connected: boolean; leftAt: number
+  from?: number // guess mode: came in halfway and plays from this doodle on
+  out?: boolean // guess mode: gone so long that the place is free
+}
+/** A ready-made drawing. `steps`: strokes drawn after each step. `right`: the step where the robot has it, 5 for never. */
+type Ready = { key: string; answer: string; level: Level; steps: number[]; right: number; thoughts: string[]; strokes: number[][] }
+type Try = { player: string; text: string; score: number }
+type Tally = { solved: number; strokes: number; faster: number }
+// Not in the protocol yet, see agents/match/PROGRESS.md.
+export type GuessAward = { kind: 'eye' | 'robot' | 'wildest'; player: string; text: string }
 type Seat = {
   id: string
   bot: boolean
@@ -61,6 +83,7 @@ export type State = {
   code: string
   host: string
   round: number
+  mode: Mode
   phase: Phase
   endsAt: number | null
   courseId?: string
@@ -68,13 +91,24 @@ export type State = {
   people: Person[]
   seats: Seat[]
   used: string[] // courses, bots and names already seen in this match
-  queue: string[] // artists still to be shown
-  show?: { artist: string; startsAt: number; endsAt: number; index: number; of: number; solved: string[]; over: boolean }
-  guessedAt?: number // when the last doodle's guessing ended
+  queue: string[] // artists still to be shown, or # and the number of a ready-made drawing
+  show?: {
+    artist: string; startsAt: number; endsAt: number; index: number; of: number; solved: string[]; over: boolean
+    hints: number // letters shown so far
+    step: number // guess mode: steps drawn, from 0
+    said: number // guess mode: thoughts the robot has said
+    best: Record<string, Try> // guess mode: everybody's nearest wrong guess
+    odd?: Try // guess mode: the furthest guess that is a real word
+    closest?: { player: string; text: string; points: number }[]
+  }
+  shown: number[] // ready-made drawings this room has seen
+  tally: Record<string, Tally> // guess mode, this match
+  wild: Record<string, Try & { answer: string }> // guess mode: everybody's furthest guess of this match
+  guessedAt?: number // when the guessing of the last doodle from the row ended
   raceStartsAt?: number
   tailAt?: number
   results?: Result[]
-  awards?: Award[]
+  awards?: (Award | GuessAward)[]
   votes: Record<string, string>
   voteEndsAt?: number // while voting is open
   before: Record<string, number> // points when the round began
@@ -93,7 +127,7 @@ export type Io = {
 }
 
 export const fresh = (code: string, now: number): State => ({
-  code, host: '', round: 0, phase: 'lobby', endsAt: null, people: [], seats: [], used: [], queue: [], votes: {}, before: {}, places: {}, trainingAsked: false, emptyAt: now + TIMES.empty,
+  code, host: '', round: 0, mode: 'derby', phase: 'lobby', endsAt: null, people: [], seats: [], used: [], queue: [], shown: [], tally: {}, wild: {}, votes: {}, before: {}, places: {}, trainingAsked: false, emptyAt: now + TIMES.empty,
 })
 
 /** One line of plain text: no control or direction characters. */
@@ -101,6 +135,22 @@ const clean = (text: unknown, max: number) =>
   typeof text === 'string' ? [...text.slice(0, 200).replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim()].slice(0, max).join('').trim() : ''
 const letters = (text: string) => text.normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 const between = (x: unknown, low: number, high: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(high, Math.max(low, Math.round(x))) : low)
+
+const doodles = library.doodles as Ready[]
+const readyMade = (id: string): Ready | undefined => (id[0] === '#' ? doodles[Number(id.slice(1))] : undefined)
+/** The drawing as it is after this step, 0 to 4. */
+const inkAt = (d: Ready, step: number): Stroke[] => d.strokes.slice(0, d.steps[step]).map((points) => ({ color: '#263544', size: 9, points }))
+/** Pen strokes somebody needed to see. A long one is cut in pieces for the steps, and the next piece starts where the last ended. */
+const strokesAt = (d: Ready, step: number) =>
+  d.strokes.slice(0, d.steps[step]).filter((s, i, all) => !i || all[i - 1].at(-2) !== s[0] || all[i - 1].at(-1) !== s[1]).length
+
+/** 'camel' as '_____', with the first letter and then one from the middle, but never more than a third. */
+function blanks(answer: string, open: number) {
+  const chars = [...answer].filter((c) => /[\p{L}\p{N} '-]/u.test(c)),
+    at = chars.flatMap((c, i) => (/[\p{L}\p{N}]/u.test(c) ? [i] : [])),
+    seen = [at[0], at[Math.ceil(at.length / 2)]].slice(0, Math.min(open, Math.floor(at.length / 3)))
+  return chars.map((c, i) => (at.includes(i) && !seen.includes(i) ? '_' : c)).join('')
+}
 
 function cleanStrokes(strokes: unknown): Stroke[] {
   const out: Stroke[] = []
@@ -155,9 +205,11 @@ export class Game {
       if (!person.connected && now - person.leftAt >= this.t.away) person.since = now
     } else {
       person = { id: this.word(8), token: crypto.randomUUID(), name: text, points: 0, since: now, connected: true, leftAt: 0 }
+      if (s.mode === 'guess' && s.show) person.from = s.show.index + 1
       s.people.push(person)
     }
     person.connected = true
+    person.out = undefined
     this.seen.set(person.id, now)
     s.emptyAt = undefined
     if (!s.people.some((p) => p.id === s.host)) s.host = person.id
@@ -188,7 +240,12 @@ export class Game {
   }
 
   private holds(p: Person) {
-    return p.connected || this.s.phase === 'lobby' || this.racing(p.id)
+    const { phase, mode, results } = this.s
+    return p.connected || phase === 'lobby' || this.racing(p.id) || (mode === 'guess' && (phase === 'reveal' ? !p.out : !!results?.some((r) => r.player === p.id)))
+  }
+  /** Guess mode: who may guess this doodle. */
+  private plays(p: Person) {
+    return (p.from ?? 0) <= (this.s.show?.index ?? Infinity)
   }
   private racing(id: string) {
     return this.s.seats.some((x) => x.id === id)
@@ -227,18 +284,22 @@ export class Game {
     const { show, queue } = this.s
     return [...(show && !show.over ? [show.artist] : []), ...queue]
   }
+  private answer(id: string) {
+    return readyMade(id)?.answer ?? this.seat(id)?.answer
+  }
 
   view(viewer: string): Room {
     const s = this.s,
+      guess = s.mode === 'guess',
       pending = this.pending(),
-      secrets = pending.map((id) => letters(this.seat(id)?.answer ?? '')).filter(Boolean),
+      secrets = pending.map((id) => letters(this.answer(id) ?? '')).filter(Boolean),
       early = s.phase === 'riddle' || s.phase === 'draw'
     // A bot's id names its animal, and anybody can look a person's id up. So an id waits until its doodle is over.
     const known = (x: Seat) =>
       x.id === viewer || (!early && !pending.includes(x.id) && !secrets.some((word) => letters(x.creatureId ?? '').includes(word)))
     const players: Player[] =
-      s.phase === 'lobby'
-        ? s.people.map((p) => ({ id: p.id, name: p.name, bot: false, connected: p.connected, drawn: false, ready: false, points: p.points }))
+      s.phase === 'lobby' || guess
+        ? s.people.filter((p) => this.holds(p)).map((p) => ({ id: p.id, name: p.name, bot: false, connected: p.connected, drawn: false, ready: s.phase !== 'lobby' && this.plays(p), points: p.points }))
         : s.seats.map((x) => {
             const p = this.person(x.id)
             return {
@@ -253,11 +314,13 @@ export class Game {
               points: p?.points ?? 0,
             }
           })
-    const show = s.show
+    const show = s.show,
+      made = show && readyMade(show.artist)
     return {
       code: s.code,
       host: s.host,
       round: s.round,
+      mode: s.mode,
       phase: s.phase,
       phaseEndsAt: s.phase === 'reveal' ? (show || s.queue.length ? null : this.raceBy()) : s.endsAt,
       courseId: s.courseId,
@@ -265,19 +328,31 @@ export class Game {
       players,
       ...(show && {
         doodle: {
-          artist: show.artist,
-          strokes: this.strokes[show.artist] ?? [],
+          artist: made ? '' : show.artist,
+          ...(made && { credit: library.credit }),
+          // In guess mode nobody can read ahead: later strokes are not sent before their step.
+          strokes: made ? inkAt(made, guess && !show.over ? show.step : 4) : (this.strokes[show.artist] ?? []),
           startsAt: show.startsAt,
           endsAt: show.endsAt,
           index: show.index,
           of: show.of,
           solved: show.solved,
-          ...(show.over ? { answer: this.seat(show.artist)?.answer } : {}),
+          hint: blanks(this.answer(show.artist) ?? '', show.hints),
+          ...(guess && made && show.said ? { robot: this.robot(made) } : {}),
+          ...(show.over ? { answer: this.answer(show.artist) } : {}),
+          ...(show.closest && { closest: show.closest }),
+          ...(show.over && show.odd && { funniest: { player: show.odd.player, text: show.odd.text } }),
         },
       }),
       ...(s.phase === 'race' ? { raceStartsAt: s.raceStartsAt } : {}),
-      ...(s.results ? { results: s.results, awards: s.awards } : {}),
+      ...(s.results ? { results: s.results, awards: s.awards as Award[] } : {}),
     }
+  }
+  /** What the robot says. Like a player's, its right answer is not passed on before the end. */
+  private robot(d: Ready) {
+    const { said, over } = this.s.show!,
+      right = said > d.right
+    return { text: right && !over ? '' : d.thoughts[said - 1], right }
   }
 
   // ---------- messages ----------
@@ -293,9 +368,11 @@ export class Game {
         if (typeof m.at === 'number') this.io.send(id, { t: 'pong', at: m.at, now })
         return
       case 'start':
-        if (id === s.host && (s.phase === 'lobby' || s.phase === 'champion')) {
-          if (s.phase === 'champion') this.lobby()
-          this.nextRound()
+        if (id === s.host && (s.phase === 'lobby' || s.phase === 'champion' || (s.phase === 'podium' && s.mode === 'guess'))) {
+          if (s.phase !== 'lobby') this.lobby()
+          if (m.mode === 'derby' || m.mode === 'guess') s.mode = m.mode
+          if (s.mode === 'guess') this.startMatch()
+          else this.nextRound()
         }
         return
       case 'next':
@@ -316,7 +393,8 @@ export class Game {
         }
         break
       case 'guess':
-        this.guess(id, seat, clean(m.text, 40))
+        if (s.mode === 'guess') this.guessMade(id, clean(m.text, 40))
+        else this.guess(id, seat, clean(m.text, 40))
         break
       case 'vote':
         if (s.voteEndsAt && m.player !== id && this.votable().includes(m.player)) {
@@ -357,25 +435,148 @@ export class Game {
     const { show } = this.s,
       now = this.io.now()
     if (!seat || !text || !show || show.over || now < show.startsAt || show.artist === id || show.solved.includes(id)) return
-    const artist = this.seat(show.artist)!,
-      verdict = judge(text, artist.answer!)
+    const made = readyMade(show.artist),
+      artist = this.seat(show.artist),
+      verdict = this.judge(text, show.artist)
     if (verdict === 'right') {
       show.solved.push(id)
-      artist.solved++
-      this.person(id)!.points += guessPoints(artist.level, show.endsAt - now, show.endsAt - show.startsAt)
-      if (!artist.bot) this.person(artist.id)!.points += 25
+      if (artist) artist.solved++
+      this.person(id)!.points += guessPoints((made ?? artist)!.level, show.endsAt - now, show.endsAt - show.startsAt)
+      if (artist && !artist.bot) this.person(artist.id)!.points += 25
       this.tell({ t: 'guess', player: id, text: '', right: true, close: false })
       this.dirty = true
       return
     }
     // Never pass on words that would give away this doodle or a later one, whoever typed them.
-    const hide = this.pending().some((x) => {
-      const answer = this.seat(x)?.answer
-      return answer && (judge(text, answer) !== 'wrong' || letters(text).includes(letters(answer)))
-    })
+    const hide = this.pending().some((x) => this.tells(text, x))
     const msg = { t: 'guess', player: id, text: hide ? '' : text, right: false, close: verdict === 'close' } as const
     this.io.send(id, msg)
     if (msg.text || msg.close) this.tell(msg, id)
+  }
+
+  /** For a ready-made drawing another word for the same thing is right as well. */
+  private judge(text: string, id: string) {
+    const answer = this.answer(id)!
+    return readyMade(id) && closeness(text, answer) === 100 ? 'right' : judge(text, answer)
+  }
+  private tells(text: string, id: string) {
+    const answer = this.answer(id)
+    return !!answer && (judge(text, answer) !== 'wrong' || letters(text).includes(letters(answer)) || (!!readyMade(id) && gives(text, answer)))
+  }
+
+  // ---------- Guess the Doodle as its own game ----------
+  private guessMade(id: string, text: string) {
+    const s = this.s,
+      { show } = s,
+      person = this.person(id)!
+    if (!text || !show || show.over || !this.plays(person) || show.solved.includes(id)) return
+    const made = readyMade(show.artist)!,
+      verdict = this.judge(text, show.artist)
+    if (verdict === 'right') {
+      const faster = show.said <= made.right,
+        tally = (s.tally[id] ??= { solved: 0, strokes: 0, faster: 0 })
+      show.solved.push(id)
+      person.points += PRIZES[show.step] + (faster ? FASTER : 0)
+      tally.solved++
+      tally.strokes += strokesAt(made, show.step)
+      if (faster) tally.faster++
+      this.tell({ t: 'guess', player: id, text: '', right: true, close: false })
+      this.dirty = true
+      return
+    }
+    const score = closeness(text, made.answer),
+      hide = this.tells(text, show.artist)
+    // Kept without telling anybody. The next step, at most four seconds away, also saves it.
+    if (score > (show.best[id]?.score ?? 0)) show.best[id] = { player: id, text, score }
+    if (!hide && isWord(text) && score < (show.odd?.score ?? 101)) show.odd = { player: id, text, score }
+    const msg = { t: 'guess', player: id, text: hide ? '' : text, right: false, close: verdict === 'close' } as const
+    this.io.send(id, msg)
+    if (msg.text && !msg.close) this.tell(msg, id)
+  }
+
+  private startMatch() {
+    const s = this.s
+    for (const p of s.people) p.from = p.out = undefined
+    Object.assign(s, { phase: 'reveal', round: 1, endsAt: null, tally: {}, wild: {}, queue: this.pick(MATCH) })
+    this.nextDoodle(MATCH.length)
+  }
+
+  /** Ready-made drawings for these levels, easy ones first. None comes back before the room has seen them all. */
+  private pick(levels: Level[]) {
+    const s = this.s,
+      out: number[] = []
+    for (const level of levels) {
+      if (s.shown.length >= doodles.length) s.shown = [...out]
+      const seen = new Set(s.shown),
+        kinds = new Set(out.map((i) => doodles[i].answer))
+      const free = doodles.flatMap((d, i) => (seen.has(i) ? [] : [{ d, i }])),
+        other = free.filter(({ d }) => !kinds.has(d.answer))
+      const [list] = [other.filter(({ d }) => d.level === level), other, free].filter((x) => x.length)
+      const { i } = list[Math.floor(this.io.random() * list.length)]
+      out.push(i)
+      s.shown.push(i)
+    }
+    return out.sort((a, b) => LEVELS.indexOf(doodles[a].level) - LEVELS.indexOf(doodles[b].level)).map((i) => '#' + i)
+  }
+
+  /** Time is up, or everybody has it: points for the nearest guesses. */
+  private reward() {
+    const s = this.s,
+      show = s.show!
+    show.closest = Object.values(show.best)
+      .filter((x) => !show.solved.includes(x.player) && this.person(x.player))
+      .sort((a, b) => b.score - a.score)
+      .map(({ player, text, score }) => ({ player, text, points: Math.round((score * NEAREST) / 100) }))
+    for (const x of show.closest) this.person(x.player)!.points += x.points
+    const { odd } = show
+    if (odd && odd.score < (s.wild[odd.player]?.score ?? 101)) s.wild[odd.player] = { ...odd, answer: this.answer(show.artist)! }
+  }
+
+  private endMatch() {
+    const s = this.s,
+      gone = s.people.filter((p) => !this.holds(p)).sort((a, b) => b.points - a.points),
+      // Who scored and left keeps a line, unless somebody else has the place by now.
+      people = [...s.people.filter((p) => this.holds(p)), ...gone].slice(0, RACERS).sort((a, b) => b.points - a.points)
+    const results = people.map((p) => ({ player: p.id, place: 1 + people.filter((x) => x.points > p.points).length, time: null, falls: 0, points: p.points }))
+    Object.assign(s, { phase: 'podium', endsAt: this.io.now() + this.t.podium, show: undefined, queue: [], results, awards: this.guessAwards(people) })
+    this.dirty = true
+  }
+
+  private guessAwards(people: Person[]) {
+    const { tally, wild } = this.s,
+      out: GuessAward[] = []
+    const all = people.flatMap((p) => (tally[p.id] ? [{ id: p.id, ...tally[p.id], mean: tally[p.id].strokes / tally[p.id].solved }] : []))
+    // One lucky doodle does not make an eye sharp: at least half as many right as whoever has the most.
+    const most = Math.max(0, ...all.map((x) => x.solved)),
+      [eye] = all.filter((x) => x.solved * 2 >= most).sort((a, b) => a.mean - b.mean)
+    if (eye) out.push({ kind: 'eye', player: eye.id, text: Math.round(eye.mean) === 1 ? 'Knew it after about 1 stroke' : `Knew it after about ${Math.round(eye.mean)} strokes` })
+    const [quick] = all.filter((x) => x.faster).sort((a, b) => b.faster - a.faster)
+    if (quick) out.push({ kind: 'robot', player: quick.id, text: quick.faster === 1 ? 'Faster than the robot once' : `Faster than the robot ${quick.faster} times` })
+    const [odd] = people.flatMap((p) => wild[p.id] ?? []).sort((a, b) => a.score - b.score)
+    if (odd) out.push({ kind: 'wildest', player: odd.player, text: `Said "${odd.text}". It was: ${odd.answer}` })
+    return out
+  }
+
+  /** How far a doodle is by now, in letters shown, steps drawn and thoughts said. */
+  private progress(now: number) {
+    const show = this.s.show!,
+      gone = Math.max(0, now - show.startsAt), // `now` can be a moment before a doodle that began in this same event
+      guess = this.s.mode === 'guess'
+    return {
+      hints: this.hintsAt().filter((x) => now >= x).length,
+      step: guess ? Math.min(4, Math.floor(gone / this.t.step)) : 0,
+      said: guess ? Math.min(5, Math.max(0, Math.floor((gone - this.t.think) / this.t.step) + 1)) : 0,
+    }
+  }
+  private hintsAt() {
+    const { startsAt, endsAt } = this.s.show!
+    return HINTS.map((x) => startsAt + Math.round((endsAt - startsAt) * x))
+  }
+  /** Every moment of this doodle at which something new is shown. */
+  private beats() {
+    const { startsAt } = this.s.show!
+    const steps = this.s.mode === 'guess' ? PRIZES.flatMap((_, i) => [i * this.t.step, i * this.t.step + this.t.think]) : []
+    return [...this.hintsAt(), ...steps.map((x) => startsAt + x)]
   }
 
   // ---------- phases ----------
@@ -383,7 +584,7 @@ export class Game {
     const s = this.s
     s.people = s.people.filter((p) => p.connected)
     for (const p of s.people) p.points = 0
-    Object.assign(s, { phase: 'lobby', round: 0, endsAt: null, seats: [], used: [], places: {}, clayAt: undefined, courseId: undefined, riddle: undefined, results: undefined, awards: undefined })
+    Object.assign(s, { phase: 'lobby', round: 0, endsAt: null, seats: [], used: [], places: {}, clayAt: undefined, courseId: undefined, riddle: undefined, results: undefined, awards: undefined, show: undefined, queue: [] })
     this.wipe()
   }
 
@@ -456,11 +657,19 @@ export class Game {
   private nextDoodle(of: number) {
     const s = this.s,
       now = this.io.now(),
-      artist = s.queue.shift()
+      index = s.show ? s.show.index + 1 : 0,
+      time = s.mode === 'guess' ? PRIZES.length * this.t.step : this.t.redraw + this.t.guess
+    if (!s.queue.length && s.mode === 'derby' && this.waiting(index, now + time + this.t.answer)) s.queue = this.pick(['medium'])
+    const artist = s.queue.shift()
     s.show = artist
-      ? { artist, startsAt: now, endsAt: now + this.t.redraw + this.t.guess, index: s.show ? s.show.index + 1 : 0, of, solved: [], over: false }
+      ? { artist, startsAt: now, endsAt: now + time, index, of: Math.max(of, index + 1), solved: [], over: false, hints: 0, step: 0, said: 0, best: {} }
       : undefined
     this.dirty = true
+  }
+
+  /** Is there room for one more doodle, a ready-made one, before the race? It must never hold the race up. */
+  private waiting(count: number, until: number) {
+    return count < DOODLES && until <= this.raceBy() && this.s.seats.some((x) => x.own && !x.clay && !this.away(this.person(x.id)))
   }
 
   /** The latest the race can start, once the guessing is over. */
@@ -547,6 +756,7 @@ export class Game {
 
   private afterPodium() {
     const s = this.s
+    if (s.mode === 'guess') return this.lobby()
     if (s.voteEndsAt) this.countVotes()
     if (s.round < ROUNDS) return this.nextRound()
     s.phase = 'champion'
@@ -644,6 +854,12 @@ export class Game {
       s.people = s.people.filter((p) => !this.away(p, this.t.seat))
       this.dirty = true
     }
+    if (s.mode === 'guess' && s.phase === 'reveal')
+      for (const p of s.people)
+        if (!p.out && this.away(p, this.t.seat)) {
+          p.out = this.dirty = true
+          if (!p.points) s.people = s.people.filter((x) => x !== p)
+        }
     if (s.phase !== 'race' && s.host && this.away(this.person(s.host))) this.newHost()
     for (let i = 0; i < 20 && this.step(now); i++);
     this.quiet()
@@ -675,19 +891,28 @@ export class Game {
       return true
     }
     if (s.phase === 'reveal') {
+      const guess = s.mode === 'guess'
       if (now >= this.trainBy()) for (const x of s.seats) if (x.own && !x.trained) this.borrow(x)
       if (s.show && !s.show.over) {
-        const { artist, solved } = s.show
-        const guessers = s.seats.filter((x) => !x.bot && x.id !== artist && this.here(x.id))
-        const all = guessers.length > 0 && guessers.every((x) => solved.includes(x.id))
-        if (now < s.show.endsAt && !all) return false
-        s.show.over = true
-        s.show.endsAt = s.guessedAt = Math.min(now, s.show.endsAt)
+        const { show } = s,
+          to = this.progress(now)
+        if (to.hints !== show.hints || to.step !== show.step || to.said !== show.said) {
+          Object.assign(show, to)
+          this.dirty = true
+        }
+        const guessers = guess ? s.people.filter((p) => p.connected && this.plays(p)) : s.seats.filter((x) => !x.bot && x.id !== show.artist && this.here(x.id))
+        const all = guessers.length > 0 && guessers.every((x) => show.solved.includes(x.id))
+        if (now < show.endsAt && !all) return false
+        show.over = true
+        show.endsAt = Math.min(now, show.endsAt)
+        if (guess) this.reward()
+        else if (!readyMade(show.artist)) s.guessedAt = show.endsAt
         return (this.dirty = true)
       }
       if (s.show) {
-        if (now < s.show.endsAt + this.t.answer) return false
-        this.nextDoodle(s.show.of)
+        if (now < s.show.endsAt + (guess ? this.t.reveal : this.t.answer)) return false
+        if (guess && !s.queue.length) this.endMatch()
+        else this.nextDoodle(s.show.of)
         return true
       }
       if (now < this.raceBy() && s.seats.some((x) => x.own && !x.clay)) return false
@@ -769,7 +994,9 @@ export class Game {
     }
     if (s.phase === 'reveal') {
       if (s.seats.some((x) => x.own && !x.trained)) at.push(this.trainBy())
-      at.push(s.show ? s.show.endsAt + (s.show.over ? this.t.answer : 0) : this.raceBy())
+      at.push(s.show ? s.show.endsAt + (!s.show.over ? 0 : s.mode === 'guess' ? this.t.reveal : this.t.answer) : this.raceBy())
+      if (s.show && !s.show.over) at.push(...this.beats().filter((x) => x > now))
+      if (s.mode === 'guess') for (const p of s.people) if (!p.connected && !p.out) at.push(p.leftAt + this.t.seat)
       for (const p of s.people) if (!p.connected && this.racing(p.id) && !this.away(p)) at.push(p.leftAt + this.t.away)
     }
     if (s.phase === 'race') {

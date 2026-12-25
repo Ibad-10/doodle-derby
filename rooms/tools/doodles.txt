@@ -1,0 +1,700 @@
+# sun, easy, 5682525106077696 5092837051858944 6350858025435136 6046116317495296 6321531531558912 6612733086662656
+a banana?|a letter C?|a potato?|a potato having an idea?|=
+an eyebrow?|a bean?|a lemon?|a lemon in the rain?|a lemon in a panic?
+a bracket?|a letter C?|a plain ball?|a ball with hair?|=
+a hook?|a letter U?|an egg?|an egg in a hurry?|a surprised egg?
+a plate?|a plate with a crown?|a gear?|a very fancy gear?|a lion with no face?
+a small pond?|a cherry?|a ladybird?|a spider with a tan?|=
+# ice cream, easy, 5612197201838080 5174153265020928 4722079154831360 5928814372716544 6602880343605248 5611182964604928
+a stick?|a slice of pizza?|a basket?|=|=
+a line. I am good at lines|a pizza slice?|a kite?|=|=
+a caterpillar?|a hat for a caterpillar?|a jellyfish?|a jellyfish on a string?|=
+a bird, far away?|a pizza slice?|a guitar pick?|a waffle?|a waffle with a wig?
+a tick, well done!|a very sharp carrot?|a sail?|a net?|=
+a bean?|two beans?|cherries?|a bunch of balloons?|a balloon on a trip?
+# star, easy, 5559789755039744 6367150677688320 6035149307248640 5821728301252608 5722044912107520 4717882850148352
+a slide?|a very sharp chair?|a paper plane?|a paper plane in trouble?|=
+a tent?|a shark fin?|a fish skeleton?|=|=
+a witch's hat?|a tail fin?|a broken arrow?|=|=
+a mountain?|a tick on a mountain?|a letter K?|a dancing man?|a man doing the splits?
+a pole?|a sail?|a flag in a storm?|a fox with one ear?|=
+a stick?|a letter A that gave up?|a lightning bolt?|half a leaf?|a leaf with corners?
+# tree, easy, 5170600219770880 5945828214571008 5279074115125248 5313512052097024 5365651415760896 5811628199116800
+a vase?|a hand waving?|a very big haircut?|=|=
+a banana?|two bananas?|a palace guard?|broccoli?|=
+a leg?|a pair of trousers?|a sheep on stilts?|broccoli?|=
+a post?|a door?|a chimney with smoke?|a chef's hat?|a very tall cupcake?
+a slug?|a whale?|a cloud?|a cloud on legs?|a jellyfish?
+two sticks?|a flamingo's knees?|a pair of ears?|=|=
+# flower, easy, 6660636413001728 5017769504407552 4538438629982208 5215902612062208 6136816983867392 5410354991464448
+an onion ring?|a snail?|bubbles?|a teddy bear, squashed?|a bunch of balloons?
+a pea and a worm?|a jigsaw piece?|a splat?|=|=
+a pebble?|a mouse?|a turtle?|a turtle with too many feet?|=
+a pea?|a bee?|a ladybird?|a fan?|a comet?
+a bird, far away?|a glove?|a splash?|a cloud with elbows?|=
+a button?|a fly?|a fish on a ring?|an aeroplane propeller?|=
+# house, easy, 4909962499194880 6258357482553344 4698891293294592 5627590192660480 4791047332823040 4774272331415552
+an arrow?|a hanger?|=|=|=
+a tiny door?|a slide?|a boat with a chimney?|=|=
+a hill?|a box on a hill?|a television on a hill?|a robot's head?|=
+the floor?|a loaf of bread?|a washing machine?|a shocked robot?|=
+a broken arrow?|an umbrella?|a pencil, very fat?|=|=
+a bathtub?|a box?|a fridge?|=|=
+# apple, easy, 6435452070395904 6371035626602496 5962374890651648 6749423855992832 5293143236804608 6510060014403584
+an ear?|two eyebrows?|a heart that sat on something?|a cherry?|=
+a kidney bean?|a bottom?|a bottom with a feather?|a rabbit?|=
+a worm?|a pot with a lid?|a sack of potatoes?|a pumpkin?|a tomato?
+a bridge?|a letter C?|a cloud?|a potato?|a potato with a feather?
+an ear?|a boot?|a toaster?|=|=
+some teeth?|a bat?|a bitten biscuit?|a cookie?|=
+# banana, easy, 5483823695396864 5074448233267200 5080725978087424 5318835362070528 4969320994045952 6060084914290688
+a smile, sideways?|a boomerang?|the moon?|the moon with a hat?|=
+a walking stick?|a sausage?|a chilli?|=|=
+a tiny box?|a slide?|a smile?|=|=
+a tiny fish?|a hockey stick?|a sock?|=|=
+a dot. That's it?|a string with a bead?|a smile?|a boat?|a canoe with two passengers?
+a stamp?|a plug?|a small, angry box?|a sock?|a paintbrush?
+# fish, easy, 4989118746460160 4820071547404288 4735309193412608 5055788043206656 6674211915431936 4767149602111488
+a hill?|a kidney bean?|a bread roll?|a balloon?|a parcel with a bow?
+a rainbow?|a hook?|a whale?|=|=
+an eyebrow?|a leaf?|=|=|=
+an ear?|an egg?|a frying pan?|a sausage with a bow?|a man in a sleeping bag?
+a letter C?|an eye?|a face in a bubble?|=|=
+a sail?|a bow tie?|a ribbon?|=|=
+# cat, easy, 4696636905226240 5562322946883584 6302912529563648 6396321961345024 5976708974903296 6504889880412160
+a mountain?|a bat?|a fox?|=|=
+a bracket?|a crown?|a bat?|=|=
+a bowl?|a ball?|a plate?|a unicorn?|a devil with a nice smile?
+two mountains?|a crown?|a pocket?|=|=
+a thumb?|a pair of ears?|a mask?|a bear?|a bear with whiskers?
+a question mark?|a walking stick?|a small table?|a dog?|a llama?
+# snake, easy, 6733104456663040 5606764168871936 5796339491274752 6194123440652288 5833781657206784 5318785751842816
+a crack in the wall?|a lightning bolt?|a twig?|a stick insect?|a giraffe's neck?
+a worm?|a hook?|a swan?|a duck's neck?|a duck with a rope?
+a line with a wobble?|a branch?|a feather?|a pencil?|a very thin fish?
+a wave?|a worm?|=|=|=
+a dot?|a string of beads?|a zigzag scarf?|=|=
+a hook?|a letter U?|a fish hook?|an elephant's trunk?|an elephant's trunk with a leaf?
+# car, easy, 5254969550700544 5204575915081728 5315349710897152 6450334379540480 4914039530455040 6463390341922816
+a mountain?|a boot?|a sleigh?|a baby's pram?|a boot on wheels?
+a wheel?|two eggs?|a skateboard?|=|=
+a door frame?|a chair?|a tractor?|=|=
+a set of stairs?|a hat?|a cloud?|=|=
+a lemon?|a scooter?|a trolley?|a truck?|=
+a cap?|a glove?|=|=|=
+# umbrella, easy, 4980311861493760 5966213941297152 4855459645227008 5694882268053504 4832533042692096 5844923490238464
+a rainbow?|a jellyfish?|=|=|=
+an eyebrow?|half a melon?|a loaf of bread?|=|=
+a hook?|a sock?|a mushroom?|a mushroom with a boot?|a mushroom with a boot?
+a hill?|a loaf of bread?|=|=|=
+a hill?|a tortoise?|a jellyfish?|a cupcake, upside down?|a cupcake with a tail?
+a frown?|an igloo?|a bat?|a tent?|=
+# snowman, easy, 4790808307826688 6664722961137664 4763869622829056 6254384268705792 5361929323282432 6695937407713280
+a nose?|a robot's face?|a man with a square head?|a man in a big coat?|a robot on a beanbag?
+a pretzel?|a letter S?|an 8 for beginners?|=|=
+a shelf?|a hat?|a cowboy?|a cowboy with a beard?|a cowboy with a big tummy?
+a letter C?|a bowl?|a teapot?|a snail?|a teapot with a smile?
+a hill?|a ball?|an 8?|a peanut?|=
+a smile?|a ball?|a letter S?|a peanut?|=
+# cloud, easy, 6628537085722624 5004023151198208 5274551401316352 6060350375985152 4700100343365632 6664288729038848
+a letter W?|curly hair?|more curly hair?|a sheep with no head?|a hairbrush?
+a beak?|a duck?|a fish?|=|=
+an ear?|two ears?|an elephant?|a sheep?|a sheep running home?
+a hump?|a camel?|a moustache?|a bow?|=
+an eyebrow?|broccoli?|=|=|=
+a tick?|a crab leg?|a wave?|a leaf?|a very happy leaf?
+# moon, easy, 6642289269014528 5854924191563776 4983733809577984 5753446676299776 6753058253963264 5674565126586368
+a slide?|a shark fin?|=|=|=
+a letter C?|a bowl?|a potato?|a cheese?|=
+a hook?|a bowl?|a stone?|a face with one eye?|a face that fell asleep?
+a letter C?|a bowl?|a bowling ball?|a biscuit?|=
+an arrow?|a bowl?|a pebble?|a button?|a cookie?
+a bracket?|a coin?|a cookie?|a cookie and a crumb?|a cookie and a banana?
+# rainbow, easy, 4799298942271488 6404502682861568 6729146476527616 4653597457383424 6083971672702976 6336218998505472
+a hill?|a horseshoe?|a tunnel?|=|=
+a small cloud?|two slippers?|a pair of slippers on a string?|=|=
+a tiny sheep?|a sheep on a lead?|headphones?|=|=
+a crumpled sock?|two lost socks?|a bridge?|=|=
+a small cloud?|two potatoes?|=|=|=
+a cherry?|a snail with a long neck?|headphones?|=|=
+# pizza, easy, 6230569308389376 6136494563524608 5481218780954624 6380396826591232 5667164696608768 5346573955366912
+a shelf?|a triangle?|an ice cream?|=|=
+a hat?|a plank?|a shuttlecock?|a carrot with a hat?|=
+a rainbow?|a plate?|a no entry sign?|a wheel?|a wheel with one mouse?
+a coat hanger?|a triangle?|a flag?|an ice cream?|=
+a letter C?|an egg?|an egg in an egg?|a drum?|a window on a ship?
+a plank?|a shelf?|an ice cream?|=|=
+# donut, easy, 4653742127316992 6290656387399680 5748226596536320 5669919242846208 5771070692917248 5510831154397184
+an eyebrow?|a letter C?|a letter C that ate a lot?|a plate?|a very wide eye?
+a hill?|a dinner plate?|a plate?|a fried egg?|=
+a hill?|a lemon?|a lemon?|a balloon?|an eye that needs sleep?
+a corner?|a letter C?|a plate?|the moon?|a shocked face?
+a pea?|a snail?|an egg yolk?|a fried egg?|=
+a letter C?|a coin?|=|=|=
+# key, easy, 6201430656417792 4776239359328256 5429776196042752 5723134357405696 5572483514105856 4969799929036800
+a shelf?|a table with no friends?|a spoon?|=|=
+a bracket?|a letter C?|a saw?|=|=
+an ear?|a leaf?|a balloon on a stick?|a rake?|a toothbrush?
+a spoon?|a frying pan?|a magnifying glass?|=|=
+a letter C?|an eye?|a lollipop on its side?|=|=
+a pea?|a lollipop?|=|=|=
+# book, easy, 5502723078225920 5711699510296576 5867892925005824 6001820226813952 4811889873780736 5814031015215104
+a corner?|a letter J?|a door?|a pair of trousers?|=
+a corner?|a table?|a window?|=|=
+a smile?|a flag?|a curtain?|an open box?|a cardboard box?
+a tick, well done!|a pocket?|a cape?|=|=
+a sword?|a bathtub?|a flying carpet?|a map?|=
+a letter L?|a box?|a parcel?|a fridge?|a loaf of sliced bread?
+# envelope, easy, 6060775477084160 6596656856301568 6372673233879040 6034979064643584 5593459568148480 4599221380448256
+a shelf?|a flag?|a bed?|a pillow?|a pillow with a necklace?
+a stick?|a bathtub?|a door, lying down?|=|=
+a stick?|a flag?|a purse?|=|=
+a letter L?|a boot, very flat?|a cracker?|a carpet?|=
+a stick?|a table?|a flag?|a chocolate bar?|=
+a letter L?|the floor?|a plank?|a television?|a flag with a dent?
+# ladder, easy, 6658239976439808 5920296391409664 5800478212358144 5664553234857984 6584615747715072 5939182725758976
+a slide?|a slide and a crumb?|train tracks?|=|=
+a stick?|chopsticks?|a pair of legs?|a chair?|a garden chair?
+a slide?|a tent?|a tent with a door?|=|=
+an arrow?|a plank?|a flag?|=|=
+a slide?|a tent?|a pair of trousers?|=|=
+a needle?|a paintbrush?|a pair of legs?|=|=
+# glasses, easy, 4761900514541568 4686581820555264 5081444734992384 4903309791985664 5990398981832704 4863842737717248
+an onion ring?|a donut?|a snail?|a bicycle?|a bicycle, no rider?
+a hook?|a cup?|=|=|=
+a bean?|two beans?|a bow?|=|=
+a hook?|a cup?|a trolley?|=|=
+a letter C?|a nut?|two nuts?|two fried eggs?|two fried eggs with legs?
+a feather?|a tadpole?|a spoon?|=|=
+# hat, easy, 5314014265475072 6476602063978496 5190762226515968 6000150587637760 5834238148476928 5836045910278144
+a beetle?|a snail with a surfboard?|a guitar?|a very dirty spoon?|a baseball and a bat?
+a snail?|=|=|=|=
+an eyebrow?|a bell?|a jellyfish?|=|=
+a hook?|a wishbone?|a beetle?|=|=
+a stick?|a table?|a table with dust?|=|=
+a smile?|a plate?|a flying saucer?|a flying saucer with a cat?|a fried egg in a helmet?
+# t-shirt, easy, 5960481380499456 5743710069325824 5712818856787968 6093025413431296 5799201688518656 6502570275110912
+an arrow?|a flag?|a fish tail?|=|=
+an arrow?|a letter N?|a fox?|=|=
+a stick?|a letter L?|a box?|=|=
+a smile?|a big smile?|a robot, falling over?|a robot dancing?|a robot dancing?
+a tick, well done!|a camel?|a moustache?|a cape?|=
+a stick?|a coat hanger?|=|=|=
+# sock, easy, 5940499770769408 6703597544800256 6755229443817472 5896903784923136 4839526927171584 5611485004824576
+a corner?|a golf club?|a boot?|=|=
+a hot dog?|a caterpillar?|a caterpillar on a slide?|a boot?|=
+a letter L?|a hook?|a boot?|=|=
+a tick, well done!|a golf club?|a boot?|=|=
+a chair?|a banana?|a slice of melon?|a smile with teeth?|a croissant?
+a slide?|a golf club?|a boot?|a bone?|a very busy boot?
+# candle, easy, 6631973130862592 6173371131756544 4516318139121664 4527938089254912 4663334785777664 5584697746784256
+a glass?|a glass of cola?|a paintbrush?|=|=
+a stick?|a boat?|a boat with a mast?|a hat?|an oar in a boat?
+a stick?|a street sign?|a flag?|a table with one friend?|=
+a bench?|a small table?|a chair?|a chimney?|a chimney on a table?
+a door?|a box?|a mattress?|a firework?|=
+a pea?|a cup?|a cup of something odd?|=|=
+# clock, easy, 5940229888278528 5366576037494784 6745739432558592 5760834208792576 5573891692953600 5751464028798976
+an eyebrow?|a letter C?|a plate?|a balloon?|a balloon with a pin?
+a hill?|a letter C?|a plate?|=|=
+a corner?|a stop sign, nearly?|a bowl?|a stop sign?|=
+a bracket?|a big mouth?|a potato?|an apple?|a face with a big nose?
+an eyebrow?|a letter C?|a plate?|=|=
+a hook?|a letter C?|an egg?|=|=
+# carrot, easy, 5668777670737920 5161301602992128 5216409619529728 5927154099421184 6267071765676032 5540233980411904
+a hook?|a leaf?|a leaf with arms?|a beetroot?|a beetroot with legs?
+a shelf?|a triangle?|a pizza slice?|=|=
+a leaf?|a shuttlecock?|=|=|=
+a tick, well done!|a bird, far away?|an ice cream?|=|=
+a stick?|a flag?|a tooth?|a paintbrush?|=
+a tick, well done!|a bucket?|an ice cream?|=|=
+# mushroom, easy, 5808691397787648 5315790683242496 5546530117255168 6162759274201088 5294503571226624 5703892299939840
+a hill?|half a melon?|a hat?|a ladybird?|a ladybird on a box?
+a hill?|a bigger hill?|a loaf of bread?|=|=
+a stick?|a vase?|a table?|=|=
+a paper clip?|a bottle?|a pear?|a pear with a haircut?|a man with a flat cap?
+a stick?|a tap?|a bus stop?|an umbrella?|=
+a frown?|an eyebrow?|a boomerang?|=|=
+# lollipop, easy, 5365429012791296 5932762181664768 5582789258772480 5650645308669952 4633603667394560 6535977386377216
+a door?|a magnifying glass?|a tree?|=|=
+a hook?|a plate?|a snail?|a snail?|a snail on a box?
+a small branch?|a balloon?|a balloon with a map?|a tree?|=
+a letter C?|a coin?|a coin in a coin?|a rose?|=
+a snail?|a snail?|a rose?|=|=
+a letter C?|a coin?|a donut?|a target?|a target on a post?
+# cactus, easy, 6372587217092608 5429434309935104 5256725407989760 4641340107259904 4620548137025536 5677421929955328
+a stick?|a walking stick?|a ghost?|a ghost with a beard?|a hairy finger?
+a chair?|a bird?|a fox?|a fox?|=
+a claw?|a crown?|a glove?|a chicken?|=
+a hook?|a tunnel?|=|=|=
+a thumb?|a boot?|a jigsaw piece?|an aeroplane?|an aeroplane with freckles?
+a stick?|a fork?|a hand?|a hand?|a hand in a glove?
+# light bulb, easy, 6412771686088704 6643138716237824 5038928954392576 4907718647218176 6695700408565760 4624599700471808
+a bean?|a snail on a stone?|a question mark?|=|=
+a duck?|a stack of pancakes?|a burger with a straw?|=|=
+a corner?|a hook?|a bottle?|=|=
+a hook?|an ear?|an ear?|a hot air balloon?|=
+a bracket?|a horseshoe?|a head?|=|=
+a bracket?|a glass?|a bottle?|a bottle?|=
+# pencil, easy, 5076917822685184 5543061629173760 5806229693661184 4644431246393344 6713971434323968 6090399934316544
+a stick?|chopsticks?|=|=|=
+a stick?|a chocolate bar?|=|=|=
+a slide?|a box?|=|=|=
+a letter N?|a torch?|=|=|=
+a stick?|a hockey stick?|a bone?|a paintbrush?|a toothbrush?
+a guitar pick?|a rocket?|=|=|=
+# scissors, easy, 6214660732747776 4966259030491136 4660481383989248 5674939187200000 5049222229393408 6207499243880448
+a feather?|a pair of ears?|a pair of slippers?|a fly?|a butterfly?
+an eye?|a tennis racket?|a spoon?|=|=
+a pea?|sunglasses?|a bee with a long sting?|a tadpole with ears?|a tadpole with legs?
+a bean?|two eyes?|a face with a long nose?|a trombone?|=
+a feather?|a rabbit's ears?|chopsticks?|a rabbit?|=
+a spoon?|two spoons?|=|=|=
+# chair, easy, 5313900817940480 5358736229007360 6362527950700544 5263213773979648 5323450690306048 4776520964898816
+a stick?|an arrow?|a door?|a box, opening?|=
+a corner?|a television?|a laptop?|=|=
+a stick?|a door frame?|a boot?|a comb?|=
+a stick?|a flag?|a kite?|a laptop?|=
+a stick?|a flag?|a window?|=|=
+a goal?|a ladder, lying down?|a sledge?|a sledge?|a piano with legs?
+# cup, easy, 4986151792279552 5785310153670656 4748553467461632 4607977510141952 4506284294406144 6058344412348416
+a plank?|a letter T?|a bucket?|=|=
+a plate?|a bucket?|=|=|=
+a letter U?|=|=|=|=
+a plank?|a canoe?|a cooking pot?|a cauldron?|=
+a letter U?|a glass?|=|=|=
+a letter L?|a box?|a box?|=|=
+# lightning, easy, 6382461367877632 4534002805374976 6708457115746304 5209505363132416 4756821057208320 5013835205312512
+a letter C?|a cloud?|=|=|=
+a moustache?|a cloud with a leg?|=|=|=
+a crumpled sock?|a robot with one spring?|a genie?|a tornado?|a tornado?
+a letter N?|two letter Ns?|three letter Ns?|a very cold beard?|a shower?
+a nose?|a cloud?|=|=|=
+a wave?|a moustache?|=|=|=
+# butterfly, easy, 4957010107826176 4655798544236544 6169056082132992 6189493566570496 5141193069428736 4860081218781184
+an ear?|a mitten?|a cloud?|a flower?|a flower with a stick?
+a sausage?|a sausage with antennae?|=|=|=
+a letter S, backwards?|a number 3, backwards?|a letter B?|=|=
+an ear?|half a heart?|=|=|=
+a letter C?|a letter E?|a number 3?|=|=
+a pretzel?|a number 8?|a flower?|=|=
+# bird, medium, 5723248647995392 6679322322534400 4986617494241280 4826352349872128 4780772026220544 4586140432596992
+a stick with a comb?|a shopping bag?|a whale?|a chicken?|a chicken?
+a bowl?|a boat?|a teapot?|a duck?|=
+an ear?|a cap?|a duck?|a duck?|a duck?
+an ear?|a chair?|a shoe?|=|=
+a hook?|a ball?|a spoon?|a man with a big head?|a tennis player?
+a nose?|=|=|=|=
+# dog, medium, 5849634268250112 5330698514726912 4642408530706432 4737485600980992 4618183136772096 6185693879468032
+a hill?|a stone?|a table?|a giraffe, just starting?|a cat?
+a rainbow?|a horseshoe?|a jellyfish?|=|=
+a hook?|an egg?|a radish?|a cat?|a pig?
+an ear?|a hat?|a mushroom?|a flamingo?|a very small horse?
+a letter C?|a potato?|a radish?|a mouse?|a mouse with big plans?
+a letter N?|two socks?|a shopping bag?|a rabbit?|a rabbit with a moustache?
+# duck, medium, 5688887231905792 6432776553234432 5617641840443392 6040048065576960 5553719980589056 6231342486388736
+a number 2?|a swan?|=|=|=
+a sausage?|a cap?|a man with a big nose?|=|=
+a letter Y?|a crocodile?|a crocodile?|=|=
+a bathtub?|a gravy boat?|=|=|=
+a flight of stairs?|a slug?|a dinosaur?|=|=
+a stick?|a leaf?|a sock on a line?|a dachshund?|a dachshund with a beak?
+# pig, medium, 5516093785374720 6077275214708736 4872320210436096 5502231891673088 6355293027958784 6540400133144576
+a letter C?|a bowl?|a plate?|a lollipop?|a teddy bear?
+a bean?|a button?|a coin?|a power socket?|=
+a pea?|a plug?|a plate?|a bowling ball?|=
+a bread roll?|a sleepy face?|=|=|=
+a potato?|a button?|an egg yolk?|a power socket?|a power socket with ears?
+a letter C?|a socket?|=|=|=
+# sheep, medium, 4925189714345984 5354059915591680 5037863802503168 4536899957948416 4609015428415488 6511139221405696
+an ear?|a cloud?|a cloud?|a cloud on legs?|a cloud on legs?
+a pea?|a mouse?|a caterpillar?|=|=
+a bat?|a crown?|a splat?|=|=
+three sticks?|a broken fence?|a poodle?|a poodle?|a goat?
+two sticks?|a chair?|a tree?|=|=
+a mountain?|a lion's hair?|a cookie?|=|=
+# rabbit, medium, 6243008473202688 4769741883310080 5353541264736256 6511363868327936 5117278691524608 4890815379800064
+a hill?|an egg?|a snail?|a bear?|a bear?
+a paper clip?|a letter W?|=|=|=
+a letter C?|a mitten?|a slug?|=|=
+a letter C?|a potato?|a cherry?|=|=
+a smile?|a bean?|a cherry?|a cherry?|a cherry with a face?
+a letter C?|an apple?|a guitar?|a fly?|=
+# snail, medium, 6191083375558656 5756906188570624 5242438144753664 6017182230118400 5893980979986432 4936366024556544
+an eyebrow?|a canoe?|a hat?|a turtle?|=
+a pea?|an ant?|a turtle?|=|=
+a letter C?|a coin?|a cherry?|=|=
+a letter L?|a sleigh?|a swan?|=|=
+the floor?|a cobra?|a turtle?|=|=
+a letter C?|a plate?|a target?|a lollipop?|=
+# spider, medium, 6711412824997888 4577954950545408 6238134624845824 5544478989352960 5741643569299456 5432008471740416
+a bracket?|a lemon?|a beetle?|=|=
+a horseshoe?|an egg?|a hairbrush?|=|=
+a letter J?|a balloon?|a bean with arms?|=|=
+a sugar cube?|a teapot?|a snowman?|an ant?|=
+an arrow?|a feather?|a tap?|a claw?|a hand with too many fingers?
+a bracket?|a coffee bean?|a comb?|a beetle?|a beetle in a hurry?
+# crab, medium, 6751206569410560 6551900155543552 4922795437850624 5848053716090880 4925803173249024 5237990659981312
+a letter C?|a boat?|a boat with a balloon?|a snail with no shell?|=
+a letter C?|a potato?|a potato?|a potato and a coin?|a hippo?
+a tent?|an egg?|a chicken?|=|=
+a tiny hand?|a branch?|a moustache?|a man with muscles?|a man with muscles?
+a letter C?|a potato?|a sleepy cow?|=|=
+a letter V?|a tulip?|two tulips?|a man holding tulips?|=
+# bee, medium, 5323956489814016 5097063366787072 6700001717649408 6577064016609280 4583765131132928 4806421017264128
+a hill?|a loaf of bread?|a barrel?|a fish?|a fish with wings?
+a letter C?|a lemon?|a barrel?|a fish?|=
+a slide?|a guitar pick?|a rabbit?|=|=
+a caterpillar?|a potato?|a potato with a bun?|a mouse?|a mouse in a jumper?
+a bathtub?|a tank?|=|=|=
+a hook?|a potato?|a lemon with a leaf?|=|=
+# owl, medium, 5291110257655808 5454494693326848 5224398573273088 5322965052817408 5969159319977984 5634200617091072
+a bracket?|a bowling pin?|a pear?|a ghost?|a ghost with a nose?
+a letter O?|glasses?|=|=|=
+an eye?|two eyes?|=|=|=
+a letter L?|a bowl?|a donut?|a donut?|a pig?
+a sleepy face?|a face with a flat hat?|=|=|=
+a letter C?|a bird?|a penguin?|a penguin?|a penguin?
+# bus, medium, 5944235184357376 6127316096778240 5261118165483520 6176064093028352 5623955714998272 6290286198128640
+an egg?|glasses?|a pram?|a truck?|=
+a table?|a box?|a shopping trolley?|a truck?|=
+a letter L?|a bed?|a microwave?|=|=
+a slide?|a loaf of bread?|a caravan?|=|=
+a corner?|a boot?|a truck?|a truck?|a truck with curtains?
+a corner?|a fridge, lying down?|a wheelbarrow?|=|=
+# truck, medium, 5356524421513216 5041356097454080 5342420336115712 5672422084706304 6712095238258688 6742421901672448
+two peas?|a bridge?|a car?|=|=
+a letter C?|a letter K?|a camera?|=|=
+a letter E?|a chair?|a fridge?|two boxes, hugging?|a tractor?
+a letter C?|a boot?|=|=|=
+a flag?|a box?|=|=|=
+a tunnel?|a table?|a book?|a car?|a bus?
+# bicycle, medium, 4698338400141312 5515281847812096 5293787096023040 5813708557123584 6375113316368384 5083519745261568
+a letter U?|a ball?|glasses?|=|=
+a letter C?|a potato?|glasses?|glasses?|glasses with a feather?
+a potato?|two potatoes?|a snail with a friend?|=|=
+a hat?|a tooth?|a tooth and a letter C?|glasses?|=
+a letter C?|a plate?|=|=|=
+a letter C?|a ball?|two balls?|glasses?|glasses with a tap?
+# airplane, medium, 6329830368870400 6695117316423680 5419977714696192 6109131641454592 6605283394584576 6565960704065536
+a sausage?|a letter Y?|a windmill?|=|=
+a stick?|a surfboard?|a spoon?|=|=
+the floor?|a surfboard?|a pen?|a submarine?|=
+a letter L?|a sandwich?|a flag?|a bow tie?|a fish?
+a finger?|a boomerang?|a shark?|=|=
+an arrow?|=|=|=|=
+# train, medium, 6162101762523136 5256450190344192 4565300903149568 6057525348663296 5403137164705792 6678898467143680
+a bathtub?|a box?|a sofa?|a van?|a van with a chimney?
+a pea?|two peas?|a skateboard?|a truck?|=
+a pea?|two peas?|a skateboard?|=|=
+the floor?|a tortoise?|two loaves of bread?|=|=
+two peas?|a caterpillar?|a tractor?|a truck?|a truck?
+a stick?|a tap?|a plank with a hat?|=|=
+# boat, medium, 5114679565221888 6428408001069056 6527064003837952 6339146421370880 4509739998248960 5356390828736512
+a shelf?|a bowl?|=|=|=
+a letter L?|a witch's hat?|=|=|=
+the horizon?|a road?|a bathtub?|=|=
+a shelf?|half a melon?|=|=|=
+a stick?|a ruler?|=|=|=
+a slug?|a bathtub?|a shoe?|a shoe with buttons?|a cheese with a flag?
+# turtle, medium, 4857420633341952 6513716067565568 4598328274714624 4628836153032704 5667513205522432 6615080118517760
+a hill?|a lemon?|a radish?|=|=
+a letter J?|a bottle?|a snowman?|a bear?|a teddy bear?
+a letter L?|a leaf?|an egg with a hat?|a bee?|a bee?
+a letter J?|a coffee bean?|a beetle?|=|=
+a hook?|a potato?|a teapot?|a teapot?|=
+a finger?|a mitten?|a bear?|=|=
+# crown, medium, 4904592045244416 4833968555819008 5679212058902528 6085157100453888 6306032252878848 5195881559097344
+two peas?|three peas on a stick?|=|=|=
+a letter N?|a church?|=|=|=
+a pea?|two peas?|three peas?|a traffic light?|a traffic light in a box?
+a plank?|a shoe?|a ship?|a city?|=
+a letter A?|a mountain?|a hedgehog?|a shark's mouth?|a crocodile's mouth?
+a letter N?|a letter W?|a very tall fence?|=|=
+# strawberry, medium, 5539280434757632 6503641823313920 6295220645789696 4712369039081472 6206628640587776 5091579297529856
+a tick, well done!|a guitar pick?|a cup?|a cat?|a cat with freckles?
+a tick, well done!|a letter V?|a pizza slice?|an owl?|=
+a letter U?|a glass?|a tooth?|a pineapple?|=
+a letter M?|a crown?|a crown on a shelf?|=|=
+a letter C?|a bowl?|a potato?|a pear?|a pear in the rain?
+a letter L?|a leaf?|a bird?|a bird with a crown?|=
+# pineapple, medium, 4826610182127616 6248475849129984 4814052737941504 6630510895824896 5403709250994176 5456841792290816
+a letter C?|a coconut?|a radish?|a beetroot?|=
+curly hair?|a caterpillar?|a man with curly hair?|a king with no face?|a king with no face?
+a letter C?|an egg?|an ant's head?|a turnip?|a turnip?
+a plank?|a leaf?|a bird?|a palm?|=
+a letter U?|a barrel?|a cracked egg?|a cracked egg?|a cracked egg with hair?
+a letter J?|a cup?|a plant pot?|a carrot?|a carrot?
+# watermelon, medium, 5643730117722112 5808145790140416 6635851113037824 6286834554372096 6125011024740352 6496889744654336
+a slide?|a boomerang?|a bowl?|=|=
+a letter C?|a plate?|a ball?|a pumpkin?|a pumpkin, I am sure of it?
+a letter C?|a loaf of bread?|a rugby ball?|a pumpkin?|a pumpkin?
+a letter C?|an apple?|an egg with stripes?|a pumpkin?|=
+an arrow?|a triangle?|a triangle?|a sandwich?|a piece of cheese?
+a stick?|a tent?|a pizza?|=|=
+# grapes, medium, 5133617044914176 5162249326952448 6127906352791552 4740135193149440 5928726187474944 5366813774839808
+a letter U?|a bean?|two buttons?|three marbles?|=
+a drop of water?|a balloon?|cherries?|cherries?|=
+a music note?|a music note?|cherries?|=|=
+a horseshoe?|a chain?|a flower?|bubbles?|a pile of stones?
+a music note?|cherries?|a flower?|=|=
+a hook?|a pretzel?|cherries?|=|=
+# hamburger, medium, 5947594117218304 6713671797440512 4707961643466752 5403021255114752 6157065439412224 4775230482415616
+a caterpillar?|a sausage?|a mattress?|=|=
+a letter C?|a lemon?|a bird?|a rock with a hat?|a pile of laundry?
+a worm?|a bone?|a stack of paper?|=|=
+a helmet?|a helmet?|a flat hat?|=|=
+the floor?|a hill?|=|=|=
+a hook?|a letter F?|a flag?|=|=
+# cake, medium, 5404009500246016 5796375478403072 6725250156855296 5898492486615040 5548021095858176 5609727763415040
+a letter L?|a bathtub?|a cushion?|a pie?|=
+a leaf?|a canoe?|a pan?|=|=
+a smile?|a plate?|=|=|=
+a table?|a box?|a drawer?|a chest of drawers?|=
+a letter C?|a plate?|a stool?|a drum?|a drum with sticks?
+a plank?|a plate?|a drum?|=|=
+# castle, medium, 6350989571391488 6711244704710656 5576723267584000 5839462892306432 6325275350532096 5623193974865920
+a table?|a house?|a house?|=|=
+an arrow?|a rocket?|a street sign?|=|=
+a tent?|a cat?|a table with ears?|=|=
+a moustache?|a cloud?|a hammer?|a table?|an elephant?
+a letter L?|a chair?|=|=|=
+a stick?|a door?|two doors?|a house?|two houses holding hands?
+# tent, medium, 6580235950620672 6106333134716928 6193860759781376 5517083217494016 6440221778378752 5415770878115840
+a slide?|a letter A?|a triangle?|=|=
+a hook?|a horseshoe?|a loaf of bread?|=|=
+a slide?|a letter Y, upside down?|a broom?|a broom?|=
+a letter N?|a paper clip?|=|=|=
+a stick?|a letter A?|a swing?|=|=
+a slide?|a mountain?|a mountain?|=|=
+# hot air balloon, medium, 5609411559030784 6479675666726912 5559123246579712 6510125713981440 6553128549744640 5656114144215040
+a letter C?|a ball?|a basketball?|a tree?|a tree in a box?
+a box?|a pot of pencils?|=|=|=
+a letter C?|a light bulb?|a light bulb?|=|=
+a box?|a basket?|a basket?|=|=
+a chair?|a chair?|a chef's hat?|a mushroom?|a mushroom?
+a bracket?|a bow?|a necklace?|a light bulb?|=
+# guitar, medium, 6711673492602880 5350518362734592 6210038127394816 6205770003644416 4829236370079744 6637230317633536
+a crack in a wall?|a cloud?|a pear?|=|=
+a letter C?|a number 8?|=|=|=
+a stamp?|a shovel?|a hammer?|=|=
+a broken biscuit?|a peanut?|=|=|=
+an arrow?|a duck?|a spoon?|=|=
+a crack in a wall?|a sock?|a bowling pin?|a violin?|a violin?
+# bed, medium, 6432932430348288 5463504054124544 5450846936498176 5840005350031360 6175571228753920 5926765270663168
+an arrow?|a slide?|a table?|a table?|a dog with a long back?
+a letter L?|a box?|a box?|a washing machine?|=
+an arrow?|a phone?|a chocolate bar?|=|=
+a stick?|a door?|a pocket?|a shirt?|=
+a stick?|a box?|a tablet?|a bottle?|=
+a star?|a star in a box?|=|=|=
+# whale, medium, 6220387618652160 4726198963798016 6086570065002496 5209392884482048 6135205146394624 6452475169079296
+a letter C?|a long nose?|a baked potato?|a pineapple, lying down?|=
+a snake?|a swan?|a gravy boat?|a snail with a crown?|a snail with a crown?
+a cap?|a slipper?|a fish?|=|=
+a hill?|a hook?|a swan, asleep?|a snail?|a snail with a feather?
+a leaf?|a pipe?|a spoon?|a spoon with a soup problem?|=
+a hook?|a mitten?|a fish?|a fish?|=
+# television, medium, 5304959232901120 6178979100753920 5093513911861248 6318170199556096 4833181381427200 6017562703822848
+a letter L?|a box?|an easel?|=|=
+a table?|a goal?|a window?|a picture frame?|a picture on an easel?
+a table?|a toaster?|a tablet?|=|=
+a corner?|a bread box?|a cash machine?|a radio?|=
+a table?|a pillow?|a pocket?|=|=
+a small table?|a maze?|a maze?|a picture frame?|=
+# shoe, medium, 5117340175826944 5118408079179776 4611875025190912 5869139690258432 5143852505628672 6240259207593984
+a step?|a bathtub?|a tooth?|a teapot?|a teapot with a tie?
+a coin?|a duck?|a duck?|=|=
+a pea?|a spoon?|a sleepy snail?|=|=
+a plank?|a golf club?|a boot?|a boot?|=
+a hill?|a potato?|an iron?|=|=
+a shelf?|a cap?|a boot?|=|=
+# fork, medium, 4629234993594368 6337113891012608 5871443889881088 5505983713378304 6117508773838848 5587133345562624
+a walking stick?|a finger?|a tulip?|a carrot?|a carrot?
+a stick?|some rain?|a rib cage?|a comb?|=
+two sticks?|a fence?|a glove?|=|=
+a hockey stick?|a pencil?|a spoon?|=|=
+three hairs?|a cactus?|a hand?|=|=
+a stick?|a twig?|an eel?|a paintbrush?|a paintbrush?
+# snowflake, medium, 5284966239830016 5700042000171008 5488792423104512 6507682414460928 6626819333685248 5728133296685056
+a stick?|a letter T?|a plus sign?|a windmill?|a windmill in trouble?
+a slide?|a letter Y?|a bird's foot?|a spider?|a spider?
+a slide?|a letter X?|two fir branches?|=|=
+a needle?|a letter V?|a compass?|a scarecrow?|a firework?
+a stick?|a letter K?|a star?|=|=
+a stick?|a clock with no numbers?|a letter K?|a letter K?|=
+# shark, hard, 6103943337738240 5826085935644672 5433533571006464 6561256574025728 5824288558940160 4649007999614976
+a letter Y?|a fish tail?|a fish?|=|=
+a tent?|a bird?|a wolf?|=|=
+a guitar pick?|a ribbon?|a fish?|=|=
+a tick, well done!|a spoon?|a fish?|a very cross fish?|=
+a nose?|a mitten?|a crocodile?|=|=
+an eyebrow?|a guitar pick?|a fish?|=|=
+# lion, hard, 4961017849184256 5181043382419456 5966358892249088 4732074885906432 5935885902151680 5796437742845952
+a wave?|a rag?|a map of somewhere?|a biscuit?|=
+a letter S?|a broken comb?|a map of somewhere?|an explosion?|an explosion with a face?
+an ear?|a heart?|a strawberry?|a flower?|=
+a crown?|a leaf?|a splat?|a map with an egg on it?|a flower?
+a letter C?|a pig?|a pig with a hat?|a pig in a pizza?|a pig in a pizza?
+a letter C?|an egg?|an egg with hair?|a flower?|a flower?
+# horse, hard, 5434279301480448 5759482363641856 5894152250195968 5492486103367680 6147103040471040 4559467033133056
+a question mark?|an elephant's trunk?|a dog?|a llama?|a wolf?
+a tick, well done!|a bird?|a bird with trousers?|a goat?|=
+a letter G?|a rabbit?|a table?|a dog?|=
+a tap?|a hand?|a sheep?|=|=
+a branch?|a goat?|a dog?|=|=
+a slide?|a snake?|a dinosaur?|a sofa?|a sofa with a nose?
+# elephant, hard, 5629402404618240 4550569245016064 5551992497766400 5446983227539456 5350139214430208 6567506875514880
+a letter C?|a mouse?|a teddy bear?|=|=
+a letter C?|a pair of ears?|a butterfly?|=|=
+a letter C?|two letter Cs, arguing?|a bow tie?|a bow?|=
+a wave?|a slug?|a snail?|a snail?|=
+an ear?|a question mark?|=|=|=
+a letter C?|a pretzel?|a necktie?|a hairdryer?|a hairdryer with ears?
+# giraffe, hard, 5147456138379264 5970745748357120 4690009284149248 5554386082201600 6054602086547456 4597832004665344
+a walking stick?|a letter L?|a periscope?|=|=
+a spoon?|a ladle?|a pan?|a banjo?|an ostrich?
+a tiny snail?|a snake?|a ladder?|=|=
+a street light?|a chair?|a swan?|a dinosaur?|a dinosaur?
+a tiny dragon?|a snake?|a cat?|=|=
+a hockey stick?|a flag?|a dog?|a llama?|=
+# octopus, hard, 6638244651335680 5709014052634624 4822880472793088 6247404711968768 6551039249481728 6610023897628672
+a letter C?|a balloon?|a key?|a chicken leg?|=
+a letter U?|a coin?|a balloon?|a jellyfish?|=
+an ear?|a cloud?|a chicken?|a ghost?|a ghost?
+an eyebrow?|a potato?|an elephant?|a turtle?|=
+a letter S?|a question mark?|a tree?|a tree?|=
+a hook?|a tombstone?|a light bulb?|a jellyfish?|=
+# camel, hard, 5807174590660608 4720618329079808 6088119944216576 5571679252119552 5049891191521280 4583605932130304
+a tiny nose?|a horse?|a horse?|a horse?|=
+a stool?|two stools?|three stools?|a llama?|=
+a hook?|a snake?|a dinosaur?|a dinosaur?|a dinosaur?
+a letter M?|a hat?|=|=|=
+a comb?|a fence?|a zip?|=|=
+a letter N?|a letter M?|a glove?|a ship?|a ship with oars?
+# penguin, hard, 5561627464171520 4943840026820608 6180218916044800 5889201700601856 6607029433008128 6093508983128064
+a bracket?|an egg?|an egg with an arm?|a very polite egg?|=
+a tiny beak?|a cap?|a man with a cape?|=|=
+a hill?|a door?|a phone?|a ghost?|a ghost?
+a letter A?|a bucket?|a ghost?|=|=
+a drop of water?|a pear?|a bottle?|a snowman?|=
+a bracket?|a letter K?|a mitten?|a teapot?|a teapot on feet?
+# frog, hard, 4993890253799424 6604721089413120 5574792830779392 6327392165429248 5402253122863104 5243604316454912
+an ear?|a letter M?|a heart?|a cushion?|=
+a slipper?|two slippers?|a yacht?|two yachts?|=
+a tunnel?|two eyes?|=|=|=
+a bump?|glasses?|=|=|=
+an eye?|an eye with a moustache?|glasses?|=|=
+a hill?|a potato?|a potato on a shoe?|a table with feet?|a chicken?
+# kangaroo, hard, 5346545018863616 5501512572731392 4858638789246976 4779721839607808 6499071135055872 5136234592600064
+a stick?|a hook?|a snake?|a dog?|=
+a boot?|a question mark?|a monkey?|a monkey?|=
+a potato?|a mouse?|a seahorse?|=|=
+a tiny fox?|a key?|a glass with a face?|a fox?|a fox in a hurry?
+a crack in a wall?|a tap?|a dog?|a dog?|=
+a tick, well done!|a boomerang?|a frog?|a dancer?|a dancer?
+# hedgehog, hard, 5237628184035328 4533062740213760 5123438073085952 4872318432051200 4921844257783808 6690922509107200
+a beak?|a snake?|a fish?|a dragon?|=
+a letter C?|a potato?|a hairbrush?|=|=
+a hill?|a whale?|a pig?|a dinosaur?|a dinosaur?
+a bridge?|a hairy caterpillar?|a crown?|a dinosaur?|a dinosaur?
+a letter Z?|a hand?|a flame?|a parrot?|a parrot?
+a letter W?|a crown?|a pineapple?|a pineapple?|=
+# pants, hard, 6412526218641408 6413797495406592 5759953585307648 5689688239112192 6468181914812416 4857239808507904
+a shelf?|a belt?|a flag?|=|=
+a letter L?|a door?|a letter M?|=|=
+a line. I am good at lines|a road?|a flag?|a goal?|=
+a stick?|a letter L?|two chimneys?|a music note?|a music note?
+a shelf?|a door?|a towel?|a fridge?|a fridge with a zip?
+a shelf?|a flag?|a letter K?|=|=
+# lighthouse, hard, 4841008070131712 4958204490416128 5468628893827072 5048583306870784 4898587748073472 4560091439169536
+a walking stick?|a mountain with a belt?|a traffic cone?|=|=
+a flag?|a door?|a bottle?|a robot?|=
+a slide?|a letter A?|a ladder?|a chess piece?|=
+a door?|a candy cane?|a tie?|=|=
+a stick?|chopsticks?|a pencil?|a rocket?|a church?
+a hook?|a finger?|a bullet train?|=|=
+# windmill, hard, 6574500759994368 5285244963913728 5578400888520704 5485730358886400 6639653065064448 6248184147869696
+a leaf?|a bow?|a clover?|a flower?|=
+a tent?|a rocket?|a house?|=|=
+a horseshoe?|a snail?|a bird?|a man with a bow tie?|=
+a letter A?|a house?|a house?|a church?|=
+a pea?|a snail?|a fan?|a flower?|a flower in a house?
+a pea?|a hammer?|a bow tie?|a clover?|a ribbon?
+# bridge, hard, 5577424555212800 6721181325459456 5511125045084160 5421896227094528 6446469596839936 6518124180406272
+the horizon?|a road?|a sunset?|a loaf of bread?|=
+a stick?|a letter H?|a bed?|a bed?|a bed with a blanket?
+a hook?|a horseshoe?|a rainbow?|=|=
+a hill?|a cap?|a cage?|a cage?|=
+an eyebrow?|a moustache?|a canoe?|a hot dog?|=
+an eyebrow?|a rainbow?|a rainbow?|a slice of melon?|a caterpillar?
+# helicopter, hard, 4619842202107904 5557219166781440 5799261008560128 5581427754139648 6414970826784768 5572103849902080
+an onion ring?|a snail?|a duck?|a duck on a sledge?|=
+a hill?|a whale?|a whale with legs?|a sledge?|=
+a letter C?|a frying pan?|a magnifying glass?|=|=
+a letter C?|a bean?|a cherry?|=|=
+a letter C?|a slipper?|a shoe?|=|=
+a letter T?|a key?|a trumpet?|a bird?|=
+# submarine, hard, 6379707970879488 6477451880300544 6033052838920192 5163161135087616 6484257440530432 4606375885799424
+a letter C?|a bathtub?|a teapot?|=|=
+a hook?|a cushion?|a washing machine?|a face with three eyes?|a washing machine?
+a letter C?|a lemon?|a mango with an eye?|a ladybird?|a ladybird with a chimney?
+a bump in the road?|a cap?|a hat?|=|=
+a letter C?|a slipper?|a boat?|=|=
+a letter C?|a bathtub?|a torn sleeve?|a fish?|=
+# tractor, hard, 6445389412564992 5721256064188416 5252703703793664 6125041093705728 5285243131002880 5915587278536704
+a pebble?|a spoon?|a pair of glasses?|a truck?|=
+a ball?|a pair of glasses?|a car?|a car?|=
+a table?|a flag?|a chair with a big wheel?|=|=
+an egg?|two buttons?|a bicycle?|a pram?|a lorry?
+a letter C?|a ball?|a snail?|=|=
+a flag?|a chair?|a train?|a train?|=
+# skateboard, hard, 6336790443065344 6702374066323456 6017989180653568 5528532681752576 6357660058255360 6403155136872448
+a hook?|a potato?|a potato with a foot?|a potato with two feet?|a sheep?
+a tick, well done!|a baguette?|a baguette?|a rocket?|=
+the floor?|a hockey stick?|a hot dog?|a bandage?|a bandage?
+a letter C?|a whale?|a hamburger?|a mouse?|a caterpillar?
+a smile?|a banana?|=|=|=
+a smile?|a wave?|a leaf?|a surfboard?|=
+# hammer, hard, 5401840084582400 5426716589686784 6549301113126912 5625933425803264 5091793911676928 6473254225051648
+a pea?|a torch?|a hairdryer?|=|=
+chopsticks?|a needle?|=|=|=
+a letter T?|a flag?|=|=|=
+a stick?|a ruler?|a street light?|an umbrella?|=
+a tooth?|a mushroom?|a mushroom?|a robot?|a robot with a beak?
+a shelf?|a drawer?|a pencil?|a sharpener?|a mop?
+# camera, hard, 4987348007780352 5831816760000512 4994594963980288 6545511391690752 5020474134233088 6673803021123584
+a flag?|a table?|a television?|=|=
+a letter L?|a box?|a cushion?|=|=
+a coin?|a donut?|a washing machine?|=|=
+a letter L?|a box?|a mug?|a tank?|=
+a flag?|a box?|a washing machine?|a washing machine?|=
+a shelf?|a ruler?|a box?|a present?|a present with a button?
+# toothbrush, hard, 6207946910334976 4567394330607616 5645576240627712 5657277342154752 5221873707122688 4519097121374208
+a stick?|a slide?|a straw?|=|=
+a stick?|a golf club?|a bat?|=|=
+a road?|a hammer?|a torch?|a paintbrush?|a paintbrush?
+a walking stick?|a hockey stick?|a banana?|=|=
+a stick?|a baguette?|a spoon?|=|=
+a stick?|a slide?|chopsticks?|a hammer?|=
+# flamingo, hard, 5513161258041344 4552217287720960 6313053031235584 6025927924383744 4706599132200960 5319246777155584
+a question mark?|a hook?|a swan?|a swan?|a swan with a kite?
+a number 2?|a number 2 with a tail?|a goose?|=|=
+a chicken foot?|two chicken feet?|a table with toes?|a mushroom?|a bird of some sort?
+a hook?|a swan?|a swan?|a swan?|=
+a hill?|a slug?|a lizard?|a watering can?|an ostrich?
+a pea?|a street light?|a swan?|=|=
+# teapot, hard, 5963721581002752 5275981537345536 5049815253647360 6407704278990848 5469613326336000 6609447638007808
+a plate?|a hat?|a cauldron?|a sugar bowl?|=
+a letter C?|a ball?|a radish?|a bird?|=
+a slide?|a swan?|an elephant?|=|=
+a bracket?|a bottle?|a ghost?|a sack of flour?|=
+a bell?|a tiny cat?|a vase?|=|=
+a hill?|a letter G?|a grape?|a mug?|a mug with a nose?
+# palm tree, hard, 4734051623632896 5479425497890816 4579688305393664 6171394691825664 5190381564067840 6249461980332032
+a vase?|a bird?|a shuttlecock?|=|=
+a door?|a tap?|a shower?|a pile of socks?|a robot, dancing?
+a stick?|a chopstick?|a flagpole?|=|=
+a stick?|chopsticks?|an umbrella?|=|=
+a stick?|chopsticks?|a match?|a flag?|=
+a stick?|a fork?|a paintbrush?|a bird?|a bird on a post?

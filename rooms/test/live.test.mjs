@@ -9,7 +9,7 @@ import { RoomClient, createRoom, encodePose, lookup } from '../../web/src/room.t
 const ORIGIN = 'http://localhost:5173'
 const PORT = 8799
 const base = `http://127.0.0.1:${PORT}`
-const TIMES = { riddle: 100, draw: 3000, grace: 500, redraw: 600, guess: 400, answer: 150, train: 6000, clay: 1000, countdown: 400, silence: 700, tail: 1500, race: 9000, fastest: 500, vote: 800, podium: 4000, away: 700, seat: 1500, empty: 1500, gone: 20000, warm: 700, early: 1000 }
+const TIMES = { riddle: 100, draw: 3000, grace: 500, redraw: 600, guess: 400, answer: 150, train: 6000, clay: 1000, countdown: 400, silence: 700, tail: 2500, race: 9000, fastest: 500, vote: 800, podium: 4000, away: 700, seat: 1500, empty: 1500, gone: 20000, warm: 700, early: 1000 }
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const ink = [{ color: '#263544', size: 9, points: Array.from({ length: 200 }, (_, i) => (i * 7) % 512) }]
 const words = ['zebra', 'teapot', 'octopus', 'giraffe', 'tractor']
