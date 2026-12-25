@@ -8,6 +8,7 @@ import { Share } from './party/Share'
 import { studio } from './stage/portrait'
 import { useStill } from './stage/useStill'
 import World from './stage/World'
+import './stage/stage.css'
 import './stage/podium.css'
 
 export const places = (n: number) => [3, 1, 0, 2, 4].filter(rank => rank < n)

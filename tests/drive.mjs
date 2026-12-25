@@ -55,7 +55,7 @@ try {
   await p.waitForTimeout(700); await shot('swing')
   const touches = new Map(), begun = Date.now()
   const touch = async (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...touches].map(([id, [x, y]]) => ({ id, x, y })) })
-  const centre = async (sel) => { const b = await p.locator(sel).boundingBox(); return b && [b.x + b.width / 2, b.y + b.height / 2] }
+  const centre = async (sel) => { const b = await p.locator(sel).boundingBox({ timeout: 500 }).catch(() => null); return b && [b.x + b.width / 2, b.y + b.height / 2] }
   await p.locator('.thumbs').waitFor()
   if (phone) { // two thumbs that are too small a target would fail here
     const least = await p.evaluate(() => Math.min(...['.hop', '.boost'].flatMap((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.width, b.height] })))
@@ -65,7 +65,7 @@ try {
   const home = [width * 0.22, height * 0.8]
   while (Date.now() - begun < 150000) {
     const now = await p.evaluate(() => {
-      const free = [...document.querySelectorAll('.steering b')].findIndex((b) => b.classList.contains('free')), end = document.querySelector('[data-result],.results h1')
+      const free = [...document.querySelectorAll('.steering b')].findIndex((b) => b.classList.contains('free')), end = document.querySelector('[data-result],.showtime h1')
       return { way: free < 0 ? 0 : free ? 1 : -1, tap: !!document.querySelector('.boost.now'), energy: parseFloat(document.querySelector('.boost em i')?.style.width) || 0, throwing: !!document.querySelector('.throw:enabled'), end: end && (end.dataset.result ?? end.innerText), away: !!document.querySelector('.thumbs.away') }
     })
     if (now.end) { over = now.end; break }
