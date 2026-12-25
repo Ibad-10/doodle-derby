@@ -6,11 +6,11 @@ import { build, createServer } from 'vite'
 import { COURSES, road } from '../src/course/course.js'
 
 // Run in web/. Keep the shots out of the game download.
-const folder = 'tools/photos'
+const folder = process.env.WORLDS_PHOTOS || 'tools/photos'
 await mkdir(folder, { recursive: true })
 const scene = 'src/course/scene/'
 const source = Buffer.concat(await Promise.all((await readdir(scene)).map(f => readFile(scene + f))))
-const config = { envDir: false, cacheDir: 'tools/node_modules/.vite', logLevel: 'error' }
+const config = { envDir: false, cacheDir: 'tools/worlds-cache/node_modules/.vite', logLevel: 'error' }
 const bundle = await build({ ...config, build: {
   write: false, lib: { entry: scene + 'index.tsx', formats: ['es'] },
   rolldownOptions: { external: ['three', 'react', 'react/jsx-runtime', '@react-three/fiber'] },

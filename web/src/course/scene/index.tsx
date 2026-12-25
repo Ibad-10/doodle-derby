@@ -31,8 +31,8 @@ function build(r: Road, level: Level, tick = crossing(r.length), models?: Librar
   world.rotation.x = -half
   const lights = daylight(snow, level)
   const mat = lights.finish()
-  const { road, edges } = deck(r, snow, lights.finish(false), !level)
-  const hills = land(r, snow, level, mat)
+  const { road, edges, trim } = deck(r, snow, lights.finish(false), !level)
+  const hills = land(r, snow, level, mat, models)
   const obstacles = models ? rig(r, lights.finish, level, models) : hazards(r, lights.finish, level)
   const fans = festival(r, snow, mat, level, models)
   const fx = trails(r, snow, level, mat)
@@ -50,11 +50,12 @@ function build(r: Road, level: Level, tick = crossing(r.length), models?: Librar
     lights.update(eye, focus)
     const lead = fx.update(racers, time, reduced.matches, eye, cheer)
     const view = locate(r, eye.x, -eye.z).s
-    hills.update(view, fx.contact)
+    trim(view)
+    hills.update(view, fx.contact, camera)
     obstacles.update(time, eye, direction, fx.contact, reduced.matches ? undefined : fx.impact, reduced.matches)
     fans.update(Number.isFinite(lead) ? lead : view, time, fx.contact, tick(lead, time), cheer, reduced.matches, view, camera)
   }
-  return { root, update }
+  return { root, update, get ready() { return road.userData.ready } }
 }
 
 // Mount beside the race's z-up group, directly under Canvas (shadows: PCFShadowMap).

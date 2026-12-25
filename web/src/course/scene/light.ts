@@ -38,7 +38,7 @@ export function daylight(snow: boolean, quality: Level) {
   light.shadow.bias = -.0003
   Object.assign(light.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: .5, far: 46 })
   light.shadow.camera.updateProjectionMatrix()
-  const fill = new T.HemisphereLight(snow ? '#dbedff' : '#fff7ef', snow ? '#9eb5ee' : '#ffceb0', 1.93)
+  const fill = new T.HemisphereLight(snow ? '#cee3ff' : '#fff0dd', snow ? '#8aade6' : '#ffb694', 1.72)
 
   // Limit haze and the high-quality colour curve to our materials, not global shader chunks.
   function finish(vertexColors = true) {
@@ -50,7 +50,7 @@ export function daylight(snow: boolean, quality: Level) {
         vec3 ray = -vViewPosition * mat3(viewMatrix);
         float dist = length(ray);
         float height = max(0.,cameraPosition.y + ray.y * .6);
-        float dust = smoothstep(9.,61.,dist) * exp(-height * .073);
+        float dust = smoothstep(8.,56.,dist) * (.38 + .48*exp(-height*.079)) + .14*smoothstep(45.,105.,dist);
         float sunward = pow(max(0.,dot(ray/dist,toward)),6.);
         vec3 mist = air + vec3(.32,.25,.15)*sunward;
         ${quality === 2 ? `outgoingLight *= .95 + .11 * smoothstep(.06,.65,outgoingLight);

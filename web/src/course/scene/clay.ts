@@ -62,13 +62,13 @@ export class Clay {
   add(g: T.BufferGeometry, color: string, xyz: XYZ, rotation: XYZ = [0, 0, 0]) {
     const m = new T.Matrix4().makeRotationFromEuler(new T.Euler(...rotation, 'ZYX'))
     g.applyMatrix4(m.setPosition(...xyz).premultiply(this.base))
-    const { position, normal } = g.attributes
+    const { position, normal, color: tint } = g.attributes
     const c = new T.Color(color), offset = this.positions.length / 3
     for (let i = 0; i < position.count; i++) {
       this.positions.push(position.getX(i), position.getY(i), position.getZ(i))
       this.normals.push(normal.getX(i), normal.getY(i), normal.getZ(i))
       const shade = .92 + .08 * normal.getZ(i)
-      this.colors.push(c.r * shade, c.g * shade, c.b * shade)
+      this.colors.push(c.r * shade * (tint?.getX(i) ?? 1), c.g * shade * (tint?.getY(i) ?? 1), c.b * shade * (tint?.getZ(i) ?? 1))
     }
     for (let i = 0; i < (g.index?.count ?? position.count); i++)
       this.indices.push(offset + (g.index?.getX(i) ?? i))

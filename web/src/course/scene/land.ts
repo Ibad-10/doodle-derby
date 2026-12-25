@@ -3,6 +3,7 @@ import type { Road } from '../course.js'
 import type { Level } from './follow'
 import { Clay, cream, gold, ink, random, red } from './clay'
 import type { Contact } from './hazards'
+import type { Library } from './models'
 import { busy, verge } from './place'
 
 function cactus(k: Clay, h: number, rand: () => number) {
@@ -56,41 +57,74 @@ function lizard(k: Clay) {
   k.box(red, [-.84, 0, 1.06], [.31, .06, .04])
 }
 
-export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
+// A folded skyline, with a broken snowline or ledges in the sandstone.
+function ridge(k: Clay, snow: boolean, rand: () => number) {
+  const count = k.low ? 48 : 88
+  const colors = (snow ? ['#617ea4','#799ac1','#e6f2ff','#ffffff'] :
+    ['#9e4b49','#ae5340','#e88855','#b9543e','#d66b42','#ffad6b']).map(c => new T.Color(c))
+  const n = colors.length, start = k.positions.length / 3
+  for (let i = 0; i < count; i++) {
+    const a = i * Math.PI * 2 / count
+    const radius = 91 + 9*rand()
+    const h = snow ? 11 + 15*rand() + 5*Math.cos(7*a) : 8 + 6*Math.cos(5*a) + 2*Math.floor(3*rand())
+    const line = h*(.52+.23*rand())
+    const heights = snow ? [-5,line,line+1.3,h] : [-5,h*.45,h*.49,h*.59,h-.7,h]
+    for (const [j,c] of colors.entries()) {
+      const d = radius + (snow ? heights[j]*.65 : [0,4,4,5,6,5][j])
+      const t = a + (snow && j === n-1 ? .039 : 0)
+      k.positions.push(d*Math.cos(t),d*Math.sin(t),heights[j])
+      k.colors.push(c.r,c.g,c.b)
+      if (j === n-1) continue
+      const b = start+i*n+j, next = start+((i+1)%count)*n+j
+      k.indices.push(b,b+1,next,next,b+1,next+1)
+    }
+  }
+  const g = k.geometry()
+  g.deleteAttribute('normal')
+  g.computeVertexNormals()
+  return g
+}
+
+function dune(k: Clay, snow: boolean, height: number, color: string) {
+  const shape = new T.SphereGeometry(1, k.low ? 6 : 10, k.low ? 3 : 5, 0, Math.PI*2, 0, Math.PI/2)
+  shape.rotateX(Math.PI/2)
+  const p = shape.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    p.setXYZ(i, x*8, y*7.8 + (snow ? .9 : 2.9)*z*z, height*z*(1-.41*x*x) + .94*x)
+  }
+  shape.computeVertexNormals()
+  k.add(shape, color, [0,0,0])
+}
+
+export function land(r: Road, snow: boolean, quality: Level, mat: T.Material, models?: Library) {
   const rand = random(121), w = r.width / 2
   const group = new T.Group()
   const distant = new Clay(!quality)
   const mid = r.at(r.length / 2), floorZ = Math.min(...r.points.map(p => p.z)) - 3
   distant.box(snow ? '#cce4fa' : '#eb8743', [mid.x, mid.y, floorZ - 1], [330, 330, 2])
-  const peaks = quality ? 28 : 16
+  const peaks = quality ? 12 : 8
   for (let i = 0; i < peaks; i++) {
     const a = i * Math.PI * 2 / peaks, x = 96 * Math.cos(a), y = 96 * Math.sin(a)
     distant.base.setPosition(mid.x, mid.y, floorZ + 3)
-    const h = snow ? 13 + rand() * 14 : 7 + rand() * 9
-    if (snow) {
-      distant.tube('#7797ba', [x, y, h / 2 - 4], 16, .5, h, undefined, 6)
-      distant.tube('#f4fdff', [x, y, h * .8 - 4], 9.3, .6, h * .62, [0, .13, a], 6)
-    } else {
-      distant.tube('#b0432c', [x, y, h / 2 - 4], 15, 10, h, undefined, 7)
-      distant.tube('#fb9150', [x, y, h - 4], 10.6, 10.2, 1.7, undefined, 7)
-    }
     if (i % 2 === 0) {
-      const z = 9 + rand() * 8
+      const z = 16 + rand() * 8
       for (let j = -1; j <= 1; j++)
         distant.ball(snow ? '#ffffff' : '#fff1d9', [x * .89, y * .84 + j * 5, z + rand()], [6, 6, 2.8 - Math.abs(j)], undefined, 6)
     }
   }
-  group.add(new T.Mesh(distant.geometry(), mat))
+  distant.add(ridge(new Clay(!quality), snow, rand), '#ffffff', [0,0,0])
   // Stay inside the tightest bend radius. Drop a skirt to the valley floor.
   const ground = new Clay()
-  const soil = new T.Color(snow ? '#e3f6ff' : '#ffad52')
+  const soil = new T.Color(snow ? '#d1e8ff' : '#f4ae65')
   for (const sign of [-1, 1]) {
     for (let s = -16; s <= r.length + 16; s++) {
       for (const [j, d] of [-.1, 4.46, 4.52].entries()) {
         const p = r.at(s, sign * (w + d))
         const n = ground.positions.length / 3
         ground.positions.push(p.x, p.y, j === 2 ? floorZ : p.z - .05)
-        ground.colors.push(soil.r, soil.g, soil.b)
+        const shade = j === 2 ? .51 : .94 + .06*Math.sin(s*.78+sign*j)
+        ground.colors.push(soil.r*shade, soil.g*shade, soil.b*shade)
         if (j && s > -16) {
           const face = [n - 4, n - 1, n, n - 4, n, n - 3]
           ground.indices.push(...(sign > 0 ? face : face.reverse()))
@@ -101,12 +135,26 @@ export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
   const g = ground.geometry()
   g.deleteAttribute('normal')
   g.computeVertexNormals()
-  const floor = new T.Mesh(g, mat)
+  distant.base.identity()
+  distant.add(g, '#ffffff', [0,0,0])
+  const floor = new T.Mesh(distant.geometry(), mat)
   floor.receiveShadow = true
   group.add(floor)
-  const sections: { mesh: T.Mesh; s: number; roots: [number, number, number][] }[] = []
+  const sections: { start: number; end: number; s: number; roots: [number, number, number][] }[] = []
+  const batches = new Map<string,T.InstancedMesh>()
+  const sites: { s: number; name: string; matrix: T.Matrix4; tint: T.Color; sphere: T.Sphere }[] = []
+  const k = new Clay(!quality)
+  function plant(name: string, s: number, side: number, scale: number, height: number, z = -.14) {
+    const p = r.at(s, side), turn = p.yaw + (rand()-.5)*1.44
+    const matrix = new T.Matrix4().makeRotationZ(turn).scale(new T.Vector3(scale,scale,height)).setPosition(p.x,p.y,p.z+z)
+    const tint = new T.Color().setRGB(.79+rand()*.3,.86+rand()*.18,.79+rand()*.24)
+    if (snow && name === 'Shale') tint.multiply(new T.Color().setRGB(.47,1.28,3.05))
+    const sphere = new T.Sphere(new T.Vector3(p.x,p.z+height*1.6,-p.y),height*2.6)
+    sites.push({ name, s, matrix, tint, sphere })
+  }
+  let species = 0
   for (let start = -10; start < r.length + 10; start += 15) {
-    const k = new Clay(!quality)
+    const first = k.indices.length
     const roots: [number, number, number][] = []
     for (const sign of [-1, 1]) {
       for (let i = 0; i < 3; i++) {
@@ -119,16 +167,15 @@ export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
           k.at(r, s, sideFar, -3, rand())
           if (snow) {
             const height = .65 * h
-            k.ball('#dff7ff', [0, 0, 0], [8.2, 8.2, height])
-            k.at(r, s, sideFar, height - 3.4)
-            if (i !== 1 && quality) pine(k, h * .79)
+            dune(k, true, height, '#c7def8')
+            if (models?.Pine && i !== 1 && quality) plant('Pine',s,sideFar,1.3,1.46,height-3.68)
           } else {
-            k.ball('#ffa443', [0, 0, 0], [9, 8, 4 + rand() * 1.8])
+            dune(k, false, 4.7+rand()*2, i % 2 ? '#fbb965' : '#f5a65a')
             k.at(r, s, sideFar + sign * 5, -4)
             if (i !== 1 && verge(r, s, sideFar + sign * 5, 8)) {
-              k.tube('#b44730', [0, 0, h * .5], 7, 5.3, h, undefined, 8)
-              k.tube('#e7753e', [0, 0, h * .66], 6.14, 6, .72, undefined, 8)
-              k.tube('#ff934e', [0, 0, h], 5.68, 5.62, .87, undefined, 8)
+              k.tube('#a64938', [0, 0, h * .5], 7, 5.3, h, undefined, 8)
+              k.tube('#d67647', [0, 0, h * .66], 6.14, 6, .72, undefined, 8)
+              k.tube('#f39a5f', [0, 0, h], 5.68, 5.35, .87, undefined, 8)
             }
           }
         }
@@ -137,6 +184,14 @@ export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
         if (!verge(r, s, side, 2.3)) continue
         k.at(r, s, side, -.19, rand() * 1.6 - .8)
         roots.push([s, side, snow ? 3.7 : 2.45])
+        if (models?.Shale) {
+          const name = snow ? 'Pine' : ['Saguaro','Cluster','Barrel'][species++ % 3]
+          plant(name,s,side,.79+rand()*.34,.82+rand()*.56)
+          const size = .47+rand()*.51
+          if (verge(r,s-1.13,side+sign*.38,1.04))
+            plant('Shale',s-1.13,side+sign*.38,size,size*(.57+rand()*.47))
+          continue
+        }
         if (snow) pine(k, 2.5 + rand() * 3.5)
         else if (i !== 2) cactus(k, 1.45 + rand() * 1.64, rand)
         for (let j = 0; j < Math.max(1, quality); j++) {
@@ -157,15 +212,47 @@ export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
       lizard(k)
       roots.push([11, w + 2, 3])
     }
-    const mesh = new T.Mesh(k.geometry(), mat)
-    group.add(mesh)
-    sections.push({ mesh, s: start + 7, roots })
+    sections.push({ start:first, end:k.indices.length, s:start+7, roots })
   }
-  return { group, update(s: number, contact: Contact) {
+  const middle = new T.Mesh(k.geometry(),mat)
+  group.add(middle)
+  for (const name of new Set(sites.map(site => site.name))) for (const suffix of quality ? ['', 'Low'] : ['Low']) {
+    const mesh = new T.InstancedMesh(models![name+suffix],mat,sites.length)
+    mesh.name = name+suffix
+    mesh.frustumCulled = false
+    mesh.receiveShadow = true
+    group.add(mesh)
+    batches.set(mesh.name,mesh)
+  }
+  const frustum = new T.Frustum(), projection = new T.Matrix4()
+  function arrange(s: number, camera?: T.Camera) {
+    if (camera) frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for (const mesh of batches.values()) mesh.count = 0
+    for (const site of sites) {
+      const ahead = site.s-s
+      if (camera && (ahead < -9 || ahead > 43 || !frustum.intersectsSphere(site.sphere))) continue
+      const mesh = batches.get(site.name + (!quality || camera && ahead > 14 ? 'Low' : ''))!
+      mesh.setColorAt(mesh.count,site.tint)
+      mesh.setMatrixAt(mesh.count++,site.matrix)
+    }
+    for (const mesh of batches.values()) {
+      mesh.visible = mesh.count > 0
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    }
+  }
+  arrange(0)
+  return { group, floor, update(s: number, contact: Contact, camera?: T.Camera) {
+    arrange(s,camera)
+    let first = Infinity, last = 0
     for (const section of sections) {
       const dx = section.s - s
-      section.mesh.visible = dx < [34, 41, 48][quality] && dx > -16
-      if (section.mesh.visible) for (const [s, side, size] of section.roots) contact(s, side, size, size)
+      if (dx >= [34, 41, 48][quality] || dx <= -16) continue
+      first = Math.min(first,section.start)
+      last = section.end
+      for (const [s, side, size] of section.roots) contact(s, side, size, size)
     }
+    middle.visible = last > first
+    if (middle.visible) middle.geometry.setDrawRange(first,last-first)
   } }
 }

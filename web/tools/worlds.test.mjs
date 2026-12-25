@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { registerHooks } from 'node:module'
 import test from 'node:test'
 import * as T from 'three'
@@ -71,8 +72,12 @@ test('every toy follows the physics, fills its part and stays within 10 cm', asy
 test('road and run-out clear of land and fans on 40 seeds per world', async () => {
   const { land } = await import('../src/course/scene/land.ts')
   const { spectators } = await import('../src/course/scene/festival.ts')
+  const { decode } = await import('../src/course/scene/models.ts')
+  const data = await readFile(new URL('../public/assets/ground/verge.glb', import.meta.url))
+  const library = await decode(data.buffer.slice(data.byteOffset, data.byteOffset + data.length))
   for (const id of Object.keys(COURSES)) for (let seed = 1; seed <= 40; seed++) {
-    const r = road(mix(id, seed)), hills = land(r, id === 'mountain', 2, new T.MeshBasicMaterial())
+    const r = road(mix(id, seed)), hills = land(r, id === 'mountain', 2, new T.MeshBasicMaterial(), library)
+    assert.ok(hills.group.children.some(m => m.isInstancedMesh && m.count), 'no roadside instances')
     const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, 0, -1))
     const samples = Array.from({ length: (r.length + 28) * 2 + 1 }, (_, i) => r.at(i / 2 - 14))
     function clear(x, y, radius) {
@@ -81,15 +86,23 @@ test('road and run-out clear of land and fans on 40 seeds per world', async () =
         assert.ok((x - p.x) ** 2 + (y - p.y) ** 2 >= (4.95 + radius) ** 2, `${id} ${seed}: ${x},${y}`)
       }
     }
-    for (const m of hills.group.children.slice(2)) {
+    for (const m of hills.group.children) {
+      if (m === hills.floor) continue
       const pos = m.geometry.attributes.position
-      for (let j = 0; j < pos.count; j += 5) clear(pos.getX(j), pos.getY(j), 0)
+      const matrix = new T.Matrix4(), v = new T.Vector3()
+      for (let i = 0; i < (m.isInstancedMesh ? m.count : 1); i++) {
+        if (m.isInstancedMesh) m.getMatrixAt(i, matrix)
+        for (let j = 0; j < pos.count; j += 5) {
+          v.fromBufferAttribute(pos, j).applyMatrix4(matrix)
+          clear(v.x, v.y, 0)
+        }
+      }
     }
     for (const fan of spectators(r)) {
       clear(fan.p.x, fan.p.y, fan.size * .55)
       assert.ok(Math.abs(fan.p.z - r.at(fan.s).z) < .01)
       ray.ray.origin.set(fan.p.x, fan.p.y, fan.p.z + 1)
-      const ground = ray.intersectObject(hills.group.children[1])[0]
+      const ground = ray.intersectObject(hills.floor)[0]
       assert.ok(ground && Math.abs(ground.distance - 1.05) < .05, `${id} ${seed} unsupported verge`)
     }
   }
