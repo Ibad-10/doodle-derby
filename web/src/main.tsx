@@ -24,6 +24,8 @@ const Draw = lazy(async () => ({ default: (await import('./Draw')).Draw }))
 const Riddle = lazy(async () => ({ default: (await import('./Draw')).Riddle }))
 const Valley = lazy(async () => ({ default: (await import('./Valley')).Valley }))
 const Party = lazy(() => import('./party/Party'))
+const GuessGame = lazy(async () => ({ default: (await import('./guess/GuessGame')).GuessGame }))
+const Credits = lazy(async () => ({ default: (await import('./Credits')).Credits }))
 const SoloTouch = lazy(async () => ({ default: (await import('./Controls')).SoloTouch }))
 const loadDerby = () => import('./Derby')
 const Workshop = lazy(async () => ({ default: (await loadDerby()).Workshop }))
@@ -179,6 +181,14 @@ function App() {
     fallback(!api)
     show('riddle')
   }
+  // These two bring their own background, sound button and way home.
+  if (page === 'guess' || page === 'credits') return (
+    <Recovery fallback={<section className="paper"><p>This page could not load.</p><button onClick={() => location.reload()}>Reload game</button></section>}>
+      <Suspense fallback={null}>
+        {page === 'guess' ? <GuessGame onExit={goHome} onRace={play}/> : <Credits onBack={goHome}/>}
+      </Suspense>
+    </Recovery>
+  )
   return (
     <div
       className={'stage page-' + page}
@@ -226,7 +236,7 @@ function App() {
       {page === 'title' && !shelf && (
         <Title play={play} world={stageWorld} help={() => explain(true)}
           invite={scene === 'join' ? '' : query.get('room')}
-          enter={(scene,name,code) => { setRoom({scene,name,code}); show('party') }}/>)}
+          enter={(scene,name,code) => { if (scene === 'guess') return show('guess'); setRoom({scene,name,code}); show('party') }}/>)}
       {help && (
         <div className="veil">
           <section className="paper">
@@ -235,6 +245,7 @@ function App() {
             <p>Playing with friends? Guess their drawings while the racers train.</p>
             <p>Drag on the left to steer. On a keyboard, hold W to run and use A and D to steer.</p>
             <button onClick={() => explain(false)}>Got it</button>
+            <button className="link" onClick={() => { explain(false); show('credits') }}>Credits</button>
           </section>
         </div>
       )}
