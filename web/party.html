@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="/favicon.svg" />
+    <title>Party screens</title>
+  </head>
+  <body style="margin:0">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <script type="module">
+      import { scenes } from '/src/party/fake.ts'
+      const query = new URLSearchParams(location.search)
+      if (!query.has('clean')) {
+        const menu = document.createElement('select')
+        menu.setAttribute('aria-label', 'Preview state')
+        for (const scene of scenes) menu.add(new Option(scene, scene))
+        for (let n = 1; n <= 5; n++) menu.add(new Option(`podium for ${n}`, `podium-${n}`))
+        menu.value = query.get('scene') || 'title'
+        menu.style.cssText = 'position:fixed;z-index:999;left:54px;top:5px;width:108px;height:44px;background:#fff4da;color:#105247;border-radius:12px;font:15px Lilita'
+        menu.onchange = () => location.search = `?scene=${menu.value}`
+        document.body.append(menu)
+      }
+    </script>
+  </body>
+</html>
