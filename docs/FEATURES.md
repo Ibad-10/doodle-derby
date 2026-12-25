@@ -39,7 +39,7 @@ Status: `todo`, `designing`, `building`, `built` (its own tests pass), `done` (t
 | ID | Feature | Status |
 |---|---|---|
 | N1 | Emoji reactions | built |
-| N2 | Photo-finish replay of the last 3 seconds | brief written (agents/replay) |
+| N2 | Photo-finish replay of the last 3 seconds | built: three seconds in slow motion, then the photo |
 | N3 | Daily riddle | built: the same riddle and road for everybody each day |
 | N4 | Weekly leaderboards and best guessers | daily top ten and the week's winners built, needs the new helper online; best guessers todo |
 | N5 | Doodle gallery, once there is moderation | todo |

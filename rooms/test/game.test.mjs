@@ -1167,5 +1167,6 @@ test('rude names and guesses are never passed on, and no doodle word is called r
   const t = friends(2)
   assert.equal(t.join('sh1t').error, 'name')
   const me = t.game.s.people[0]
+  const began = performance.now(); rude('.'.repeat(38) + 'aa'); assert.ok(performance.now() - began < 100, 'a line of dots must not hold up the room')
   assert.equal(t.join('fuck', me.token).person.name, me.name, 'coming back with a rude name keeps the old one')
 })

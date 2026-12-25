@@ -467,7 +467,7 @@ export default function Race({ course, day, room, ...props }: Props) {
   const [ready, start] = useState(!!room)
   const begin = useRef(() => start(true)).current
   const world = useContext(CourseWorld)
-  const [picked] = useState(() => course ?? chooseCourse(day ? new URLSearchParams({ seed: `${day}` }) : query, world ?? worldFor(props.team[0].race.meta.track)))
+  const [picked] = useState(() => course ?? chooseCourse(day ? new URLSearchParams({ seed: `${day}` }) : query, (day ? undefined : world) ?? worldFor(props.team[0].race.meta.track))) // nothing in the address changes the race of the day
   const road = useMemo(() => lay(picked), [picked])
   return <Heat {...props} room={room} road={road} seed={picked.seed ?? 1} ready={ready} begin={begin} restart={restart} key={n} />
 }

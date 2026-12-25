@@ -79,7 +79,7 @@ function InRoom({ client, home, opened, ask, retry }: {
   useEffect(() => setFeed([]), [drawing, room?.phase])
 
   if (status === 'over') return <Notice text={error && problems[error] || offline} home={home}
-    retry={error === 'full' || error === 'no-room' || error === 'version' ? undefined : retry}/>
+    retry={error === 'full' || error === 'no-room' || error === 'version' ? undefined : error === 'name' ? ask : retry}/>
   if (!room || !you) return <Notice text={error ? offline : ['Opening the room…', '']} home={home}/>
   const react = (emoji: string) => client.send({ t: 'react', emoji })
   const guess = (text: string) => { typed.current = text; client.send({ t: 'guess', text }) }

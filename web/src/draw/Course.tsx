@@ -4,7 +4,7 @@ import { GROUND, RIDDLES, TURNS, worldFor } from '../../../shared/worlds'
 // The three clues of each course are the same three places in its world's list, so a shuffle always changes the clue.
 export function clue(course: Course) {
   const list = RIDDLES[worldFor(course.track)], i = course.texts?.indexOf(course.text) ?? -1, at = TURNS.indexOf(course.id)
-  if (list.includes(course.text)) return course.text // a room sends its own
+  if (Object.values(RIDDLES).some((lines) => lines.includes(course.text))) return course.text // a room sends its own, maybe before its track is known
   return i < 0 || at < 0 ? list.at(-1)! : list[(at >> 1) * 3 + i % 3]
 }
 
