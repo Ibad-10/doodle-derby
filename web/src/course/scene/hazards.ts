@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { PARTS, pose, type Kind, type Road } from '../course.js'
-import { Clay, cream, gold, ink, red, type Model } from './clay'
+import { Clay, gold, ink, red, type Model } from './clay'
 import type { Level } from './follow'
 import { locate } from './place'
 import { pots } from './pots'
@@ -23,14 +23,6 @@ export function hazards(r: Road, finish: () => T.MeshPhongMaterial, level: Level
   const group = new T.Group()
   const supports = new Clay(!level)
   const matrix = new T.Matrix4(), rotation = new T.Quaternion()
-  const warning = new Clay()
-  for (const d of [-1, 1]) {
-    warning.box(ink, [0, 0, 0], [.98, .22, .014], 0, [0, 0, d * .78])
-    warning.box(cream, [0, 0, .01], [.84, .115, .016], 0, [0, 0, d * .78])
-  }
-  const marks = new T.InstancedMesh(warning.geometry(), finish(), r.obstacles.length * 4)
-  marks.frustumCulled = false
-  group.add(marks)
   const obstacles = r.obstacles.map(o => {
     const { kind, s } = o
     const offset = o.side ?? 0
@@ -82,24 +74,10 @@ export function hazards(r: Road, finish: () => T.MeshPhongMaterial, level: Level
     return { o, parts, down: o.parts.map(() => false) }
   })
   if (supports.indices.length) group.add(new T.Mesh(supports.geometry(), finish()))
-  function update(time: number, eye: T.Vector3, dir: T.Vector3, contact: Contact, impact?: (s: number, side: number) => void,
-    runner = -Infinity, speed = 2.5) {
+  function update(time: number, eye: T.Vector3, dir: T.Vector3, contact: Contact, impact?: (s: number, side: number) => void) {
     const far = level ? 33 : 23
-    marks.count = 0
     for (const { o, parts, down } of obstacles) {
       const positions = pose(o, time)
-      // Mark only low, harmful parts at estimated arrival. Keep the launch lane clear.
-      const eta = (o.s - runner) / speed
-      if (eta > .2 && eta <= 2.5 && o.parts[0].role !== 'launch') {
-        for (const [i, { position: [x, y, z] }] of pose(o, time + eta).entries()) {
-          const part = o.parts[i]
-          if (part.role === 'show') continue
-          const { s, side } = locate(r, x, y), p = r.at(s, side)
-          if (Math.abs(side) > r.width / 2 || z - p.z > 1.85 || z < p.z - .9) continue
-          matrix.makeRotationFromEuler(new T.Euler(0, -Math.atan(p.slope), p.yaw, 'ZYX'))
-          marks.setMatrixAt(marks.count++, matrix.setPosition(x, y, p.z + .052))
-        }
-      }
       for (const { mesh, ids, feet } of parts) {
         let depth = -Infinity
         mesh.count = 0
@@ -148,7 +126,6 @@ export function hazards(r: Road, finish: () => T.MeshPhongMaterial, level: Level
         material.depthWrite = fade === 1
       }
     }
-    marks.instanceMatrix.needsUpdate = true
   }
   return { group, update }
 }

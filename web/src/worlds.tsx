@@ -3,21 +3,37 @@ import { createRoot } from 'react-dom/client'
 import { Canvas, useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import { title } from './game'
-import { COURSES, road, STARTS, type Road } from './course/course.js'
+import { COURSES, gap, pose, road, STARTS, type Road } from './course/course.js'
 import { mix } from './course/mix.js'
-import { Scene, type Quality } from './course/scene'
+import { painted, Scene, type Quality } from './course/scene'
 import { Clay, cream, dispose, gold, half, red, teal } from './course/scene/clay'
 import { follow } from './course/scene/follow'
+import { daylight } from './course/scene/light'
+import { load, type Library } from './course/scene/models'
 
 document.title = `${title} | Course tour`
 
-// Scale references for the viewer only. The race supplies its own animals.
-function pack(level: Quality) {
+const runnersReady = load('runners').catch(() => undefined)
+
+// Tour-only copies baked from the four fixture skins. The race supplies its own animals.
+function pack(level: Quality, skins?: Library, snow = false) {
   const group = new T.Group()
   group.rotation.x = -half
-  const mat = new T.MeshPhongMaterial({ vertexColors: true, toneMapped: false })
+  const low = level === 0 || level === 'low'
+  const mat = daylight(snow, low ? 0 : 2).finish()
   for (const [i, color] of [teal, red, '#9651cd', '#5ca842', gold].entries()) {
-    const k = new Clay(level === 0 || level === 'low')
+    if (skins && i < 4) {
+      const g = skins[['camel','penguin','snake','spider'][i] + (low ? 'Low' : '')].clone()
+      g.computeBoundingBox()
+      const box = g.boundingBox!, centre = box.getCenter(new T.Vector3())
+      const size = box.getSize(new T.Vector3()), scale = 1.51 / Math.max(...size)
+      g.translate(-centre.x, -centre.y, -box.min.z).scale(scale, scale, scale)
+      const body = new T.Mesh(g, mat)
+      body.castShadow = true
+      group.add(body)
+      continue
+    }
+    const k = new Clay(low)
     k.ball(color, [0, 0, .53], [.46, .38, .46])
     k.ball(color, [.14, 0, .98], [.39, .44, .4])
     k.ball(cream, [-.43, 0, .46], [.14, .14, .14], undefined, 6)
@@ -36,14 +52,33 @@ function pack(level: Quality) {
   return group
 }
 
+function splash(r: Road, body: T.Object3D, s: number, time: number) {
+  const p = body.position
+  let hit = body.userData.hit
+  if (hit && (time < hit.time || time - hit.time >= 2.5 || Math.abs(s-hit.s) > 8)) hit = undefined
+  if (!hit) for (const o of r.obstacles) {
+    if (o.kind !== 'buckets' || Math.abs(o.s-s) > 1.1) continue
+    const poses = pose(o, time)
+    const i = o.parts.findIndex((part, j) => part.role === 'splash' && gap(part, poses[j], p.x, p.y, p.z+.22) <= .22)
+    if (i >= 0) hit = { time, s, i }
+  }
+  body.userData.hit = hit
+  painted(body, hit?.i ?? 0, hit ? 1 - (time-hit.time)/2.5 : 0)
+}
+
 function Tour({ r, quality, view, report }: {
   r: Road; quality: Quality; view: View; report: (text: string) => void
 }) {
-  const packRoot = useMemo(() => pack(quality), [quality])
+  const [skins, setSkins] = useState<Library>()
+  useEffect(() => { void runnersReady.then(setSkins) }, [])
+  const packRoot = useMemo(() => pack(quality, skins, r.course.id === 'mountain'), [quality, skins, r])
   const racers = useMemo(() => STARTS.map(side => ({ side, s: 0 })), [])
   const clock = useRef(0)
   const meter = useRef({ elapsed: 0, frames: 0 })
-  useEffect(() => () => dispose(packRoot), [packRoot])
+  useEffect(() => () => {
+    packRoot.children.forEach(body => painted(body, 0, 0))
+    dispose(packRoot)
+  }, [packRoot])
   useFrame(({ camera, size, gl }, dt) => {
     if (!(camera instanceof T.PerspectiveCamera)) return
     if (!view.paused) clock.current += Math.min(dt, .1)
@@ -64,6 +99,7 @@ function Tour({ r, quality, view, report }: {
       const body = packRoot.children[i]
       body.position.set(p.x, p.y, p.z + (view.running ? .095 * Math.abs(Math.sin(clock.current * 10 + i)) : 0))
       body.rotation.set(0, -Math.atan(p.slope), p.yaw, 'ZYX')
+      splash(r, body, runner.s, clock.current)
     }
     const m = meter.current
     const { calls, triangles } = gl.info.render

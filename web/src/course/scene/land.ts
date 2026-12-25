@@ -113,7 +113,9 @@ export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
         const s = start + i * 5 + rand() * 2
         const sideFar = sign * (w + 11.5 + rand() * 2)
         const h = 5 + rand() * 8
-        if (verge(r, s, sideFar, 10)) {
+        if (verge(r, s, sideFar, 10) && !r.obstacles.some(o =>
+          (o.kind === 'lift' || o.kind === 'zipper' || o.kind === 'snowball' || o.kind === 'boulder') &&
+          Math.abs(o.s-s) < (o.kind === 'snowball' || o.way === 'along' ? 21 : 10))) {
           k.at(r, s, sideFar, -3, rand())
           if (snow) {
             const height = .65 * h
@@ -130,7 +132,7 @@ export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
             }
           }
         }
-        if ((!quality && i === 2) || busy(r, s) || Math.abs(s - r.length) < 8 || Math.abs(s) < 5) continue
+        if ((!quality && i === 2) || busy(r, s, 3.6) || Math.abs(s - r.length) < 8 || Math.abs(s) < 5) continue
         const side = sign * (w + 2.7 + rand() * .52)
         if (!verge(r, s, side, 2.3)) continue
         k.at(r, s, side, -.19, rand() * 1.6 - .8)
@@ -146,7 +148,7 @@ export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
     }
     const house = start + 10, bank = start === 35 ? -9 : 9
     if (snow && [20, 35, 80].includes(start) && Math.abs(house - r.length) > 11 &&
-        !r.obstacles.some(o => Math.abs(o.s - house) < 5) && verge(r, house, bank, 3.48)) {
+        !busy(r, house, 5.5) && verge(r, house, bank, 3.48)) {
       k.at(r, house, bank, -.45, start === 35 ? -.4 : .4)
       lodge(k)
     }

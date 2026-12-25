@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Road } from '../course.js'
 import { Clay, cream, gold, half, ink, paint, random, red, teal } from './clay'
 import type { Contact } from './hazards'
+import type { Library } from './models'
 import { busy, verge } from './place'
 import type { Level } from './follow'
 
@@ -44,20 +45,20 @@ function paper() {
 }
 
 export function spectators(r: Road) {
-  const rand = random(164), people = []
-  const shortStand = busy(r, r.length - 4)
+  const rand = random(164)
+  const people: { s: number; side: number; sign: number; p: ReturnType<Road['at']>; row: number; size: number; phase: number }[] = []
   for (const sign of [-1, 1]) {
-    for (let i = 0; i < 11; i++) for (const row of [0, 1]) {
-      const s = r.length - 4.5 + i * 1.05 + .38 * row
-      const side = sign * (r.width / 2 + 1.44 + row * 1.31)
-      if ((shortStand && s < r.length) || !verge(r, s, side, .96) || busy(r, s)) continue
-      people.push({ s, side, sign, p: r.at(s, side), row, size: 1.18 + rand() * .55, phase: rand() * 6 })
+    for (let i = -3; i <= 5; i++) for (const row of [0, 1]) {
+      const s = r.length + i * 1.28 + .16 * row
+      const side = sign * (r.width / 2 + 1.74 + row * 1.35)
+      if (!verge(r, s, side, .81) || busy(r, s, 2.65)) continue
+      people.push({ s, side, sign, p: r.at(s, side), row, size: 1.14 + rand() * .22, phase: rand() * 6 })
     }
-    for (let s = -1; s < r.length - 9; s += 1.38) {
+    for (let s = -1; s < r.length - 9; s += 1.51) {
       if (s > 4 && (s + 3 * sign + 16) % 14 > 5 || busy(r, s)) continue
-      const side = sign * (r.width / 2 + 1.12 + rand() * .38)
-      if (verge(r, s, side, .96))
-        people.push({ s, side, sign, p: r.at(s, side), row: -1, size: 1.05 + rand() * .63, phase: rand() * 6 })
+      const side = sign * (r.width / 2 + 1.21 + rand() * .17), p = r.at(s, side)
+      if (verge(r, s, side, .91) && people.every(a => Math.hypot(a.p.x-p.x, a.p.y-p.y) > 1.34))
+        people.push({ s, side, sign, p, row: -1, size: 1.05 + rand() * .34, phase: rand() * 6 })
     }
   }
   return people
@@ -72,12 +73,22 @@ export function crossing(length: number) {
   }
 }
 
-export function festival(r: Road, snow: boolean, mat: T.Material, level: Level) {
+export function seating(r: Road, snow: boolean, level: Level) {
+  const seats = new Clay(!level)
+  for (const { s, side, sign, row } of spectators(r)) if (row >= 0) {
+    seats.at(r, s, side)
+    const z = .49 + .72 * row
+    seats.box(snow ? red : teal, [0, 0, z/2-.12], [1.275, 1.28, z+.12])
+    seats.box(cream, [0, 0, z-.053], [1.24, 1.23, .106], .044)
+    seats.box(ink, [0, sign*.54, z+.161], [1.06, .117, .458], .04)
+  }
+  return seats.geometry()
+}
+
+export function festival(r: Road, snow: boolean, mat: T.MeshPhongMaterial, level: Level, models?: Library) {
   const group = new T.Group(), arch = new Clay(!level), rand = random(44)
-  const stands = new Clay(!level)
   const accent = snow ? red : teal, w = r.width / 2
   arch.at(r, r.length)
-  stands.at(r, r.length)
   for (const d of [-1, 1]) {
     const y = (w + .56) * d
     arch.tube(accent, [0, y, 2.3], .46, .37, 5.15)
@@ -85,14 +96,8 @@ export function festival(r: Road, snow: boolean, mat: T.Material, level: Level) 
     arch.ball(gold, [0, y, 5], [.51, .51, .51])
     for (let i = 0; i < 4; i++) {
       const z = 1.95 + rand() * 2.2
-      arch.tube(ink, [i - 3, y + d * 3.23, z / 2], .015, .015, z, undefined, 4)
-      arch.ball([gold, red, teal, '#ff7585'][i], [i - 3, y + d * 3.23, z], [.51, .53, .71])
-    }
-    for (const row of [0, 1]) {
-      const side = d * (w + 1.44 + row * 1.31)
-      const trim = busy(r, r.length - 4) ? 4.7 : 0
-      stands.box(accent, [1 + trim / 2, side, row * .36], [12.3 - trim, 1.31, .85 + row * .72], .1)
-      stands.box(cream, [1 + trim / 2, side, .42 + row * .72], [12.4 - trim, 1.32, .12], .05)
+      arch.tube(ink, [i * 1.2, y + d * 3.6, z / 2], .015, .015, z, undefined, 4)
+      arch.ball([gold, red, teal, '#ff7585'][i], [i * 1.2, y + d * 3.6, z], [.51, .53, .71])
     }
   }
   arch.box(accent, [0, 0, 4.6], [.84, r.width + .47, 1.31], .29)
@@ -110,33 +115,47 @@ export function festival(r: Road, snow: boolean, mat: T.Material, level: Level) 
   const finish = new T.Mesh(arch.geometry(), mat.clone())
   finish.material.onBeforeCompile = mat.onBeforeCompile
   finish.material.customProgramCacheKey = mat.customProgramCacheKey
-  group.add(finish, new T.Mesh(stands.geometry(), mat))
+  group.add(finish, new T.Mesh(seating(r, snow, level), mat))
 
-  const print = new T.MeshBasicMaterial({ map: paper(), alphaTest: .4, side: T.DoubleSide, toneMapped: false })
   const people = spectators(r)
   const crowd = new T.Group()
-  const fans = Array.from({ length: 4 }, (_, j) => {
-    const g = new T.PlaneGeometry(1, 1)
-    const uv = g.attributes.uv
-    for (let i = 0; i < 4; i++) uv.setX(i, (j + uv.getX(i)) / 4)
-    const mesh = new T.InstancedMesh(g, print, Math.ceil(people.length / 4))
+  const frustum = new T.Frustum(), projection = new T.Matrix4(), bounds = new T.Sphere()
+  const clock = { value: 0 }, bounce = { value: 0 }
+  const fans = ['Paper', ...models ? ['Bear', 'Rabbit', 'Frog'] : []].map((name, j) => {
+    const g = j ? models![name] : new T.PlaneGeometry(1, 1)
+    const m = mat.clone()
+    if (!j) {
+      m.vertexColors = false
+      m.map = paper()
+      m.alphaTest = .4
+      m.side = T.DoubleSide
+    }
+    m.customProgramCacheKey = () => mat.customProgramCacheKey() + (j ? '-fans' : '-paper')
+    m.onBeforeCompile = (shader, renderer) => {
+      mat.onBeforeCompile(shader, renderer)
+      Object.assign(shader.uniforms, { clock, bounce })
+      shader.vertexShader = 'uniform float clock, bounce;\n' + shader.vertexShader
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          float wave = sin(clock + dot(instanceMatrix[3].xy, vec2(7.2,9.3)));
+          transformed.x += .07 * bounce * wave * ${j ? 'position.z' : '(position.y+.5)'};
+          transformed.${j ? 'z' : 'y'} += max(0.,wave) * bounce;`)
+      if (!j) shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+        vMapUv.x = (vMapUv.x + mod(float(gl_InstanceID),4.)) * .25;`)
+    }
+    const mesh = new T.InstancedMesh(g, m, people.length)
+    mesh.name = name
+    mesh.receiveShadow = true
     mesh.frustumCulled = false
     crowd.add(mesh)
     return mesh
   })
   const dummy = new T.Object3D()
-  const flag = new Clay()
-  flag.box(ink, [0, .5, 0], [.034, .87, .034])
-  flag.box(red, [.21, .81, 0], [.45, .31, .044])
-  flag.box(cream, [.21, .81, 0], [.1, .32, .05])
-  const flags = new T.InstancedMesh(flag.geometry(), mat, Math.ceil(people.length / 5))
-  flags.frustumCulled = false
   const tape = new Clay()
   tape.box(red, [0, 0, 0], [.043, 1, .23])
   for (const d of [-1, 1]) tape.box(cream, [0, 0, d * .076], [.053, 1, .026])
   const ribbon = new T.InstancedMesh(tape.geometry(), mat, 2)
   ribbon.frustumCulled = false
-  group.add(crowd, flags, ribbon)
+  group.add(crowd, ribbon)
   const flakes = new T.InstancedMesh(new T.PlaneGeometry(.14, .26),
     new T.MeshBasicMaterial({ side: T.DoubleSide, toneMapped: false }), 88)
   flakes.frustumCulled = false
@@ -144,7 +163,7 @@ export function festival(r: Road, snow: boolean, mat: T.Material, level: Level) 
   group.add(flakes)
   const line = r.at(r.length)
   let last = 0, shout = -Infinity
-  return { group, update(lead: number, time: number, contact: Contact, age: number, cheer: number, still: boolean, view: number) {
+  return { group, update(lead: number, time: number, contact: Contact, age: number, cheer: number, still: boolean, view: number, camera: T.Camera) {
     if (cheer > last) shout = time
     last = cheer
     const noise = !still && (time >= shout && time - shout < 1.35 || age >= 0 && age < 2.4)
@@ -179,28 +198,25 @@ export function festival(r: Road, snow: boolean, mat: T.Material, level: Level) 
       }
       flakes.instanceMatrix.needsUpdate = true
     }
-    flags.count = 0
+    clock.value = time * (noise ? 11 : 5)
+    bounce.value = still ? 0 : noise ? .36 : .063
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     for (const m of fans) m.count = 0
-    for (const [i, { p, size, s, side, sign, row, phase }] of people.entries()) {
-      if (Math.abs(s - view) > 29) continue
+    for (const [i, { p, size, s, side, sign, row }] of people.entries()) {
+      if (s - view > 29 || s - view < -2) continue
+      const floor = p.z + (row < 0 ? -.05 : .49 + row * .72)
+      bounds.center.set(p.x, floor + .62 * size, -p.y)
+      bounds.radius = size * .89
+      if (!frustum.intersectsSphere(bounds)) continue
       if (row < 0) contact(s, side, 1.51, 1.08)
-      const wave = still ? 0 : Math.sin(time * (noise ? 11 : 5) + phase)
-      const hop = Math.max(0, wave) * (noise ? .65 : Math.abs(s - lead) < 6 ? .21 : 0)
-      const yaw = p.yaw + sign * T.MathUtils.clamp(Math.atan2(lead - s, Math.abs(side)), -1.1, .6)
-      dummy.position.set(p.x, p.y, p.z + size * .49 + hop + (row < 0 ? -.05 : .48 + row * .72))
-      dummy.rotation.set(half, .14 * wave, yaw + (sign < 0 ? Math.PI : 0), 'ZYX')
+      const j = models && s - view < (level ? 14 : 8) ? 1 + i % 3 : 0
+      const yaw = p.yaw + sign * T.MathUtils.clamp(Math.atan2(lead - s, Math.abs(side)), -.78, .6)
+      dummy.position.set(p.x, p.y, floor + (j ? 0 : size * .49))
+      dummy.rotation.set(j ? 0 : half, 0, yaw + (sign < 0 ? Math.PI : 0), 'ZYX')
       dummy.scale.setScalar(size)
       dummy.updateMatrix()
-      const j = i % 4
       fans[j].setMatrixAt(fans[j].count++, dummy.matrix)
-      if (i % 5 === 0) {
-        dummy.translateX(size * .34)
-        dummy.rotateZ(.43 * wave)
-        dummy.updateMatrix()
-        flags.setMatrixAt(flags.count++, dummy.matrix)
-      }
     }
-    flags.instanceMatrix.needsUpdate = true
     for (const m of fans) m.instanceMatrix.needsUpdate = true
   } }
 }

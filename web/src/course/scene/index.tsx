@@ -8,9 +8,13 @@ import { pace, type Level } from './follow'
 import { hazards } from './hazards'
 import { land } from './land'
 import { daylight } from './light'
+import { toysReady, type Library } from './models'
 import { locate } from './place'
+import { rig } from './rig'
 import { deck } from './road'
 import { trails, type Runner } from './trails'
+
+export { painted } from './paint'
 
 export type Quality = Level | 'low' | 'medium' | 'high' | 'auto'
 type Props = {
@@ -21,7 +25,7 @@ type Props = {
   cheer?: number
 }
 
-function build(r: Road, level: Level, tick = crossing(r.length)) {
+function build(r: Road, level: Level, tick = crossing(r.length), models?: Library) {
   const snow = r.course.id === 'mountain'
   const root = new T.Group(), world = new T.Group()
   world.rotation.x = -half
@@ -29,14 +33,13 @@ function build(r: Road, level: Level, tick = crossing(r.length)) {
   const mat = lights.finish()
   const { road, edges } = deck(r, snow, lights.finish(false), !level)
   const hills = land(r, snow, level, mat)
-  const obstacles = hazards(r, lights.finish, level)
-  const fans = festival(r, snow, mat, level)
+  const obstacles = models ? rig(r, lights.finish, level, models) : hazards(r, lights.finish, level)
+  const fans = festival(r, snow, mat, level, models)
   const fx = trails(r, snow, level, mat)
   root.add(world, lights.sky, lights.fill, lights.light, lights.light.target)
   world.add(road, new T.Mesh(edges, mat), hills.group, obstacles.group, fans.group, fx.group)
   const focus = new T.Vector3(), direction = new T.Vector3()
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-  let lastS = 0, lastT = 0, speed = 2.5
   function update(camera: T.Camera, time: number, racers: readonly Runner[], cheer = 0) {
     const eye = camera.position
     camera.getWorldDirection(direction)
@@ -48,14 +51,8 @@ function build(r: Road, level: Level, tick = crossing(r.length)) {
     const lead = fx.update(racers, time, reduced.matches, eye, cheer)
     const view = locate(r, eye.x, -eye.z).s
     hills.update(view, fx.contact)
-    const runner = racers[0]?.s ?? (racers.length ? locate(r, racers[0].x ?? 0, racers[0].y ?? 0).s : view + 5.4)
-    const dt = time - lastT
-    if (dt > 0 && dt < .3 && Math.abs(runner - lastS) < 1)
-      speed = T.MathUtils.damp(speed, T.MathUtils.clamp((runner - lastS) / dt, 1, 6), 5, dt)
-    lastS = runner
-    lastT = time
-    obstacles.update(time, eye, direction, fx.contact, reduced.matches ? undefined : fx.impact, runner, speed)
-    fans.update(Number.isFinite(lead) ? lead : view, time, fx.contact, tick(lead, time), cheer, reduced.matches, view)
+    obstacles.update(time, eye, direction, fx.contact, reduced.matches ? undefined : fx.impact, reduced.matches)
+    fans.update(Number.isFinite(lead) ? lead : view, time, fx.contact, tick(lead, time), cheer, reduced.matches, view, camera)
   }
   return { root, update }
 }
@@ -67,7 +64,9 @@ export function Scene({ road, time, racers, quality, cheer }: Props) {
   const level = typeof quality === 'number' ? quality :
     { low: 0, medium: 1, high: 2, auto: automatic }[quality] as Level
   const tick = useMemo(() => crossing(road.length), [road])
-  const scene = useMemo(() => build(road, level, tick), [road, level, tick])
+  const [models, setModels] = useState<Library>()
+  useEffect(() => { void toysReady.then(setModels) }, [])
+  const scene = useMemo(() => build(road, level, tick, models), [road, level, tick, models])
   useEffect(() => () => dispose(scene.root), [scene])
   useFrame(({ camera }, dt) => {
     scene.update(camera, typeof time === 'number' ? time : time.current, racers, cheer)

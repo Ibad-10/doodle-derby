@@ -1,8 +1,17 @@
 # Course art
 
-The two worlds use the project's track sketches as references. The scene builds
-the meshes and paints the textures locally. It downloads no models, textures or
-skies. The free kits listed in the track research are not bundled.
+The two worlds use the project's track sketches as references. The original
+Blender models in `art/blender/` ship as `web/public/assets/toys/course.glb`.
+The game draws the older shapes below while that file loads. No third-party
+models, textures or skies are bundled with the course.
+
+| Blender source | Original models |
+| --- | --- |
+| `cart.py`, `buckets.py`, `plough.py` | Land yacht and sail, hooked paint tins and liquid, sliding plough and hinge |
+| `boots.py`, `lift.py`, `logs.py`, `zipper.py` | Spring boots, gondola and luggage, swinging logs, cracked ice floes |
+| `pots.py`, `beetle.py`, `geyser.py`, `snowball.py`, `boulder.py` | Terracotta pots, spotted beetle, rocky vents, rolling snow and rock |
+| `rabbit.py`, `bear.py`, `frog.py` | Seated clay spectators |
+| `runners.py` | Tour-only copies of the project's camel, penguin, spider and snake in `web/public/fixtures/skins/`, simplified and vertex-painted in `runners.glb` |
 
 | Source in `web/src/course/scene/` | Original assets |
 | --- | --- |
@@ -21,11 +30,11 @@ skies. The free kits listed in the track research are not bundled.
 | `zipper.ts` | Ice jaws |
 | `plough.ts` | Twin striped snow blades |
 | `snowball.ts` | Rolling snowman with earmuffs and scarf |
-| `hazards.ts` | Crossbars, towers, posts, cables and arrival marks |
+| `hazards.ts`, `rig.ts`, `paint.ts` | Crossbars, towers, joints, moving parts, splashes and paint drips |
 | `trails.ts` | Footprints, powder, dust, drifting snow, contact shading and tumbleweed |
-| `festival.ts` | Paper bear, rabbit, mouse and red panda fans, flags, stands, finish arch, medal, balloons, ribbon and confetti |
+| `festival.ts` | Distant paper fans, seats, finish arch, medal, balloons, ribbon and confetti |
 
-The tour in `web/src/worlds.tsx` uses original rabbit and bear scale models
+The tour in `web/src/worlds.tsx` also uses original rabbit and bear scale models
 and the game's existing Lilita One font. The font licence is in
 `web/public/assets/lilitaone-OFL.txt`.
 
