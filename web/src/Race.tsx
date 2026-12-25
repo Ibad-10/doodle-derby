@@ -340,15 +340,18 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin }: Omit
     }
   }, [input, restart])
   const racing = hud && off
+  // Kept as one element: whenever a Canvas renders again it puts its dpr back, and the buttons do that ten times a second.
+  const picture = useMemo(() => session && (
+    <Canvas dpr={1} camera={{ fov: 60, far: 240 }} shadows={{ type: PCFShadowMap }} gl={{ antialias: true, powerPreference: 'high-performance' }}
+      onCreated={({ gl }) => { gl.debug.checkShaderErrors = import.meta.env.DEV }}>
+      <Suspense fallback={null}>
+        <Stage team={team} session={session} input={input} go={go} report={report} />
+      </Suspense>
+    </Canvas>
+  ), [team, session, input, report])
   return (
     <div className="race" ref={stage}>
-      {session && (
-        <Canvas dpr={1} camera={{ fov: 60, far: 240 }} shadows={{ type: PCFShadowMap }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
-          <Suspense fallback={null}>
-            <Stage team={team} session={session} input={input} go={go} report={report} />
-          </Suspense>
-        </Canvas>
-      )}
+      {picture}
       {ready && !racing && <b className="count">Setting the track...</b>}
       {racing && (
         <>
