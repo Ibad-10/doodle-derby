@@ -23,8 +23,9 @@ function warm(gl: T.WebGLRenderer, scene: T.Scene, camera: T.Camera) {
   for (const f of undo) f()
 }
 
-/** Calls done once all is drawn, and before that asks for the lightest scenery if this phone is slow. */
-export function Prepare({ level, lighter, done }: { level: Level; lighter: () => void; done: () => void }) {
+/** Calls done once all is drawn, and before that asks for the lightest scenery if this phone is slow.
+ *  late: too close to GO to build another one. */
+export function Prepare({ level, late, lighter, done }: { level: Level; late: () => boolean; lighter: () => void; done: () => void }) {
   const own = useRef({ toys: false, wait: 3, warmed: false, times: [] as number[], over: false }).current
   useEffect(() => { void toysReady.catch(() => {}).then(() => { own.toys = true }) }, [own])
   useFrame(({ gl, scene, camera }, dt) => {
@@ -38,7 +39,7 @@ export function Prepare({ level, lighter, done }: { level: Level; lighter: () =>
     own.times.push(dt * 1000)
     if (level > 0 && own.times.length < 10) return
     // Only the picture is timed here. The race itself still has to fit into the same frame.
-    if (level > 0 && own.times.sort((a, b) => a - b)[5] > 24) {
+    if (level > 0 && own.times.sort((a, b) => a - b)[5] > 24 && !late()) {
       Object.assign(own, { wait: 3, warmed: false, times: [] })
       return lighter()
     }

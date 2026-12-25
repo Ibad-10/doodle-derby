@@ -4,17 +4,18 @@ import type { Racer } from '../sim.js'
 import { COURSES, type CourseDef, type Road } from './course.js'
 import { dice } from './driver.js'
 import { mix } from './mix.js'
-import { makeRace, type Input, type RaceEvent } from './race.js'
+import { makeRace, type Input, type Net, type RaceEvent } from './race.js'
 
 export type World = 'desert' | 'mountain'
 export const LIMIT = 120, AFTER = 4 // seconds until the course closes, and from the line to the result
 const FLIGHT = 0.65, BALLS = 3, REACH = 14
 
-/** land: power 0 to 1. toss: i throws. snow: the ball hits i. miss: it lands beside i. place: i is me. */
+/** land: power 0 to 1. toss: i throws at `at`. snow: the ball hits i. miss: it lands beside i. place: i is me. */
 export type HeatEvent =
   | RaceEvent
   | { i: number; type: 'land'; power: number }
-  | { i: number; type: 'toss' | 'ammo' }
+  | { i: number; type: 'toss'; at: number }
+  | { i: number; type: 'ammo' }
   | { i: number; type: 'snow' | 'miss'; by: number }
   | { i: number; type: 'place'; from: number; to: number }
 type Flight = { target: number; t: number }
@@ -31,14 +32,15 @@ export function chooseCourse(query: URLSearchParams, world: World, random = Math
   try { return mix(id, /^\d{1,9}$/.test(seed) ? +seed : Math.floor(random() * 1e6)) } catch { return COURSES[id] }
 }
 
-export function makeHeat(racers: Racer[], road: Road, { me = 0, bots, seed = 1, limit = LIMIT }: {
-  me?: number; bots?: (number | undefined)[]; seed?: number; limit?: number
+/** net: a race in a room. It has no result of its own, as the room decides that, and it goes on after my finish. start: the clock, below 0 before GO. */
+export function makeHeat(racers: Racer[], road: Road, { me = 0, bots, seed = 1, limit = LIMIT, net, start = -3 }: {
+  me?: number; bots?: (number | undefined)[]; seed?: number; limit?: number; net?: Net; start?: number
 } = {}) {
   const skills = bots ?? racers.map((_, i) => (i === me ? undefined : [0.92, 0.7, 0.54, 0.8][(i + 3) % 4]))
-  const race = makeRace(racers, road, { me, bots: skills, seed }), mine = racers[me], rand = dice(seed + 77)
+  const race = makeRace(racers, road, { me, bots: skills, seed, net }), mine = racers[me], rand = dice(seed + 77)
   const top = racers.map(() => 0), ammo = racers.map(() => BALLS), flights: (Flight | null)[] = racers.map(() => null)
   const splits: Finish['splits'] = []
-  let clock = -3, order = race.order(), place = order.indexOf(me) + 1, world = mine.world, from = 0, botThrow = 5 + 3 * rand(), result: Finish | undefined
+  let clock = start, order = race.order(), place = order.indexOf(me) + 1, world = mine.world, from = 0, botThrow = Math.max(0, start) + 5 + 3 * rand(), result: Finish | undefined
 
   /** The nearest racer ahead that is worth a throw. */
   function target(i: number) {
@@ -56,8 +58,12 @@ export function makeHeat(racers: Racer[], road: Road, { me = 0, bots, seed = 1, 
     if (j < 0 || clock <= 0 || !ammo[i] || flights[i] || racers[i].finishedAt !== null) return false
     ammo[i]--
     flights[i] = { target: j, t: 0 }
-    thrown.push({ i, type: 'toss' })
+    thrown.push({ i, type: 'toss', at: j })
     return true
+  }
+  /** Somebody on another phone threw. */
+  function incoming(i: number, j: number) {
+    if (racers[i]?.remote && racers[j] && i !== j) flights[i] = { target: j, t: 0 }
   }
   let thrown: HeatEvent[] = []
 
@@ -67,6 +73,7 @@ export function makeHeat(racers: Racer[], road: Road, { me = 0, bots, seed = 1, 
     if (clock < 0) return []
     const events: HeatEvent[] = race.step(clock, input)
     for (let n = 0; n < 4 && race.time + mine.meta.dt <= clock; n++) events.push(...race.step(clock, input)) // after a very long picture
+    if (net) events.push(...race.others(dt))
     if (clock > botThrow) {
       const throwers = racers.map((_, i) => i).filter((i) => i !== me && !racers[i].remote && target(i) >= 0)
       if (throwers.length) toss(throwers[Math.floor(rand() * throwers.length)])
@@ -82,7 +89,9 @@ export function makeHeat(racers: Racer[], road: Road, { me = 0, bots, seed = 1, 
       if (!flight || (flight.t += dt / FLIGHT) < 1) return
       flights[i] = null
       const o = racers[flight.target], fair = o.finishedAt === null && o.hitWait <= 0 && o.ghost <= 0 // never two knocks in a row
-      if (fair) o.push(-1.4, Math.sign(o.side - r.side) * 0.45, 1.5)
+      // A driver decides about its own animal only. Here a remote one just looks hit, and what its driver says a moment later is not shown twice.
+      if (fair && o.remote) race.deafen(flight.target)
+      else if (fair) { o.push(-1.4, Math.sign(o.side - r.side) * 0.45, 1.5); race.tell(flight.target, 'snow') }
       events.push({ i: flight.target, type: fair ? 'snow' : 'miss', by: i })
     })
     for (const e of [...events]) {
@@ -98,6 +107,7 @@ export function makeHeat(racers: Racer[], road: Road, { me = 0, bots, seed = 1, 
     const next = order.indexOf(me) + 1
     if (next !== place && mine.finishedAt === null) events.push({ i: me, type: 'place', from: place, to: next })
     place = next
+    if (net) return events
     if (mine.finishedAt !== null && clock > mine.finishedAt + AFTER) result = { place, time: mine.finishedAt, falls: mine.falls, splits, order }
     else if (mine.finishedAt === null && clock >= limit) {
       splits.push({ world, gear: mine.gear, seconds: limit - from })
@@ -106,7 +116,7 @@ export function makeHeat(racers: Racer[], road: Road, { me = 0, bots, seed = 1, 
     return events
   }
   return {
-    race, racers, road, me, ammo, flights, step, toss, target,
+    race, racers, road, me, ammo, flights, step, toss, incoming, target,
     get clock() { return clock },
     get order() { return order },
     get place() { return place },

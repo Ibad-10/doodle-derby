@@ -36,15 +36,17 @@ function plain(r: Racer, colors: string[]) {
 }
 
 const ahead = new T.Vector3(), way = new T.Vector3()
-export function Runner({ heat, feel, i, c, doodle, still }: { heat: Heat; feel: Feel; i: number; c: Creature; doodle: Model['skin']; still: boolean }) {
-  const r = heat.racers[i], root = useRef<T.Group>(null!), clay = useClay(c, r)
+/** live: clay that comes during the race is put on at once. */
+export function Runner({ heat, feel, i, c, doodle, still, live = false }: { heat: Heat; feel: Feel; i: number; c: Creature; doodle: Model['skin']; still: boolean; live?: boolean }) {
+  const r = heat.racers[i], root = useRef<T.Group>(null!), clay = useClay(c, r, live)
   const spare = useMemo(() => (doodle ? null : plain(r, c.colors)), [doodle, r, c])
   useEffect(() => () => spare?.dispose(), [spare])
   const skin = clay ?? doodle ?? spare!
   useEffect(() => () => painted(skin.object3D, 0, 0), [skin])
+  useEffect(() => { if (clay && heat.clock > 0) feel.bodies[i].v += 7 }, [clay, feel, heat, i]) // a new coat: a happy wobble
   useEffect(() => { if (i === heat.me) console.info('Player body:', skin === clay ? 'clay sculpture' : skin === doodle ? 'puffed drawing' : 'plain clay') }, [skin, clay, doodle, i, heat])
   useFrame(({ camera }) => {
-    const g = root.current, { p } = r.g, q = r.data.qpos, v = r.data.qvel, lead = r.finishedAt === null ? heat.lead : 0
+    const g = root.current, { p } = r.g, q = r.data.qpos, v = r.data.qvel, lead = r.finishedAt === null && !r.remote ? heat.lead : 0
     painted(skin.object3D, r.dye, r.painted / 2.5)
     // Nobody sees an animal behind the camera, or one far down the road.
     const far = way.set(q[0], q[2], -q[1]).sub(camera.position).dot(camera.getWorldDirection(ahead))
@@ -115,7 +117,7 @@ export function Extras({ heat, feel, bursts, still, low }: { heat: Heat; feel: F
     }
     shade.count = stars.count = balls.count = 0
     racers.forEach((r, i) => {
-      const { dizzy } = feel.bodies[i], along = r.s + r.pace * lead, blink = r.ghost > 0 && (still || r.ghost % 0.36 < 0.24)
+      const { dizzy } = feel.bodies[i], along = r.s + (r.remote ? 0 : r.pace * lead), blink = r.ghost > 0 && (still || r.ghost % 0.36 < 0.24)
       lay(along, r.side, 0.045, (i === heat.me && r.finishedAt === null) || blink ? Math.max(0.8, r.girth + 0.35) : 0)
       put(ring, i)
       const up = r.high - r.meta.z0

@@ -1,0 +1,118 @@
+/* A derby in a room: party/Match.tsx and Show.tsx, and the few extra lines in Race.tsx. */
+.r-derby { --ink: #172d4b; --paper: #fff5db; --gold: #ffce46 }
+.r-derby :is(.home-button, .audio), .r-derby.stage:has(.showtime) .audio { width: 48px; height: 48px; min-width: 48px; min-height: 48px; z-index: 14 }
+.r-derby .audio { position: fixed; top: max(5px, env(safe-area-inset-top)); right: max(5px, env(safe-area-inset-right)); padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--paper); color: var(--ink); box-shadow: 0 4px #d5af79 }
+.r-back { z-index: -1 }
+/* Thumbs need 48 px in a room, also on the screens that other parts of the game share. */
+.r-derby :is(.g-stage, .showtime, .r-top) button, .r-derby .stage-dialog button, .r-lobby button, .g-stage .r-lobby button { min-width: 48px; min-height: 48px }
+.r-derby .thumbs kbd { font-size: 14px }
+.r-guess .g-entry form button { min-width: 55px }
+.r-derby .terrain-hint { display: none }
+@container stage (width < 980px) or (height < 640px) { .r-guess .g-grid { grid-template-rows: 48px clamp(86px, 14cqh, 115px) minmax(0, 1fr) clamp(48px, 7cqh, 58px) clamp(34px, 6cqh, 52px) clamp(48px, 6cqh, 56px) } }
+@container stage (width >= 660px) and (height < 640px) { .r-guess .g-grid { grid-template-rows: 48px 80px minmax(0, 1fr) 32px 48px; gap: 6px 14px } }
+.r-derby main section { animation: r-rise .38s cubic-bezier(.2, 1.3, .5, 1) }
+@keyframes r-rise { from { opacity: 0; translate: 0 26px; rotate: -1.5deg } }
+
+/* Lobby: the two games as pictures */
+.r-games { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0 6px }
+.g-stage .r-games button { flex-direction: column; padding: 0 0 10px; overflow: hidden; border-radius: 20px; font-size: clamp(18px, 5.2vw, 25px); line-height: 1.1; gap: 8px; box-shadow: inset 0 0 0 3px #ffffff80, 0 6px #bf701c, 0 11px 14px #11264630; background: var(--gold) }
+.r-games span { position: relative; display: block; width: 100%; height: clamp(84px, 17cqh, 132px); overflow: hidden }
+.r-games .r-run { background: linear-gradient(#5cc3cf, #ffeeae 58%, #eba85b 58% 63%, #f6c98a 63%) }
+.r-games .r-run i { position: absolute; left: 50%; bottom: 7%; height: 92%; aspect-ratio: 1; margin-left: -23%; background-size: 400% 400%; animation: r-gallop .5s steps(1) infinite; filter: drop-shadow(0 4px 2px #5b32244d) }
+@keyframes r-gallop { 0% { background-position: 0 66.7% } 25% { background-position: 33.3% 66.7% } 50% { background-position: 66.7% 66.7% } 75% { background-position: 100% 66.7% } }
+.r-games .r-guess-it { background: #64c7ff }
+.g-stage .r-games svg { position: absolute; inset: 6% 0 0; width: 100%; height: 100% }
+.r-games button:hover .r-doodle { animation: r-draw 1.3s ease-in-out }
+@keyframes r-draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+
+@container stage (width >= 660px) and (height < 640px) {
+  .g-menu:has(.r-lobby) { padding: 8px }
+  .g-menu .r-lobby { width: min(100%, 800px); padding: 12px 20px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 0 24px; align-items: center; align-content: center; min-height: min(330px, 96cqh) }
+  .g-menu .r-lobby > :is(p, h1, button) { grid-column: 1; justify-self: center }
+  .g-menu .r-lobby > h1 { justify-self: stretch; margin: 6px 0 12px }
+  .g-menu .r-lobby > .g-actions:nth-child(6) { margin: 8px 0 14px }
+  .g-menu .r-lobby > ul { grid-column: 2; grid-row: 1 / span 2; margin: 0 }
+  .g-menu .r-lobby > :nth-child(6) { grid-column: 2; grid-row: 3 }
+  .g-menu .r-lobby > :nth-child(7) { grid-column: 2; grid-row: 4 / span 2; justify-self: stretch; margin: 0 }
+  .g-menu .r-lobby > :nth-child(8) { grid-column: 1; grid-row: 5 }
+}
+
+/* Riddle and name */
+.g-menu .r-riddle h1 { font: clamp(25px, 4.4cqh, 38px)/1.2 Patrick, sans-serif; color: var(--ink); -webkit-text-stroke: 0; text-shadow: none; letter-spacing: 0; text-wrap: balance }
+.r-clock { display: inline-grid; place-items: center; min-width: 56px; height: 56px; padding: 0 10px; border-radius: 28px; background: var(--ink); color: var(--gold); font: 30px Lilita, sans-serif; font-variant-numeric: tabular-nums }
+.r-name img { width: min(100%, 34cqh); border-radius: 6px; box-shadow: 0 4px 12px #6a432e50; rotate: -3deg; background: white }
+.r-name form { display: grid; gap: 12px; justify-items: center }
+.g-menu .r-name h1 { margin: 12px 0 0; font-size: clamp(28px, 5.5cqh, 44px) }
+.r-name input { width: 100%; height: 56px; border: 2px solid var(--ink); border-radius: 16px; padding: 0 14px; font: 26px Patrick, sans-serif; text-align: center; color: var(--ink); background: white; box-shadow: 0 4px #c58749 }
+@container stage (width >= 660px) and (height < 640px) {
+  .r-name { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center }
+  .g-menu .r-name { width: min(100%, 700px); padding: 14px 24px }
+  .r-name img { width: 58cqh }
+  .g-menu .r-name h1 { margin: 0 }
+}
+.r-faces { display: inline-flex; gap: 4px; align-items: center; justify-content: center }
+.r-faces i { position: relative; display: block; width: 30px; height: 30px; opacity: .42; transition: opacity .3s, scale .3s }
+.r-faces i[data-done] { opacity: 1 }
+.r-faces i[data-done]::after { content: '✓'; position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #006454; color: white; font: bold 13px/1 sans-serif }
+.r-faces i[data-you] { scale: 1.12 }
+.r-faces i[data-gone] { display: none }
+.r-faces svg, .g-stage .r-faces svg { display: block; width: 100%; height: 100% }
+.paper.board .board-clock .r-faces { gap: 2px }
+.paper.board .board-clock .r-faces i { width: 24px; height: 24px }
+@media (orientation: landscape) and (max-height: 560px) { .paper.board .board-clock .r-faces i { width: 19px; height: 19px } .paper.board .board-clock .r-faces i::after { scale: .8 } }
+
+/* While the animals train */
+.r-top { position: fixed; z-index: 5; top: max(8px, env(safe-area-inset-top)); left: 60px; right: 60px; display: flex; align-items: center; justify-content: center; gap: 12px; pointer-events: none }
+.r-top .r-faces { background: var(--paper); border-radius: 22px; padding: 7px 12px 9px; box-shadow: 0 4px #d5af79 }
+.r-top .r-clock { height: 46px; min-width: 50px; font-size: 25px }
+.r-wall > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 8px 0 14px }
+.r-wall > div img { width: min(26cqw, 24cqh, 130px); border-radius: 4px; background: white; box-shadow: 0 4px 10px #6a432e45; animation: r-bob 2.4s ease-in-out infinite alternate }
+.r-wall > div img:nth-child(even) { rotate: 4deg; animation-delay: -1.1s }
+.r-wall > div img:nth-child(odd) { rotate: -4deg }
+@keyframes r-bob { to { translate: 0 -8px } }
+.g-menu .r-wall h1 { font-size: clamp(27px, 5cqh, 42px); text-wrap: balance }
+
+/* Somebody who pressed Leave. GuessStage says "Rejoining" for everybody without a line. */
+.r-guess[data-left~='1'] .g-card:nth-of-type(1) .g-state, .r-guess[data-left~='2'] .g-card:nth-of-type(2) .g-state, .r-guess[data-left~='3'] .g-card:nth-of-type(3) .g-state,
+.r-guess[data-left~='4'] .g-card:nth-of-type(4) .g-state, .r-guess[data-left~='5'] .g-card:nth-of-type(5) .g-state { font-size: 0 }
+.r-guess[data-left~='1'] .g-card:nth-of-type(1) .g-state::after, .r-guess[data-left~='2'] .g-card:nth-of-type(2) .g-state::after, .r-guess[data-left~='3'] .g-card:nth-of-type(3) .g-state::after,
+.r-guess[data-left~='4'] .g-card:nth-of-type(4) .g-state::after, .r-guess[data-left~='5'] .g-card:nth-of-type(5) .g-state::after { content: 'Left'; font-size: 14px }
+
+/* The line-up, while the track is being built */
+.r-lineup { z-index: 3; display: grid; place-items: center; animation: r-rise .3s ease-out }
+.r-lineup ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 2.4cqh 14px; margin: 0; padding: 17cqh 8px 4cqh; list-style: none; max-width: 1000px }
+.r-lineup li { width: min(29cqw, 34cqh, 170px); animation: r-bob .55s ease-in-out infinite alternate }
+.r-lineup li:nth-child(even) { animation-delay: -.28s; rotate: 2deg }
+.r-lineup li:nth-child(odd) { rotate: -2deg }
+.r-lineup li img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: white; border-radius: 6px; box-shadow: 0 5px 12px #6a432e55 }
+.r-lineup b { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 8px; padding: 4px 6px; border-radius: 12px; background: var(--paper); font-size: 17px; white-space: nowrap; overflow: hidden }
+.g-stage.r-lineup b svg { width: 22px; height: 22px }
+@container stage (width >= 660px) and (height < 640px) { .r-lineup ol { flex-wrap: nowrap } .r-lineup li { width: min(17cqw, 40cqh) } }
+
+/* Race */
+.race > .race-tips, .race > .race-watch {
+  position: absolute; z-index: 5; pointer-events: none; left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 28px); text-align: center; text-wrap: balance;
+  border-radius: 18px; background: #fff5db; color: #172d4b; font: clamp(20px, 5.4vw, 27px)/1.2 Lilita, sans-serif; padding: 12px 20px 14px; box-shadow: 0 5px #d5af79, 0 11px 18px #1423433d;
+  animation: r-rise .4s cubic-bezier(.2, 1.3, .5, 1);
+}
+.race > .race-tips { top: 15% }
+.race > .race-watch { bottom: max(18px, env(safe-area-inset-bottom)); font-size: 20px }
+
+/* Podium */
+.r-vote {
+  position: fixed; z-index: 6; left: 50%; translate: -50%; bottom: calc(max(3%, env(safe-area-inset-bottom)) + 74px); display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 20px);
+  padding: 7px 10px 9px 14px; border-radius: 20px; background: #fff5db; color: #172d4b; font: 18px Lilita, sans-serif; box-shadow: 0 5px #d5af79, 0 10px 16px #14234345; animation: r-rise .5s 3s cubic-bezier(.2, 1.3, .5, 1) both;
+}
+.r-vote b { font-weight: 400; white-space: nowrap }
+.stage .r-vote button { width: 56px; height: 56px; padding: 3px; border-radius: 12px; background: white; box-shadow: 0 4px #d5af79 }
+.r-vote img { display: block; width: 100%; height: 100%; object-fit: contain }
+@media (orientation: landscape) and (max-height: 540px) {
+  .race > .race-tips { top: 19%; font-size: 21px; padding: 7px 18px 9px }
+  .r-vote { left: auto; right: max(10px, env(safe-area-inset-right)); translate: none; bottom: max(6px, env(safe-area-inset-bottom)); flex-wrap: wrap; justify-content: center; gap: 2px 6px; width: min(236px, calc(50vw - 160px)); padding: 4px 8px 8px; font-size: 16px }
+  .r-vote b { width: 100%; text-align: center }
+  .stage .r-vote button { width: 48px; height: 48px }
+  .r-games span { height: 76px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .r-derby *, .race > .race-tips, .race > .race-watch, .r-vote, .r-games * { animation: none !important; transition: none !important }
+}

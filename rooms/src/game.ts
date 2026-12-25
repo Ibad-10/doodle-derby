@@ -21,8 +21,9 @@ export const TIMES = {
   reveal: 4000, // guess mode: the answer, who was closest, points
   train: 90000, // after the last drawing
   clay: 20000, // after the last guess
-  countdown: 4000,
+  countdown: 7000, // phones build the track, and people read how to steer
   silence: 3000,
+  cut: 1200, // the same for a line that was cut: long enough for a blip
   tail: 30000, // after the last human finishes
   race: 120000,
   fastest: 5000, // no honest race is quicker
@@ -53,6 +54,7 @@ type Person = {
   id: string; token: string; name: string; points: number; since: number; connected: boolean; leftAt: number
   from?: number // guess mode: came in halfway and plays from this doodle on
   out?: boolean // guess mode: gone so long that the place is free
+  quit?: boolean // pressed Leave
 }
 /** A ready-made drawing. `steps`: strokes drawn after each step. `right`: the step where the robot has it, 5 for never. */
 type Ready = { key: string; answer: string; level: Level; steps: number[]; right: number; thoughts: string[]; strokes: number[][] }
@@ -87,6 +89,7 @@ export type State = {
   phase: Phase
   endsAt: number | null
   courseId?: string
+  courseSeed?: number
   riddle?: string
   people: Person[]
   seats: Seat[]
@@ -117,10 +120,12 @@ export type State = {
   trainingAsked: boolean
   emptyAt?: number
 }
+/** Not in the protocol yet, see agents/derby/PROGRESS.md: people's drawings, for phones that did not see them being guessed. */
+export type Doodles = { t: 'doodles'; strokes: Record<string, Stroke[]> }
 export type Io = {
   now(): number
   random(): number // 0 to 1
-  send(to: string, msg: FromRoom): void
+  send(to: string, msg: FromRoom | Doodles): void
   pose(data: ArrayBuffer, from: string): void // to everybody except `from`
   warm(kind: 'clay' | 'training', count?: number): void
   drop(id: string): void // close a dead connection; must call left()
@@ -209,7 +214,7 @@ export class Game {
       s.people.push(person)
     }
     person.connected = true
-    person.out = undefined
+    person.out = person.quit = undefined
     this.seen.set(person.id, now)
     s.emptyAt = undefined
     if (!s.people.some((p) => p.id === s.host)) s.host = person.id
@@ -217,11 +222,13 @@ export class Game {
     return { person }
   }
 
-  left(id: string) {
+  /** quit: they pressed Leave, so nobody waits for them. Otherwise the line was cut and they may be back in a moment. */
+  left(id: string, quit = false) {
     const p = this.person(id)
     if (!p?.connected) return
     p.connected = false
     p.leftAt = this.io.now()
+    if (quit) p.quit = p.out = true
     // Somebody who only watched leaves nothing worth keeping.
     if (!this.holds(p) && !p.points) this.s.people = this.s.people.filter((x) => x !== p)
     if (!this.s.people.some((x) => x.connected)) this.s.emptyAt = p.leftAt + this.t.empty
@@ -230,9 +237,18 @@ export class Game {
 
   /** What somebody who just arrived in the middle of a race also needs. */
   catchUp(id: string, pose: (data: ArrayBuffer) => void) {
+    this.handOut(id)
     if (this.s.phase !== 'race') return
     for (const x of this.s.seats) if (x.taken) this.io.send(id, { t: 'takeover', player: x.id, on: true })
     for (const data of this.last.values()) pose(data)
+  }
+
+  /** People's drawings. Before the race only your own, as the others are still to be guessed. */
+  private handOut(id: string) {
+    const { phase, mode, seats } = this.s,
+      open = phase === 'race' || phase === 'podium' || phase === 'champion'
+    const strokes = Object.fromEntries(seats.flatMap((x) => (!x.bot && this.strokes[x.id] && (open || x.id === id) ? [[x.id, this.strokes[x.id]]] : [])))
+    if (mode === 'derby' && Object.keys(strokes).length) this.io.send(id, { t: 'doodles', strokes })
   }
 
   space() {
@@ -241,7 +257,7 @@ export class Game {
 
   private holds(p: Person) {
     const { phase, mode, results } = this.s
-    return p.connected || phase === 'lobby' || this.racing(p.id) || (mode === 'guess' && (phase === 'reveal' ? !p.out : !!results?.some((r) => r.player === p.id)))
+    return p.connected || (phase === 'lobby' && !p.quit) || this.racing(p.id) || (mode === 'guess' && (phase === 'reveal' ? !p.out : !!results?.some((r) => r.player === p.id)))
   }
   /** Guess mode: who may guess this doodle. */
   private plays(p: Person) {
@@ -261,7 +277,7 @@ export class Game {
   }
   /** Gone for a while, not just a blip. */
   private away(p: Person | undefined, ms = this.t.away) {
-    return !p || (!p.connected && this.io.now() - p.leftAt >= ms)
+    return !p || (!p.connected && (!!p.quit || this.io.now() - p.leftAt >= ms))
   }
   private tell(msg: FromRoom, except?: string) {
     for (const p of this.s.people) if (p.connected && p.id !== except) this.io.send(p.id, msg)
@@ -312,6 +328,7 @@ export class Game {
               ready: x.clay,
               ...(x.creatureId && known(x) ? { creatureId: x.creatureId } : {}),
               points: p?.points ?? 0,
+              ...(!x.bot && (!p || p.quit) ? { left: true } : {}), // not in the protocol yet
             }
           })
     const show = s.show,
@@ -324,6 +341,7 @@ export class Game {
       phase: s.phase,
       phaseEndsAt: s.phase === 'reveal' ? (show || s.queue.length ? null : this.raceBy()) : s.endsAt,
       courseId: s.courseId,
+      ...(s.courseSeed !== undefined && { courseSeed: s.courseSeed }),
       riddle: s.riddle,
       players,
       ...(show && {
@@ -346,6 +364,7 @@ export class Game {
       }),
       ...(s.phase === 'race' ? { raceStartsAt: s.raceStartsAt } : {}),
       ...(s.results ? { results: s.results, awards: s.awards as Award[] } : {}),
+      ...(s.voteEndsAt && !guess ? { voting: true } : {}), // not in the protocol yet
     }
   }
   /** What the robot says. Like a player's, its right answer is not passed on before the end. */
@@ -406,10 +425,8 @@ export class Game {
         if (typeof m.emoji === 'string' && EMOJI.test(m.emoji)) this.tell({ t: 'react', player: id, emoji: m.emoji })
         return
       case 'toss':
-        if (s.phase === 'race' && now >= s.raceStartsAt! && seat && !seat.finish && m.target !== id && this.seat(m.target)) {
-          seat.tosses++
-          this.tell({ t: 'toss', from: id, target: m.target })
-        }
+        // player: the host throws for a bot or an animal it looks after.
+        this.toss(id, this.seat(m.player ?? id), m.target)
         return
       case 'finish':
         this.finish(id, m)
@@ -418,7 +435,20 @@ export class Game {
     this.tick()
   }
 
+  private toss(id: string, seat: Seat | undefined, target: unknown) {
+    const s = this.s
+    if (s.phase !== 'race' || this.io.now() < s.raceStartsAt! || !seat || seat.finish || target === seat.id || !this.seat(target)) return
+    if (seat.id !== id && !(id === s.host && (seat.bot || seat.taken))) return
+    seat.tosses++
+    this.tell({ t: 'toss', from: seat.id, target: target as string })
+  }
+
   private drawn(seat: Seat | undefined, m: any) {
+    // The training of a drawing that was handed in has failed: a ready-made animal, now.
+    if (seat?.own && !seat.trained && m.creatureId === '' && (this.s.phase === 'draw' || this.s.phase === 'reveal')) {
+      this.borrow(seat)
+      return
+    }
     if (this.s.phase !== 'draw' || !seat || seat.drawnAt !== undefined) return
     if (typeof m.creatureId !== 'string' || !/^[\w-]{0,64}$/.test(m.creatureId)) return
     const strokes = cleanStrokes(m.strokes)
@@ -584,7 +614,7 @@ export class Game {
     const s = this.s
     s.people = s.people.filter((p) => p.connected)
     for (const p of s.people) p.points = 0
-    Object.assign(s, { phase: 'lobby', round: 0, endsAt: null, seats: [], used: [], places: {}, clayAt: undefined, courseId: undefined, riddle: undefined, results: undefined, awards: undefined, show: undefined, queue: [] })
+    Object.assign(s, { phase: 'lobby', round: 0, endsAt: null, seats: [], used: [], places: {}, clayAt: undefined, courseId: undefined, courseSeed: undefined, riddle: undefined, results: undefined, awards: undefined, show: undefined, queue: [] })
     this.wipe()
   }
 
@@ -626,6 +656,7 @@ export class Game {
       phase: 'riddle', endsAt: this.io.now() + this.t.riddle, courseId: course.id, riddle: this.shuffle(course.riddles)[0], seats: this.shuffle(seats),
       queue: [], show: undefined, guessedAt: undefined, raceStartsAt: undefined, tailAt: undefined, results: undefined, awards: undefined, votes: {}, voteEndsAt: undefined,
       before: Object.fromEntries(people.map((p) => [p.id, p.points])), trainingAsked: false,
+      courseSeed: Math.floor(this.io.random() * 1e6),
     })
     this.last.clear()
     this.inked = this.dirty = true
@@ -641,7 +672,7 @@ export class Game {
 
   private endDraw() {
     const s = this.s
-    for (const x of s.seats) if (!x.bot && !x.own) this.borrow(x)
+    for (const x of s.seats) if (!x.bot && !x.own && !x.creatureId) this.borrow(x)
     const people = s.seats.filter((x) => !x.bot && x.answer),
       bots = this.shuffle(s.seats.filter((x) => x.bot))
     // Alone, nobody is left to guess your own doodle.
@@ -688,6 +719,7 @@ export class Game {
     s.endsAt = s.raceStartsAt! + this.t.race
     this.last.clear()
     this.heard.clear()
+    for (const p of s.people) if (p.connected) this.handOut(p.id)
     this.dirty = true
   }
 
@@ -768,7 +800,7 @@ export class Game {
   pose(id: string, data: ArrayBuffer) {
     const s = this.s,
       now = this.io.now()
-    if (s.phase !== 'race' || !this.here(id) || data.byteLength < POSE_HEAD || data.byteLength > POSE_MAX || data.byteLength % 4) return
+    if (s.phase !== 'race' || !this.here(id) || data.byteLength < POSE_HEAD + 4 * 7 || data.byteLength > POSE_MAX || data.byteLength % 4) return
     const view = new DataView(data),
       seat = s.seats[view.getUint8(0)],
       time = view.getFloat32(4, true),
@@ -798,7 +830,8 @@ export class Game {
   private silentAt(id: string) {
     const start = this.s.raceStartsAt!,
       p = this.person(id)
-    if (!p?.connected) return Math.max(start, Math.min(p?.leftAt ?? 0, this.heard.get(id) ?? 0) + this.t.silence)
+    if (!p || p.quit) return start
+    if (!p.connected) return Math.max(start, Math.min(p.leftAt + this.t.cut, (this.heard.get(id) ?? 0) + this.t.silence))
     return Math.max(start, this.heard.get(id) ?? 0) + this.t.silence
   }
 

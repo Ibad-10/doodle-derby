@@ -29,6 +29,7 @@ import { Prepare } from './course/Prepare'
 import { Extras, Runner } from './course/Runner'
 import { Shapes } from './course/Shapes'
 import { Scene as Scenery } from './course/scene'
+import type { Link } from './party/link'
 
 type Props = {
   team: Creature[]
@@ -36,9 +37,21 @@ type Props = {
   recover: () => void
   /** Without one, a course that suits the animal, new every race. */
   course?: CourseDef & { seed?: number }
+  room?: Shared
+}
+/** A race in a room: it starts and runs on the room's clock, and the room decides when it is over. */
+type Shared = {
+  link: Link
+  names: string[]
+  /** The same animals once their clay has come, which may be in the middle of the race. */
+  looks: Creature[]
+  /** Something to say before the start, such as whose animal you got. */
+  note?: string
+  /** The first picture is there. */
+  shown: () => void
 }
 type Input = { keys: Set<string>; steer: number; jump: boolean; sprint: boolean; tapped: Set<'jump' | 'sprint'> }
-const query = new URLSearchParams(location.search), stats = query.has('stats')
+const query = new URLSearchParams(location.search), stats = query.has('stats') || 'heat' in window
 const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches
 const colours = ['#64c7ff', '#ffb63e', '#ee93ce', '#42d6ac', '#c3afff']
 const knocks: Partial<Record<Kind, Parameters<typeof impact>[0]>> = { boulder: 'bauble', snowball: 'snowball', buckets: 'snowball', boots: 'drum', lift: 'snowball' }
@@ -66,20 +79,27 @@ function rehearse(racers: Model['r'][]) {
   return (racers.length * cost) / (dt * 1000)
 }
 
-function setup(models: Model[], team: Creature[], road: Road, seed: number) {
+function setup(models: Model[], team: Creature[], road: Road, seed: number, link?: Link) {
   const racers = models.map((m) => m.r), still = reduced()
-  const heat = makeHeat(racers, road, { seed }), feel = makeFeel(heat, still), bursts = makeBursts(road)
-  const afford = budget(rehearse(racers))
+  const afford = budget(rehearse(racers)) // before the heat, as it puts the racers back at the start
+  const heat = makeHeat(racers, road, { seed, ...(link && { me: link.focus, bots: link.skills, net: link.net, start: link.time() }) }), feel = makeFeel(heat, still), bursts = makeBursts(road)
   heat.race.reach = afford(0, 0)
-  const me = racers[0], mic = commentary(team[0])
-  let last = -5, joke = false, stretch = false, started = false, shown = 0, hint: ReturnType<typeof foresee> = null, cheer = 0
-  const volume = (i: number) => (i ? 0.35 / (1 + Math.abs(racers[i].s - me.s) * 0.25) : 1)
+  const mine = heat.me, me = racers[mine], mic = commentary(team[mine])
+  let last = -5, joke = false, stretch = false, started = heat.clock > 1, shown = heat.clock - 1, hint: ReturnType<typeof foresee> = null, cheer = 0, focus = mine
+  const volume = (i: number) => (i === focus ? 1 : 0.35 / (1 + Math.abs(racers[i].s - racers[focus].s) * 0.25))
+  /** Whom the camera follows: me, and after my finish whoever is still running. */
+  function watch() {
+    const r = racers[focus], since = r.finishedAt === null ? 0 : heat.clock - r.finishedAt
+    if (link && since > (focus === mine ? 4 : 2)) focus = heat.order.find((i) => racers[i].finishedAt === null) ?? focus
+    return focus
+  }
   function say(key: Cue) {
     if (!['finish', 'won', 'fall', 'terrain', 'stretch', 'snow'].includes(key) && heat.clock - last < 0.85) return
     if (mic.say(key)) last = heat.clock
   }
   function react(e: HeatEvent, share: number) {
-    const r = racers[e.i], v = volume(e.i), mine = !e.i, up = Math.max(0.1, r.high)
+    if ('again' in e) return
+    const r = racers[e.i], v = volume(e.i), mine = e.i === heat.me, up = Math.max(0.1, r.high)
     const burst: typeof bursts.add = (kind, colour, s, side, h, n = 1, drift) => { if (!still && v > 0.06) bursts.add(kind, colour, s, side, h, n * share, drift) }
     const ground = road.surface(r.s)
     if (e.type === 'hit') {
@@ -115,7 +135,7 @@ function setup(models: Model[], team: Creature[], road: Road, seed: number) {
     if (e.type === 'snow' || e.type === 'miss') {
       impact('snowball', v * (e.type === 'snow' ? 1 : 0.4))
       burst('ball', road.course.id === 'mountain' ? 'snow' : 'sand', r.s, r.side, e.type === 'snow' ? up : 0.1)
-      if (e.type === 'snow' && !e.by) say('snow')
+      if (e.type === 'snow' && e.by === heat.me) say('snow')
       else if (e.type === 'snow' && mine) say('hit')
     }
     if (e.type === 'finish') {
@@ -130,11 +150,13 @@ function setup(models: Model[], team: Creature[], road: Road, seed: number) {
   }
   function step(dt: number, input: Input, low: boolean) {
     const down = (...codes: string[]) => codes.some((c) => input.keys.has(c)), before = heat.clock
-    const began = performance.now(), events = heat.step(dt, {
+    // In a room the clock is the room's, however late this picture is.
+    const began = performance.now(), events = heat.step(link ? Math.max(0, link.time() - heat.clock) : dt, {
       steer: input.steer || +down('KeyA', 'ArrowLeft') - +down('KeyD', 'ArrowRight'),
       jump: input.jump || down('Space') || input.tapped.has('jump'),
       sprint: input.sprint || down('ShiftLeft', 'ShiftRight') || input.tapped.has('sprint'),
     })
+    link?.tell(heat, events)
     if (heat.clock > 0) { input.tapped.clear(); heat.race.reach = afford(performance.now() - began, dt * 1000) }
     feel.step(dt, events)
     for (const e of events) react(e, low ? 0.45 : 1)
@@ -145,7 +167,7 @@ function setup(models: Model[], team: Creature[], road: Road, seed: number) {
       else if (!joke && heat.clock >= 5 && heat.clock - last >= 1.2) { joke = true; say('pace') }
       else if (heat.clock - last > 4.5) say(heat.place === racers.length ? 'last' : 'pace')
     }
-    if (!heat.result && shown && heat.clock < shown + 0.09) return
+    if (!heat.result && heat.clock < shown + 0.09) return
     shown = heat.clock
     hint = heat.clock > 0 && me.finishedAt === null && me.hitWait <= 0 ? foresee(me) : null
     // The road ahead changes soon, or just did: a tap on Sprint now gives a boost.
@@ -155,8 +177,9 @@ function setup(models: Model[], team: Creature[], road: Road, seed: number) {
       place: heat.place,
       order: heat.order,
       energy: me.stamina,
-      ammo: heat.ammo[0],
-      target: heat.target(0) >= 0,
+      ammo: heat.ammo[mine],
+      target: heat.target(mine) >= 0,
+      watching: watch(),
       progress: racers.map((r) => Math.min(1, Math.max(0, r.s / road.length))),
       way: hint?.way ?? 0,
       shift: me.finishedAt === null && heat.clock > 0 && ((soon !== undefined && soon < 0.4) || me.time - me.borderAt < 0.4),
@@ -166,13 +189,15 @@ function setup(models: Model[], team: Creature[], road: Road, seed: number) {
       result: heat.result,
     }
   }
-  return { models, heat, feel, bursts, mic, still, step, get cheer() { return cheer }, labels: [] as (HTMLSpanElement | null)[] }
+  return { models, heat, feel, bursts, mic, still, step, pilot: !link || link.me >= 0, get focus() { return focus }, get cheer() { return cheer }, labels: [] as (HTMLSpanElement | null)[] }
 }
 type Session = ReturnType<typeof setup>
 type HUD = NonNullable<ReturnType<Session['step']>>
 
-const Stage = memo(function Stage({ team, session, input, go, report, prepared }: {
+const Stage = memo(function Stage({ team, session, input, go, report, prepared, live }: {
   team: Creature[]
+  /** Clay may still come during the race. */
+  live: boolean
   session: Session
   input: Input
   go: { current: boolean }
@@ -188,7 +213,7 @@ const Stage = memo(function Stage({ team, session, input, go, report, prepared }
   const plain = query.has('shapes')
   // With plain shapes the scenery gets the same road without its own obstacles.
   const land = useMemo(() => (plain ? { ...road, obstacles: [], course: { ...road.course, obstacles: [] } } : road), [road, plain])
-  const own = useRef({ rung: firstRung(), pace: ladder(firstRung()), follow: makeCamera(road, still), over: false, look: new Vector3(), from: new Vector3(), spot: new Vector3(), idle: 0 }).current
+  const own = useRef({ rung: firstRung(), pace: ladder(firstRung()), follow: makeCamera(road, still), over: false, seen: heat.me, look: new Vector3(), from: new Vector3(), spot: new Vector3(), idle: 0 }).current
   useFrame(({ camera, size, setDpr, viewport, gl }, dt) => {
     if (own.over || !(camera instanceof PerspectiveCamera)) return
     const next = own.pace(dt * 1000)
@@ -202,7 +227,8 @@ const Stage = memo(function Stage({ team, session, input, go, report, prepared }
     if (session.cheer !== cheer) setCheer(session.cheer)
     const cost = stats ? performance.now() - began : 0
     time.current = heat.now
-    const r = heat.racers[0], portrait = size.height > size.width, view = own.follow(dt, r, portrait), [up, across] = feel.kick
+    if (own.seen !== session.focus) { own.seen = session.focus; own.follow = makeCamera(road, still) }
+    const r = heat.racers[own.seen], portrait = size.height > size.width, view = own.follow(dt, r, portrait), [up, across] = feel.kick
     const place = (to: Vector3, [x, y, z]: number[]) => to.set(x, z, -y)
     place(camera.position, view.position)
     place(own.look, view.target)
@@ -243,19 +269,19 @@ const Stage = memo(function Stage({ team, session, input, go, report, prepared }
   return (
     <>
       <Scenery {...scenery} />
-      <Prepare level={level} lighter={() => { setLevel(0); keepRung(3) }} done={prepared} />
+      <Prepare level={level} late={() => go.current && heat.clock > -2.5} lighter={() => { setLevel(0); keepRung(3) }} done={prepared} />
       <group rotation-x={-Math.PI / 2}>
         {plain && <Shapes road={road} time={time} />}
         <Extras heat={heat} feel={feel} bursts={bursts} still={still} low={level === 0} />
         {heat.racers.map((_, i) => (
-          <Runner key={i} heat={heat} feel={feel} i={i} c={team[i]} doodle={session.models[i].skin} still={still} />
+          <Runner key={i} heat={heat} feel={feel} i={i} c={team[i]} doodle={session.models[i].skin} still={still} live={live} />
         ))}
       </group>
     </>
   )
 })
 
-function Heat({ team, finish, restart, recover, road, seed, ready, begin }: Omit<Props, 'course'> & {
+function Heat({ team, finish, restart, recover, road, seed, ready, begin, room }: Omit<Props, 'course'> & {
   restart: () => void; road: Road; seed: number; ready: boolean; begin: () => void
 }) {
   const entrants = useMemo(() => team.map((c, i) => ({ ...c, race: { ...c.race, road, side: STARTS[i] } })), [team, road])
@@ -264,13 +290,15 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin }: Omit
   const [session, setSession] = useState<Session>()
   const [hud, set] = useState<HUD>()
   const running = useRef(false), complete = useRef(false), go = useRef(false)
+  const shown = room?.shown
   const report = useCallback((h?: HUD) => {
+    if (!running.current) shown?.()
     running.current = true
     if (h?.result) {
       complete.current = true
       finish(h.result)
     } else set(h)
-  }, [finish])
+  }, [finish, shown])
   const input = useRef<Input>({ keys: new Set(), steer: 0, jump: false, sprint: false, tapped: new Set() }).current
   const hold = useMemo(() => ({
     steer: (v: number) => { input.steer = -v },
@@ -307,25 +335,28 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin }: Omit
   const [soundsReady, loaded] = useState(false), [drawn, setDrawn] = useState(false)
   const prepared = useCallback(() => setDrawn(true), [])
   useLayoutEffect(() => { void loadClips('race').then(() => loaded(true)) }, [])
+  const link = room?.link
   useLayoutEffect(() => {
     if (!models) return
-    const s = setup(models, team, road, seed)
+    const s = setup(models, team, road, seed, link), deaf = link?.listen(s.heat)
     current.current = s
     setSession(s)
     return () => {
+      deaf?.()
       s.bursts.dispose()
       if (!complete.current) s.mic.stop()
     }
-  }, [models, team, road, seed])
-  const off = ready && soundsReady && drawn && !!session
+  }, [models, team, road, seed, link])
+  // A room waits for nobody: its clock is already running.
+  const off = ready && (!!room || (soundsReady && drawn)) && !!session
   go.current = off
-  useLayoutEffect(() => { if (off) startClock(team[0].id) }, [off, team])
+  useLayoutEffect(() => { if (off && !room) startClock(team[0].id) }, [off, team])
   useLayoutEffect(() => {
     const used = ['KeyW', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight']
     function key(e: KeyboardEvent) {
-      if (!go.current) return
+      if (!go.current || !current.current?.pilot || (room && e.target instanceof HTMLInputElement)) return
       if (e.code === 'KeyF' && e.type === 'keydown' && !e.repeat) return void current.current?.heat.toss()
-      if (e.code === 'KeyR' && e.type === 'keydown' && !e.repeat) return restart()
+      if (!room && e.code === 'KeyR' && e.type === 'keydown' && !e.repeat) return restart()
       if (!used.includes(e.code)) return
       e.preventDefault()
       if (e.type === 'keyup') return void input.keys.delete(e.code)
@@ -345,53 +376,58 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin }: Omit
       if (!complete.current) silence()
     }
   }, [input, restart])
-  const racing = hud && off
+  const racing = hud && off, mine = session?.heat.me ?? 0, pilot = !!session?.pilot
+  const name = (i: number) => (pilot && i === mine ? 'You' : room?.names[i] ?? team[i].name)
+  const looks = room?.looks ?? team, live = !!room
   // Kept as one element: whenever a Canvas renders again it puts its dpr back, and the buttons do that ten times a second.
   const picture = useMemo(() => session && (
     <Canvas dpr={1} camera={{ fov: 60, far: 240 }} shadows={{ type: PCFShadowMap }} gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => { gl.debug.checkShaderErrors = import.meta.env.DEV }}>
       <Suspense fallback={null}>
-        <Stage team={team} session={session} input={input} go={go} report={report} prepared={prepared} />
+        <Stage team={looks} live={live} session={session} input={input} go={go} report={report} prepared={prepared} />
       </Suspense>
     </Canvas>
-  ), [team, session, input, report, prepared])
+  ), [looks, live, session, input, report, prepared])
   return (
     <div className="race" ref={stage}>
       {picture}
-      {ready && !racing && <b className="count">Setting the track...</b>}
+      {ready && !racing && !room && <b className="count">Setting the track...</b>}
+      {room && (!hud || hud.clock < -3) && <div className="race-tips">{room.note ?? (room.link.me >= 0 ? <>Drag to steer. Jump over trouble.<br />Tap Sprint when the ground changes!</> : 'You are in for the next round!')}</div>}
       {racing && (
         <>
-          {session && hud.clock < 1 && team.map((c, i) => (
-            <span key={i} className={'race-name' + (i ? '' : ' mine')} ref={(node) => { session.labels[i] = node }}>
-              {i ? c.name : 'You'}
+          {session && hud.clock < 1 && team.map((_, i) => (
+            <span key={i} className={'race-name' + (pilot && i === mine ? ' mine' : '')} ref={(node) => { session.labels[i] = node }}>
+              {name(i)}
             </span>
           ))}
           <div className="race-top">
-            <div className="race-place"><b>{ordinal[hud.place - 1] ?? `${hud.place}th`}</b> / {team.length}</div>
-            <div className="race-line" role="img" aria-label={`${Math.round(100 * hud.progress[0])}% of the course done`}>
+            {pilot ? <div className="race-place"><b>{ordinal[hud.place - 1] ?? `${hud.place}th`}</b> / {team.length}</div>
+              : <div className="race-place">Watching</div>}
+            <div className="race-line" role="img" aria-label={`${Math.round(100 * hud.progress[mine])}% of the course done`}>
               <b>{road.course.name}</b>
               <div>
-                <i style={{ width: `${100 * hud.progress[0]}%` }} />
-                {hud.progress.map((p, i) => <span key={i} className={i ? '' : 'mine'} style={{ left: `${100 * p}%`, background: colours[i] }} />)}
+                <i style={{ width: `${100 * hud.progress[mine]}%` }} />
+                {hud.progress.map((p, i) => <span key={i} className={i === mine ? 'mine' : ''} style={{ left: `${100 * p}%`, background: colours[i] }} />)}
               </div>
             </div>
           </div>
           <div className="race-say" aria-live="polite">{hud.remaining <= 15 && !hud.done ? `${hud.remaining} seconds left!` : hud.spoken}</div>
+          {hud.watching !== mine && <div className="race-watch">{name(hud.watching)} is still running!</div>}
           {hud.clock < 1 && <Countdown beat={Math.ceil(-hud.clock)} />}
-          <TouchControls {...hold} toss={() => session?.heat.toss()} ammo={hud.ammo} target={hud.target} energy={hud.energy} way={hud.way} shift={hud.shift}
-            sand={road.course.id === 'desert'} away={hud.done} />
+          {pilot && <TouchControls {...hold} toss={() => session?.heat.toss()} ammo={hud.ammo} target={hud.target} energy={hud.energy} way={hud.way} shift={hud.shift}
+            sand={road.course.id === 'desert'} away={hud.done} />}
         </>
       )}
       {!ready && <Controls start={begin} />}
     </div>
   )
 }
-export default function Race({ course, ...props }: Props) {
+export default function Race({ course, room, ...props }: Props) {
   const [n, set] = useState(0)
   const restart = useRef(() => set((x) => x + 1)).current
-  const [ready, start] = useState(false)
+  const [ready, start] = useState(!!room)
   const begin = useRef(() => start(true)).current
   const [picked] = useState(() => course ?? chooseCourse(query, worldFor(props.team[0].race.meta.track)))
   const road = useMemo(() => lay(picked), [picked])
-  return <Heat {...props} road={road} seed={picked.seed ?? 1} ready={ready} begin={begin} restart={restart} key={n} />
+  return <Heat {...props} room={room} road={road} seed={picked.seed ?? 1} ready={ready} begin={begin} restart={restart} key={n} />
 }
