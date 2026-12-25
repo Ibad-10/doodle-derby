@@ -1,5 +1,10 @@
 // Live race physics. Mirrors assist() and rollout() in server/sim.py: change both together.
 // At throttle 1 with no steering, a gait plays back as it was trained.
+// Racer runs on the old straight track. With race.road (from course/course.js) it is a RoadRacer: bends, hills and moving obstacles.
+import { bestGear, GRIP, onRoad } from './course/ground.js';
+import { area, drift, facing, gap, pose } from './course/obstacles.js';
+import { makeDriver } from './course/driver.js';
+
 const TAU = Math.PI * 2;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -7,6 +12,10 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Racer {
   /** creature: { race: { xml, meta }, gears: [{ gait }] } */
   constructor(mujoco, creature) {
+    const { road, side = 0 } = creature.race;
+    if (road && new.target === Racer) return new RoadRacer(mujoco, { ...creature, race: creature.race.laid ? creature.race : { ...creature.race, ...onRoad(creature.race, road) } });
+    this.road = road;
+    this.home = side;
     this.mj = mujoco;
     this.meta = creature.race.meta;
     this.gears = creature.gears;
@@ -34,6 +43,9 @@ export class Racer {
 
   get x() { return this.data.qpos[0]; }
   get y() { return this.data.qpos[1]; }
+  /** Metres along the road and metres left of its middle. */
+  get s() { return this.x; }
+  get side() { return this.y; }
   get speed() { return this.data.qvel[0]; }
   get time() { return this.k * this.meta.dt; }
   get progress() { return clamp(this.x / this.finishX, 0, 1); }
@@ -67,16 +79,7 @@ export class Racer {
     this.stamina = clamp(this.stamina + (sprint ? -dt / 2.5 : dt / 7), 0, 1);
     if (this.k % meta.ctrl_every === 0) {
       const h = dt * meta.ctrl_every;
-      const mix = 1 - Math.exp(-h / 0.08);
-      const ctrl = data.ctrl;
-      for (let i = 0; i < this.blend.length; i++) {
-        const b = this.blend[i];
-        b.amp += (gait.amp[i] - b.amp) * mix;
-        b.offset += (gait.offset[i] - b.offset) * mix;
-        b.phase += wrap(gait.phase[i] - b.phase) * mix;
-        ctrl[i] = b.offset + this.throttle * b.amp * Math.sin(this.phase + b.phase);
-      }
-      this.phase = (this.phase + TAU * gait.freq * (sprint ? 1.3 : 1) * h) % TAU;
+      this.walk(gait, sprint ? 1.3 : 1, h);
       // Steering turns the target heading; letting go swings it back down the track.
       this.heading += c.steer ? c.steer * 1.4 * h : -this.heading * 1.2 * h;
       this.heading = clamp(this.heading, -0.9, 0.9);
@@ -104,6 +107,20 @@ export class Racer {
     }
   }
 
+  /** Moves the legs through the gait, at `pace` times its learned rhythm. */
+  walk(gait, pace, h) {
+    const mix = 1 - Math.exp(-h / 0.08);
+    const ctrl = this.data.ctrl;
+    for (let i = 0; i < this.blend.length; i++) {
+      const b = this.blend[i];
+      b.amp += (gait.amp[i] - b.amp) * mix;
+      b.offset += (gait.offset[i] - b.offset) * mix;
+      b.phase += wrap(gait.phase[i] - b.phase) * mix;
+      ctrl[i] = b.offset + this.throttle * b.amp * Math.sin(this.phase + b.phase);
+    }
+    this.phase = (this.phase + TAU * gait.freq * pace * h) % TAU;
+  }
+
   assist() {
     const { data, meta: M } = this;
     const R = data.xmat, q = data.qvel, f = data.xfrc_applied; // body 1 = torso
@@ -117,6 +134,12 @@ export class Racer {
     const drag = M.drag[this.world] * M.mass;
     f[6] = -drag * q[0] + (q[0] < 1.2 ? this.wind * M.mass : 0);
     f[7] = -drag * q[1];
+    this.scales();
+  }
+
+  /** Belly scales: easy forwards, hard sideways. */
+  scales() {
+    const { data, meta: M } = this, R = data.xmat, f = data.xfrc_applied;
     if (M.scales) {
       const V = data.cvel, P = data.xipos, C = data.subtree_com;
       for (let b = 2; b < this.mass.length; b++) {
@@ -248,4 +271,359 @@ export class Racer {
   }
 
   dispose() { this.data.delete(); this.model.delete(); }
+}
+
+const EASY = 0.5, JUMP = 4.3, TAP = 0.4, WALK = 1.7, TOP = 2.8; // WALK and TOP: metres per second everybody can reach, and where running gets hard
+/** A racer on a winding road in world coordinates. Same creature, same gaits; the ground, the help and the obstacles are the road's. */
+class RoadRacer extends Racer {
+  /** Back to the start line, at this racer's own place across the road. */
+  reset() {
+    this.on = { s: 0, side: this.home };
+    this.spans ??= this.road.obstacles.map(area);
+    this.sheet ??= Array.from(this.model.geom_type).indexOf(0);
+    this.parked = this.road.obstacles.map(() => false);
+    this.passes = {}; // obstacle id: race time until which it lets this racer through
+    super.reset();
+    Object.assign(this, {
+      line: this.home, held: {}, tapAt: -9, lastTap: -9, borderAt: -9, boost: 0, chin: 0, pace: 0, steer: 0, sprinting: false, leaning: 0, nudge: [0, 0], best: 0, driver: null, remote: false, snaps: [],
+      gear: bestGear(this.gears, this.road.surface(0)), lastWorld: this.road.surface(0),
+    });
+    this.settle();
+    this.grip(this.lastWorld);
+    this.girth ??= this.width();
+    this.stand(0, this.home);
+  }
+  /** The legs take the present gear at once, without blending. */
+  settle() {
+    const { amp, offset, phase } = this.gears[this.gear].gait;
+    this.blend = offset.map((o, i) => ({ offset: o, amp: amp[i], phase: phase[i] }));
+  }
+
+  get s() { return this.on.s; }
+  get side() { return this.on.side; }
+  /** Metres per second along the road. */
+  get speed() { const q = this.data.qvel, g = this.g; return q[0] * g.fx + q[1] * g.fy + q[2] * g.fz; }
+  get progress() { return clamp(this.s / this.road.length, 0, 1); }
+  get world() { return this.road.surface(this.s); }
+  segment() {
+    const i = this.road.surfaces.findIndex((f) => this.s < f.to);
+    return i < 0 ? this.road.surfaces.length - 1 : i;
+  }
+
+  /** Half the creature's width at rest, for the bots and for shoves. Also sets half its length. */
+  width() {
+    const P = this.data.geom_xpos, M = this.data.geom_xmat;
+    const far = (p, axis) => Math.abs(P[3 * p.geom + axis]) + (p.kind === 'sphere' ? 0 : Math.abs(M[9 * p.geom + 3 * axis + 2]) * p.halfLength) + p.radius;
+    this.half = Math.max(...this.parts.map((p) => far(p, 0)));
+    return Math.max(...this.parts.map((p) => far(p, 1)));
+  }
+
+  grip(world) {
+    if (this.sheet < 0) return;
+    this.model.geom_friction[3 * this.sheet] = GRIP[world].friction;
+    this.model.geom_solref.set(GRIP[world].solref, 2 * this.sheet);
+  }
+
+  /** Works out where on the road the body is, the road's direction there and the height above it. */
+  locate() {
+    const q = this.data.qpos;
+    this.on = this.road.find(q[0], q[1], this.on.s);
+    this.frame();
+  }
+  frame() {
+    const q = this.data.qpos, p = this.road.at(this.on.s, this.on.side), c = 1 / Math.hypot(1, p.slope), cy = Math.cos(p.yaw), sy = Math.sin(p.yaw);
+    this.g = { p, fx: cy * c, fy: sy * c, fz: p.slope * c, lx: -sy, ly: cy, nx: -cy * p.slope * c, ny: -sy * p.slope * c, nz: c };
+    this.high = (q[0] - p.x) * this.g.nx + (q[1] - p.y) * this.g.ny + (q[2] - p.z) * c;
+  }
+  /** Slides the sheet of ground under the body, level with the road there. */
+  moveGround() {
+    const { p } = this.g;
+    this.data.mocap_pos.set([p.x, p.y, p.z], 0);
+    this.data.mocap_quat.set(facing(p), 0);
+  }
+
+  /** controls: { throttle, steer -1..1 (positive = left), jump, sprint, gear? }. Gears change by themselves when gear is left out. */
+  step(c) {
+    const { mj, model, data, meta } = this, dt = meta.dt, tick = this.k % meta.ctrl_every === 0;
+    const gear = c.gear ?? bestGear(this.gears, this.world);
+    if (gear !== this.gear && this.gears[gear]) { this.gear = gear; this.events.push({ type: 'gear', gear }); }
+    this.tap(!!c.sprint);
+    this.sprinting = !!c.sprint && this.stamina > 0.02 && c.throttle > 0;
+    this.stamina = clamp(this.stamina + (this.sprinting ? -dt / 2.5 : dt / 7), 0, 1);
+    this.boost = Math.max(0, this.boost - dt);
+    if (tick) {
+      const h = dt * meta.ctrl_every;
+      this.walk(this.gears[this.gear].gait, 1, h);
+      // Steering aims across the road. Letting go swings back along it and keeps the place where you let go.
+      this.steer = c.steer || 0;
+      if (this.steer || this.dazed > 0) this.line = this.side;
+      const aim = this.steer ? this.steer * 0.7 : clamp((this.line - this.side) * 0.8, -EASY, EASY);
+      this.heading += (aim - this.heading) * (1 - Math.exp(-h / 0.13));
+      this.pace += (this.speed - this.pace) * (1 - Math.exp(-h / 0.4));
+      this.assist();
+    }
+    this.throttle += clamp((c.throttle || 0) - this.throttle, -dt * 4, dt * 2.5);
+    this.jumpWait -= dt;
+    if (c.jump && !this.held.jump && this.jumpWait <= 0 && this.downFor === 0 && this.stamina >= 0.25 && this.high < meta.z0 * 1.35 + 0.05) {
+      this.lift(JUMP);
+      this.jumpWait = 0.9;
+      this.stamina -= 0.25;
+      this.events.push({ type: 'jump' });
+    }
+    this.held.jump = !!c.jump; // one press, one jump: holding it down does nothing more
+    this.dazed = Math.max(0, this.dazed - dt);
+    this.hitWait = Math.max(0, this.hitWait - dt);
+    this.ghost = Math.max(0, this.ghost - dt);
+    this.moveGround();
+    this.moveObstacles();
+    if (tick) this.checkHit();
+    mj.mj_step(model, data);
+    this.k++;
+    if (!Number.isFinite(data.qpos[0])) return this.standUp(this.best, 0);
+    this.locate();
+    if (this.world !== this.lastWorld) {
+      this.lastWorld = this.world;
+      this.borderAt = this.time;
+      this.grip(this.world);
+      this.events.push({ type: 'terrain', world: this.world });
+      this.reward();
+    }
+    this.stayOn();
+    this.checkFall(dt);
+    this.best = Math.max(this.best, this.s);
+    if (this.finishedAt === null && this.s >= this.road.length) {
+      this.finishedAt = this.time;
+      this.events.push({ type: 'finish', time: this.time });
+    }
+  }
+
+  /** A press of Sprint close to a change of ground gives a boost. Hammering the button does not. */
+  tap(down) {
+    if (down && !this.held.sprint) {
+      const hammering = this.time - this.lastTap < 0.6;
+      this.lastTap = this.time;
+      if (!hammering) { this.tapAt = this.time; this.reward(); }
+    }
+    this.held.sprint = down;
+  }
+  reward() {
+    if (Math.abs(this.tapAt - this.borderAt) > TAP) return;
+    this.tapAt = -9;
+    this.borderAt = -99;
+    this.boost = 1.1;
+    this.events.push({ type: 'boost' });
+  }
+
+  /** Sets the speed away from the ground, whatever it was. */
+  lift(up) {
+    const q = this.data.qvel, g = this.g, add = up - (q[0] * g.nx + q[1] * g.ny + q[2] * g.nz);
+    q[0] += add * g.nx; q[1] += add * g.ny; q[2] += add * g.nz;
+  }
+  /** Throws the body: speeds along the road, to the left and up, and a roll. */
+  toss(along, left, up, roll = 0) {
+    const q = this.data.qvel, g = this.g;
+    q[0] = along * g.fx + left * g.lx + up * g.nx; q[1] = along * g.fy + left * g.ly + up * g.ny; q[2] = along * g.fz + up * g.nz;
+    q[3] = roll; q[4] = 0; q[5] = 0;
+  }
+  /** Knock this creature, for example with a thrown snowball. Speeds along the road, to the left and up. */
+  push(vx, vy, vz = 1) {
+    const q = this.data.qvel, g = this.g, a = clamp(vx, -4, 4), b = clamp(vy, -4, 4), c = clamp(vz, 0, 3);
+    q[0] += a * g.fx + b * g.lx + c * g.nx; q[1] += a * g.fy + b * g.ly + c * g.ny; q[2] += a * g.fz + c * g.nz;
+    q[3] += b; q[4] += a;
+    this.dazed = 0.7;
+    this.hitWait = Math.max(this.hitWait, 1.2);
+  }
+
+  assist() {
+    const { data, meta: M, g } = this, R = data.xmat, q = data.qvel, f = data.xfrc_applied; // body 1 = torso
+    const r = (i, j) => R[9 + 3 * i + j], w = [0, 1, 2].map((i) => r(i, 0) * q[3] + r(i, 1) * q[4] + r(i, 2) * q[5]);
+    const want = this.road.at(this.s + 0.3 + 0.25 * Math.max(0, this.pace)).yaw + this.heading, err = wrap(Math.atan2(r(1, 0), r(0, 0)) - want);
+    // Standing still is harder than running, so slow racers get more balance help. So does one that slides along on its chin
+    // for a while: that is not a fall, but it is slow. A knocked one loses its balance help.
+    const tilted = M.legs > 0 && this.dazed <= 0 && r(0, 2) * g.nx + r(1, 2) * g.ny + r(2, 2) * g.nz < 0.87;
+    this.chin = clamp(this.chin + (tilted ? 0.015 : -0.03), 0, 1);
+    const up = M.upright * (this.dazed > 0 ? 0.1 : 1.6 + 2.5 * (1 - this.throttle) + 5 * this.chin), x = r(0, 2), y = r(1, 2), z = r(2, 2);
+    f[9] = up * (y * g.nz - z * g.ny) - 0.12 * up * w[0]; // upright means square to the road, not to the sky
+    f[10] = up * (z * g.nx - x * g.nz) - 0.12 * up * w[1];
+    f[11] = -M.yaw * err - 0.15 * M.yaw * w[2];
+    const along = this.speed, across = q[0] * g.lx + q[1] * g.ly, flying = this.high > M.z0 + 0.3, drag = M.drag[this.world];
+    // A gait can settle into a shuffle after a bump. A push from behind brings it back near the speed it learned (over 4 s).
+    const learned = this.gears[this.gear].distance / 4 || 0, fast = this.sprinting || this.boost > 0;
+    const help = flying || this.downFor > 0 || this.dazed > 0 ? 0 : clamp(7 * (this.throttle * Math.max(WALK, (fast ? 1.2 : 0.8) * learned) - along), 0, 7);
+    const heavy = flying ? 0 : -2.5 * Math.max(0, along - (fast ? TOP + 0.6 : TOP));
+    // Uphill, 0.7 of the slope's pull is taken away. Boost and sprint push only on the ground.
+    const forward = help + heavy + (along < 1.2 ? this.wind : 0) + Math.max(0, 0.7 * 9.81 * g.fz) + (flying ? (this.jumpWait > 0 ? -1.2 : 0) : this.boost > 0 ? 3 : this.sprinting ? 2.2 : 0);
+    const limit = this.road.width / 2 - 0.8, over = Math.max(0, Math.abs(this.side) - limit) * Math.sign(this.side);
+    const left = (this.dazed > 0 ? 0 : this.steer ? clamp(3 * (this.steer * 1.7 - across), -4, 4) : clamp(1.6 * (this.line - this.side), -1.2, 1.2) - 0.8 * across)
+      - 14 * over - (over * across > 0 ? 5 * across : 0);
+    f[6] = M.mass * (forward * g.fx + left * g.lx - drag * q[0] + this.nudge[0]);
+    f[7] = M.mass * (forward * g.fy + left * g.ly - drag * q[1] + this.nudge[1]);
+    f[8] = M.mass * forward * g.fz;
+    this.scales();
+  }
+
+  /** The edge is soft; this last line catches a hard throw. */
+  stayOn() {
+    const edge = this.road.width / 2 - 0.15, way = Math.sign(this.side), back = Math.abs(this.side) - edge;
+    if (back <= 0) return;
+    const { data, g } = this, out = Math.max(0, way * (data.qvel[0] * g.lx + data.qvel[1] * g.ly));
+    data.qpos[0] -= way * back * g.lx; data.qpos[1] -= way * back * g.ly;
+    data.qvel[0] -= way * out * g.lx; data.qvel[1] -= way * out * g.ly;
+    this.on = { s: this.s, side: way * edge };
+    this.frame();
+  }
+
+  /** Puts the obstacles near this racer in place, and the rest out of the way. */
+  moveObstacles() {
+    let n = 1;
+    const safe = this.ghost > 0 || this.hitWait > 0;
+    this.poses = this.road.obstacles.map((o, i) => {
+      const [from, to] = this.spans[i], near = !safe && this.s > from - 2 && this.s < to + 2 && !(this.passes[o.id] > this.time), first = n;
+      n += o.parts.filter((p) => p.role === 'solid').length;
+      if (!near) {
+        if (!this.parked[i]) for (let j = first; j < n; j++) this.data.mocap_pos[3 * j + 2] = -50;
+        this.parked[i] = true;
+        return null;
+      }
+      this.parked[i] = false;
+      const P = pose(o, this.time);
+      let j = first;
+      o.parts.forEach((part, k) => {
+        if (part.role !== 'solid') return;
+        this.data.mocap_pos.set(P[k].position, 3 * j);
+        this.data.mocap_quat.set(P[k].quaternion, 4 * j++);
+      });
+      return P;
+    });
+  }
+
+  /** Finds the first thing the body touches. Moving things throw it; a gentle touch is left to the physics. */
+  checkHit() {
+    this.leaning = Math.max(0, this.leaning - 0.002);
+    if (this.finishedAt !== null) return;
+    const G = this.data.geom_xpos, M = this.data.geom_xmat, X = this.data.qpos;
+    for (const [i, o] of this.road.obstacles.entries()) if (this.poses[i]) for (const [k, part] of o.parts.entries()) {
+      if (part.role === 'show') continue;
+      const now = this.poses[i][k], [px, py, pz] = now.position;
+      if (Math.hypot(px - X[0], py - X[1], pz - X[2]) > Math.hypot(...part.size) + 2) continue;
+      for (const b of this.parts) for (const e of b.kind === 'sphere' ? [0] : [-1, 0, 1]) {
+        const at = [0, 1, 2].map((a) => G[3 * b.geom + a] + e * b.halfLength * M[9 * b.geom + 3 * a + 2]);
+        if (gap(part, now, ...at) < b.radius + 0.03) return this.hit(o, part, now, k, at);
+      }
+    }
+  }
+  hit(o, part, now, k, [x, y, z]) {
+    const { g, time } = this;
+    if (this.passes[o.id] > time - 0.05) { this.passes[o.id] = time + 0.3; return; } // still inside it when it turns solid again: wait
+    if (part.role === 'launch') {
+      this.passes[o.id] = time + 1.6;
+      this.dazed = 0;
+      this.toss(4.4, 0, 4.9);
+      this.events.push({ type: 'launch', id: o.id, kind: o.kind });
+      return;
+    }
+    const v = drift(now, pose(o, time - 0.02)[k], 0.02, x, y, z), q = this.data.qvel, d = gap(part, now, x, y, z);
+    const n = [gap(part, now, x + 0.01, y, z), gap(part, now, x, y + 0.01, z), gap(part, now, x, y, z + 0.01)].map((a) => (a - d) * 100); // away from it
+    const closing = n.reduce((sum, a, i) => sum + a * (v[i] - q[i]), 0), wet = part.role === 'splash';
+    if (!wet && closing < 0.5 && (this.leaning += 0.01) < 0.45) return;
+    this.leaning = 0;
+    const left = (a) => a[0] * g.lx + a[1] * g.ly, pushed = left(v), ahead = v[0] * g.fx + v[1] * g.fy, off = left([this.data.qpos[0] - now.position[0], this.data.qpos[1] - now.position[1]]);
+    let way = Math.sign(Math.abs(pushed) > 0.8 ? pushed : Math.abs(left(n)) > 0.3 ? left(n) : off) || 1;
+    if (this.road.width / 2 - way * this.side < 1.6) way = -way; // never off the road
+    const room = this.road.width / 2 - 0.8 - way * this.side;
+    this.toss(clamp((wet ? 1.2 : 1.8) + 0.4 * Math.max(0, ahead), 0, 4.5), way * Math.min(room, 1.5 + 0.35 * Math.abs(pushed), 3.6), wet ? 2 : 3.3, -way * (wet ? 3 : 6));
+    this.dazed = 0.7;
+    this.hitWait = 1.2;
+    this.passes[o.id] = time + 1.6;
+    this.events.push({ type: 'hit', id: o.id, kind: o.kind });
+  }
+
+  checkFall(dt) {
+    const { data, g } = this, R = data.xmat;
+    const broken = !Number.isFinite(this.high) || Math.abs(this.high) > 7 || Math.hypot(data.qvel[0], data.qvel[1]) > 14;
+    const down = broken || (this.meta.legs > 0 && R[11] * g.nx + R[14] * g.ny + R[17] * g.nz < 0.45);
+    this.wind = clamp(this.wind + (this.slow > 1 ? 2 : -0.25) * dt, 0, 2.5);
+    if (!down) {
+      this.downFor = 0;
+      if (this.s > this.markX + 0.3 || this.throttle < 0.5) { this.slow = 0; this.markX = this.s; }
+      else if ((this.slow += dt) > 2.2) this.standUp(this.s, this.side);
+      return;
+    }
+    if (this.downFor === 0) { this.falls++; this.events.push({ type: 'fall' }); }
+    if (this.high < this.meta.z0 + 0.35 || this.downFor === 0) this.downFor += dt; // the count starts on the ground
+    if (this.downFor > 0.9 || broken) this.standUp(broken ? this.best : this.s, broken ? 0 : this.side);
+  }
+
+  /** At rest on the road, facing along it. */
+  stand(s, side, lift = 0.02) {
+    const { data } = this, p = this.road.at(s, side), h = this.meta.z0 + lift;
+    data.qpos.fill(0);
+    data.qvel.fill(0);
+    data.xfrc_applied.fill(0);
+    this.on = { s, side };
+    this.frame();
+    data.qpos.set([p.x + h * this.g.nx, p.y + h * this.g.ny, p.z + h * this.g.nz, ...facing(p)], 0);
+    this.frame();
+    this.moveGround();
+    this.mj.mj_forward(this.model, data);
+  }
+  standUp(s, side) {
+    const edge = this.road.width / 2 - 1;
+    side = clamp(side, -edge, edge);
+    this.stand(s, side, 0.05);
+    Object.assign(this, { heading: 0, throttle: 0, phase: 0, downFor: 0, ghost: 2, slow: 0, markX: s, line: side, pace: 0, dazed: 0 });
+    this.events.push({ type: 'up' });
+  }
+
+  /** The buttons a computer driver presses now. The first call decides its skill and seed. */
+  autopilot(_seconds, skill = 0.7, seed = 1) { return (this.driver ??= makeDriver(this, { skill, seed }))(); }
+
+  // Rooms. Each phone runs only its own animal and sends its pose; the others are drawn from the poses that arrive.
+  /** This racer as a message for the others: see shared/protocol.ts. */
+  poseOut(index = 0) {
+    const q = this.data.qpos, out = new DataView(new ArrayBuffer(8 + 4 * q.length));
+    [index, this.gear, Math.min(255, this.falls), Math.round(this.stamina * 255)].forEach((v, i) => out.setUint8(i, v));
+    out.setFloat32(4, this.time, true);
+    for (let i = 0; i < q.length; i++) out.setFloat32(8 + 4 * i, q[i], true);
+    return out.buffer;
+  }
+  /** Takes a pose from another phone. From now on this racer is only drawn. Anything malformed or old is dropped. */
+  poseIn(buffer) {
+    const n = this.data.qpos.length, view = new DataView(buffer);
+    if (view.byteLength !== 8 + 4 * n) return false;
+    const t = view.getFloat32(4, true), q = Array.from({ length: n }, (_, i) => view.getFloat32(8 + 4 * i, true));
+    if (!Number.isFinite(t) || t < 0 || t <= (this.snaps.at(-1)?.t ?? -1) || q.some((v) => !(Math.abs(v) < 1e4)) || !(Math.abs(Math.hypot(q[3], q[4], q[5], q[6]) - 1) < 0.1)) return false;
+    Object.assign(this, { remote: true, gear: Math.min(view.getUint8(1), this.gears.length - 1), falls: view.getUint8(2), stamina: view.getUint8(3) / 255 });
+    this.snaps.push({ t, q });
+    if (this.snaps.length > 12) this.snaps.shift();
+    return true;
+  }
+  /** Draws a remote racer as it was at race time t, between the two nearest poses. No physics step. */
+  show(t) {
+    this.events.length = 0;
+    const S = this.snaps, i = S.findIndex((p) => p.t >= t), b = i < 0 ? S.at(-1) : S[i], a = (i < 0 ? S.at(-2) : S[i - 1]) ?? b;
+    if (!b) return;
+    const u = b.t > a.t ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 1, { qpos, qvel } = this.data, flip = [3, 4, 5, 6].reduce((sum, j) => sum + a.q[j] * b.q[j], 0) < 0 ? -1 : 1;
+    for (let j = 0; j < qpos.length; j++) qpos[j] = a.q[j] + (b.q[j] * (j > 2 && j < 7 ? flip : 1) - a.q[j]) * u;
+    const size = Math.hypot(qpos[3], qpos[4], qpos[5], qpos[6]) || 1;
+    for (let j = 3; j < 7; j++) qpos[j] /= size;
+    if (b.t > a.t) for (let j = 0; j < 3; j++) qvel[j] = (b.q[j] - a.q[j]) / (b.t - a.t);
+    this.k = Math.round(Math.max(0, t) / this.meta.dt);
+    this.throttle = 1;
+    this.phase = (TAU * this.gears[this.gear].gait.freq * t) % TAU;
+    this.mj.mj_forward(this.model, this.data);
+    this.locate();
+    const R = this.data.xmat, g = this.g;
+    this.downFor = this.meta.legs > 0 && R[11] * g.nx + R[14] * g.ny + R[17] * g.nz < 0.45 ? 0.1 : 0;
+    this.pace = this.speed;
+    this.best = Math.max(this.best, this.s);
+    if (this.finishedAt === null && this.s >= this.road.length) { this.finishedAt = t; this.events.push({ type: 'finish', time: t }); }
+  }
+  /** This phone drives the animal from its last pose, for a player who dropped out. */
+  takeOver() {
+    if (!this.remote) return;
+    Object.assign(this, { remote: false, snaps: [], heading: 0, line: this.side, slow: 0, markX: this.s, lastWorld: this.world, driver: null, ghost: 1 });
+    this.settle();
+    this.grip(this.world);
+  }
 }

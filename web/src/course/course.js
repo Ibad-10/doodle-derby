@@ -1,20 +1,24 @@
 // The road, shared by the physics, the picture and the camera. MuJoCo axes: x forward at the start, y left, z up, metres.
 // s is metres along the middle of the road; side is metres to the left of it. Everybody races the same road in one shared world.
+import { PARTS } from './obstacles.js'
+export { PARTS, area, facing, gap, pose } from './obstacles.js'
+
 const STEP = 0.25, RAD = Math.PI / 180
 const ease = (u) => u * u * (3 - 2 * u)
 
-/** sections: [metres, turn in degrees (left is positive), rise in metres, surface]. Joins are smooth: turn and rise ease in and out. */
+/** sections: [metres, turn in degrees (left is positive), rise in metres, surface]. Joins are smooth: turn and rise ease in and out.
+ *  start: height of the start line, chosen so no road goes below 0; the drawn skins keep themselves above 0. */
 export const COURSES = {
   desert: {
     id: 'desert', name: 'Sun Beetle Canyon', width: 10,
     sections: [[8, 0, 0, 'sand'], [14, 35, 0.6, 'sand'], [12, -50, 0.6, 'sand'], [14, -20, -1.2, 'sand'], [14, 40, 0, 'mud'], [12, 10, 1.2, 'sand'], [14, -45, -1.2, 'sand'], [12, 0, 0, 'sand']],
     obstacles: [
-      { kind: 'pots', s: 15 }, { kind: 'cart', s: 27 }, { kind: 'boulder', s: 41 }, { kind: 'geyser', s: 53 },
-      { kind: 'beetle', s: 71 }, { kind: 'boulder', s: 82 }, { kind: 'buckets', s: 93 },
+      { kind: 'pots', s: 15 }, { kind: 'cart', s: 27 }, { kind: 'boulder', s: 41, way: 'across' }, { kind: 'geyser', s: 53 },
+      { kind: 'beetle', s: 71 }, { kind: 'boulder', s: 82, way: 'along' }, { kind: 'buckets', s: 93 },
     ],
   },
   mountain: {
-    id: 'mountain', name: 'Last Lift', width: 10,
+    id: 'mountain', name: 'Last Lift', width: 10, start: 0.4,
     sections: [[8, 0, 0, 'snow'], [14, -30, 1, 'snow'], [12, 45, 0.6, 'snow'], [10, 0, 0, 'snow'], [10, -25, -1, 'snow'], [14, 15, 0, 'ice'], [12, 20, -1, 'snow'], [8, 0, 0, 'snow']],
     obstacles: [
       { kind: 'boots', s: 15 }, { kind: 'logs', s: 27 }, { kind: 'lift', s: 40 }, { kind: 'zipper', s: 60 },
@@ -25,7 +29,7 @@ export const COURSES = {
 
 /** Samples a course every 25 cm. points: { s, x, y, z, yaw }. */
 export function road(course) {
-  let x = 0, y = 0, z = 0, yaw = 0, s = 0
+  let x = 0, y = 0, z = course.start ?? 0, yaw = 0, s = 0
   const points = [{ s, x, y, z, yaw }], surfaces = []
   for (const [length, turn, rise, world] of course.sections) {
     const n = Math.round(length / STEP), yaw0 = yaw, z0 = z, from = s
@@ -54,7 +58,8 @@ export function road(course) {
     return { s: p.s + dx * Math.cos(p.yaw) + dy * Math.sin(p.yaw), side: -dx * Math.sin(p.yaw) + dy * Math.cos(p.yaw) }
   }
   const surface = (s) => (surfaces.find((f) => s < f.to) ?? surfaces.at(-1)).world
-  return { course, points, surfaces, length, width: course.width, at, find, surface }
+  const obstacles = course.obstacles.map((o, id) => ({ ...o, id, at, parts: PARTS[o.kind] }))
+  return { course, points, surfaces, obstacles, length, width: course.width, at, find, surface }
 }
 /** Five start places across the road, middle first. */
 export const STARTS = [0, 1.8, -1.8, 3.6, -3.6]
