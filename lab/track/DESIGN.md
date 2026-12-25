@@ -77,7 +77,7 @@ Read left to right. The map is schematic. Bearings in the table turn right (+) o
 | 7 / D2 Pot cascade | Three 0.52 x 0.5 x 0.65 amphorae on a 1.7 m shelf. Topple left to right in 0.9 s, roll into recesses for 0.6 s, clear 2.1 s. | The first pot rocks, and scalloped shadow marks show the order. | Trail the first pot on the left, or hop the fallen row. | Go when the shelf is empty. | Pots nest over the head and pop off in order. 0.5 s lost. |
 | 8 / D7 Dust lung | 1.8 x 2 x 0.25 pleated bellows in a dune. Inhales 1 s, blows against travel for 0.8 s, rests 1.8 s. | A little pennant sucks inward, then three dust curls point back. | Jump the low plume or follow it through at rest. | Coast during the inhale, run after the plume. | Cheeks stretch and footprints pile up for 0.6 s. No opaque dust cloud. |
 
-**Shortcut, 26-40.** At 28 choose the right kiln print or normal sand; lock choice by 31. In B, arm with Sprint between 28 and 31 (free choice even on empty stamina). At 32 a clean opening gives a moving tile strip to 38, covering 6 m in the usual time for 3 m, about **1.3 s saved**. Miss and get no ride. The two paths meet at 38 with 2 m to settle before mud. This is a shortcut in time, not missing metres. The merge flashes the gap to the last rival through it.
+**Shortcut, 26-40.** At 28 choose the right kiln print or normal sand; lock choice by 31. In B, arm with a fresh Sprint tap between 28 and 31 (free choice even on empty stamina). At 32 a clean opening gives a moving tile strip to 38, covering 6 m in the usual time for 3 m, about **1.3 s saved**. Miss and get no ride. The two paths meet at 38 with 2 m to settle before mud. This is a shortcut in time, not missing metres. The merge flashes the gap to the last rival through it.
 
 **The clip, 61-68.** A wing shadow closes over the whole pack. A runner tries to jump too early, lands on the rising scoop and sails past a rival just as both wings snap open. Aim for 0.45 m of air above the crest and 1.5 m of extra travel, never a required clearance. In B the shell skims forward under the feet and throws two fans of sand skyward instead. Keep the camera on the animal.
 
@@ -134,6 +134,8 @@ Start under the lift, cut across a white bowl and race the cabin to the station.
 
 **The clip, 33-44.** The red cabin crosses a gap in the pines. One animal disappears into the soft luggage, a short one slips under it, a third is already racing its shadow downhill. Let the caught animal's feet stick out for 0.35 s. In B the bag unzips around the runner and scatters socks, while a well-timed neighbour gets clean through. The sling is the only hazard. The cabin, cable and loose clothing can't hit anyone. Give the lift a matching high return further up the valley as scenery, not a second collision.
 
+**Fairness check.** At 4 m/s the sling reaches successive lane centres 0.5 s apart. A single crossing can't give five simultaneous openings. For scored races use five identical small baggage trays, each 1 x 1 x 1.2 m, sliding across its own strip and folding flush for 3 s of a 4 s cycle. Synchronise those trays and raise the big sling clear as scenery. Keep the shared low sling for casual races only.
+
 **Shortcut, 48-60.** From 48 to 51 choose the left express groove (Sprint in B, same free selection as the kiln). Keep the right track as the default. At 54 hit the open seam to ride a sliding floe to 58 in half the normal time, **about 1.7 s saved** at planning pace. Miss and rejoin the scratched route there without a ride. Two metres to prepare for snow. No steering while skidding. In B the floe stays flush and carries you straight ahead.
 
 **Finish.** A successful parcel flick buys about 1 m. The last 3 m stay clear. Each lane ends on a flush brass key at 76 that rings a different note and flips up a place number beyond the line. The cabin doors open behind the winner. Let close finishes make a chord. Don't cut away until the player's time is locked; never infer the result from a nose or a tail.
@@ -145,11 +147,11 @@ Candidate rigs, metres from the road under the player. FOV is vertical, in degre
 | View | Back / up / FOV on phone | Why or why not |
 |---|---|---|
 | Low chase | 4.2 / 1.8 / 60 | Great rush past scenery. Tall bodies hide the second landing and a low lip hides the fork. The current oblique chase also lets a neighbour cross the sightline. |
-| **High follow** | **5.4 / 4.15 / 65** | Both the landing and the wind-up stay above the ears. It keeps the gait visible without a second thumb on a camera stick. Outer runners can leave the portrait frame. Show place in the HUD, don't shrink the player to fit all five. |
+| **High follow** | **6.2 / 4.5 / 65** | Both the landing and the wind-up stay above the ears. It keeps the gait visible without a second thumb on a camera stick. Outer runners can leave the portrait frame. Show place in the HUD, don't shrink the player to fit all five. |
 | First person | 0 / 1.15 / 76 | Even a stabilised eye hides the thing the player spent time drawing. An actual head mount makes an inchworm miserable. At most, a brief optional replay from the lift. |
 | Side-on | 0 back, 8 to the side / 2.6 / 52 | Excellent for a torso crossing or a gait replay. Five lanes hide one another and left/right becomes depth. Use only after the result. |
 
-**Shot recipe.** In portrait aim at a point 5 m along the current forward direction and 0.45 m above the player's local ground plane. Landscape: same 5.4 m back and 4.15 m up, aim 4.6 m ahead at 0.45 m, 60 degrees vertical. The pictures show these rigs with no HUD. Keep the bottom fifth for thumbs. On level ground the feet project about three quarters of the way down in either view. No sprint zoom.
+**Shot recipe.** In portrait aim 6.4 m forward and 0.55 m above the ground height under the player. Landscape: same 6.2 m back and 4.5 m up, aim 5.9 m ahead at 0.55 m, 60 degrees vertical. The pictures show these rigs with no HUD. Keep the bottom fifth for thumbs. On level ground the feet project about three quarters of the way down in either view. No sprint zoom.
 
 **Bends and crests.** Start with the strip tangent. Blend 35% toward the heading 4 m ahead, limit yaw to 45 degrees/s and ease with a 0.18 s time constant. Never follow a leg's yaw. Follow filtered deck height over 0.2 s, not jump height. Keep roll zero. If a cliff, wing or passed cabin comes between the lens and the runner, fade only the blocking art over 0.12 s. Keep its ground warning visible until clear. Hide overlapping CPU labels first.
 
@@ -162,4 +164,4 @@ Candidate rigs, metres from the road under the player. FOV is vertical, in degre
 | From 57 m, approaching D5 | [Sun Beetle](concept-desert.png) | [Wide](concept-desert-wide.png) |
 | From 33 m, approaching S5 | [Last Lift](concept-snow.png) | [Wide](concept-snow-wide.png) |
 
-These are stills, not a driving test. Judge whether you can see the runner, tell what is about to move and point to where you want to land. A screenshot cannot tell us whether a slow body can make the window.
+I rendered both stretches in Three.js, inspected the four stills and made two passes. First I pulled the camera back, opened the skyline and put direction marks on the luggage. Then I brought the desert cliffs into portrait view and made the moving bag stand out against the snow. The outer two lanes still drop out on phones. The cabin can hide the exit briefly, so its fade needs a moving test. The pictures use stand-in animals and simplified terrain. They don't prove a slow body can make the window.

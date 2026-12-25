@@ -28,6 +28,7 @@ export type Doodle = {
   index: number
   of: number
   solved: string[] // player ids that guessed it
+  hint: string // one '_' a letter, spaces kept, a few letters shown as time runs: 'c _ m _ _' for camel is sent as 'c_m__'
   answer?: string // only after endsAt
 }
 export type Award = { kind: 'votes' | 'falls' | 'comeback' | 'hardest' | 'sniper'; player: string; text: string }
