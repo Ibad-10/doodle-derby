@@ -1,0 +1,13 @@
+# Brief: ground and scenery that look worth racing on
+Starts after `agents/craft` is merged. Write only: `web/src/course/scene/**`, `web/public/assets/ground/**`, `art/blender/**`, `web/tools/worlds*`, `CREDITS.md`, `agents/ground/**`. Read `agents/RULES.md`, `agents/craft/PROGRESS.md`, `D:/Projects/3d-playbook/PLAYBOOK.md`. Physics is read-only. Never delete files: overwrite.
+
+The owner says the snow, the track and the cactus look poor, and asked for Poly Haven textures and better parts. Keep the toy look: real surface detail in our own colours. Photo colours or photo-real plants beside clay animals would clash.
+
+1. **Ground.** From Poly Haven (all CC0): `aerial_beach_01` wind ripples for sand, `sandstone_cracks` for dry mud, `snow_02` for snow; ambientCG `Ice003` for ice. Take the bump (normal) and a light grey detail map, tint with our palette. 512 px, packed and compressed, at most 600 KB for each world, loaded after the first picture, with today's paint until then. Break the repeat with two scales and slow colour patches. On low quality use the detail map only.
+2. **Road shape.** Not a flat strip: pushed-up sand and snow banks at the kerbs, wheel and paw ruts, small drifts across the road, soft edges where one surface meets the next. Pictures only, at most 4 cm where animals walk, so feet still touch.
+3. **Snow** sparkles a little, has blue shade and rounded, thick edges. **Ice** is glossy with depth and trapped bubbles. **Sand** has warm shade and blowing grains. Footprints and slide marks stay behind.
+4. **Plants and rocks.** Good starting points (CC BY 4.0, credit them, confirm the licence on the page): "Cactus | Pack" and "Desert | Rock | (FIXED) Pack" by YadroGames, "Stylized Cactus" by rubenve, "Low Poly Pine" by Afloat Above the World. If they cannot be downloaded without the owner's sign-in, say so and model our own in Blender in that style. Cactus: round ribs, spines, flowers, three kinds and sizes, soft bends. Pines: thick, drooping snow on layered branches. Rocks: layered, rounded. Instanced, two detail levels, varied in size, angle and colour.
+5. **Depth.** Near, middle and far layers with different haze; canyon walls with bands, real-looking dunes and mountain ridges in place of plain cones.
+6. **Light.** Check in the order given in the playbook: shade against sun, contact shadows, too-pure colours, sharp edges, sameness.
+
+Phone limits from `agents/craft/BRIEF.md` still hold. Two visual rounds, same camera before and after. **Done when:** all `web/tools/worlds*` tests and `npx tsc --noEmit` pass, before/after sheets are in `agents/ground/shots/`, and PROGRESS.md gives triangles, draws, download size and what is still weak.

@@ -10,6 +10,7 @@ type View = { world: 'desert' | 'mountain'; still: boolean; finish?: boolean; se
 
 function Camera({ world, still, finish, seed }: View) {
   const route = useMemo(() => road(seed == null ? COURSES[world] : mix(world,seed)), [world,seed])
+  const scenery = useMemo(() => finish ? {...route,obstacles:[]} : route, [route,finish]) // nothing may hang in front of the podium
   const time = useRef(0)
   useFrame(({camera,size,gl},dt) => {
     if (!(camera instanceof PerspectiveCamera)) return
@@ -24,7 +25,7 @@ function Camera({ world, still, finish, seed }: View) {
     const peak = Math.max(Number(gl.domElement.dataset.triangles)||0,gl.info.render.triangles)
     if (peak && gl.domElement.dataset.triangles!==String(peak)) gl.domElement.dataset.triangles = String(peak)
   },-1)
-  return <Scene road={route} time={time} racers={[]} quality={Math.min(innerWidth,innerHeight)<600?'low':'auto'}/>
+  return <Scene road={scenery} time={time} racers={[]} quality={Math.min(innerWidth,innerHeight)<600?'low':'auto'}/>
 }
 
 export default function World(props: View) {

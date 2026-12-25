@@ -11,16 +11,17 @@
 .streamers {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .rostrum-show {
   position:absolute;inset:21% 3% 25%;display:flex;justify-content:center;align-items:end;
-  --step:15dvh;--animal:22dvh;
+  max-width:1200px;margin-inline:auto; /* big windows show more world, not bigger blocks */
+  --step:min(15dvh,100px);--animal:22dvh;--close:min(35dvh,400px);
 }
 .standee {
   width:18%;position:relative;--plinth:#70ae9f;--shade:#27776b;
   transition:width .5s ease, bottom .5s ease;
 }
-.standee.step0 {width:26%;--step:18dvh;--animal:32dvh;--plinth:#ffce46;--shade:#d17b25;z-index:2}
-.step1 {--plinth:#c2dcf0;--shade:#708aa8;--step:17dvh}
+.standee.step0 {width:26%;--step:min(18dvh,130px);--animal:32dvh;--plinth:#ffce46;--shade:#d17b25;z-index:2}
+.step1 {--plinth:#c2dcf0;--shade:#708aa8;--step:min(17dvh,116px)}
 .step2 {--plinth:#ffa978;--shade:#b25232}
-.step3,.step4 {--animal:17dvh;--step:12dvh}
+.step3,.step4 {--animal:17dvh;--step:min(12dvh,80px)}
 .step4 {--plinth:#c3afff;--shade:#8273b7}
 .partners {position:relative;display:flex;align-items:end;justify-content:center;z-index:1;pointer-events:none}
 .rostrum-show .sculpture {
@@ -29,8 +30,8 @@
   animation:sulk 2.4s ease-in-out infinite;
 }
 .rostrum-show.opening .step0 .sculpture {
-  height:calc(35dvh * var(--ratio));width:calc(35dvh * var(--ratio));
-  translate:0 calc((var(--ratio) - 1)*17.5dvh);
+  height:calc(var(--close) * var(--ratio));width:calc(var(--close) * var(--ratio));
+  translate:0 calc((var(--ratio) - 1)*var(--close)/2);
 }
 .rostrum-show .step0 .sculpture {animation:leap 1.2s ease-in-out infinite}
 .opening .step2 .sculpture {animation:slip 2.2s ease-in-out}

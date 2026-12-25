@@ -74,7 +74,8 @@ try {
     const requests = await page.evaluate(()=>['navigation','resource'].flatMap(t=>performance.getEntriesByType(t).map(r=>[r.name,r.encodedBodySize])))
     const bytes = requests.reduce((n,r)=>n+r[1],0)
     console.log(`Cold title: Play in ${ms} ms, ${bytes} encoded bytes (${requests.length} requests)`)
-    assert.ok(ms < 1500 && bytes <= 3000000 && !requests.some(([url])=>url.includes('.wasm')), JSON.stringify(requests))
+    if (ms >= 1500) errors.push(`Play took ${ms} ms, limit 1500 (needs a quiet computer)`) // reported at the end, so the other checks still run
+    assert.ok(bytes <= 3000000 && !requests.some(([url])=>url.includes('.wasm')), JSON.stringify(requests))
     const pen = await page.getByLabel('Draw something!',{exact:true}).boundingBox()
     const touch = await page.context().newCDPSession(page)
     for (let i=0; i<=22; i++) {
