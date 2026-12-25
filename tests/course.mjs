@@ -12,6 +12,7 @@ for (const c of Object.values(COURSES)) {
   assert(tight >= c.width / 2 + 3, `${c.id} bends at ${tight.toFixed(1)} m`)
   for (let i = 0; i < P.length; i += 8) for (let j = i + 80; j < P.length; j += 8) assert(Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y) > c.width + 2, `${c.id} meets itself`)
   for (let s = 0; s <= r.length; s += 0.7) for (const side of STARTS) { const p = r.at(s, side), f = r.find(p.x, p.y, s + 1); assert(Math.abs(f.s - s) < 0.3 && Math.abs(f.side - side) < 0.1, `${c.id} lost ${s} ${side}: ${f.s} ${f.side}`) }
+  for (const s of [-9, -5, r.length + 3, r.length + 9]) for (const side of [-3, 2]) { const p = r.at(s, side), f = r.find(p.x, p.y, s); assert(Math.abs(f.s - s) < 0.1 && Math.abs(f.side - side) < 0.1, `${c.id} lost ${s} ${side} outside the race: ${f.s} ${f.side}`) }
   for (const o of c.obstacles) assert(o.s > 10 && o.s < r.length - 4)
   console.log('ok', c.id, `${r.length} m, steepest ${steep.toFixed(1)} degrees, tightest bend ${tight.toFixed(1)} m`)
 }

@@ -27,7 +27,6 @@ const Party = lazy(() => import('./party/Party')) // scripted scenes, for lookin
 const RealParty = lazy(() => import('./party/RealParty'))
 const GuessGame = lazy(async () => ({ default: (await import('./guess/GuessGame')).GuessGame }))
 const Credits = lazy(async () => ({ default: (await import('./Credits')).Credits }))
-const SoloTouch = lazy(async () => ({ default: (await import('./Controls')).SoloTouch }))
 const loadDerby = () => import('./Derby')
 const Workshop = lazy(async () => ({ default: (await loadDerby()).Workshop }))
 const Notebook = lazy(async () => ({ default: (await loadDerby()).Notebook }))
@@ -246,7 +245,7 @@ function App() {
             <h1>How to play</h1>
             <p>Draw a racer in 90 seconds. Give it feet or let it slither.</p>
             <p>Playing with friends? Guess their drawings while the racers train.</p>
-            <p>Drag on the left to steer. On a keyboard, hold W to run and use A and D to steer.</p>
+            <p>Drag on the left to steer. Your racer runs by itself. Tap Jump and Sprint. On a keyboard, use the arrows, Space and Shift.</p>
             <button onClick={() => explain(false)}>Got it</button>
             <button className="link" onClick={() => { explain(false); show('credits') }}>Credits</button>
           </section>
@@ -303,7 +302,6 @@ function App() {
           )}
           {page === 'race' && (
             <Recovery fallback={<b className="paper">Returning to the notebook...</b>} onFailure={recover}>
-              <SoloTouch gears={book!.team[0].gears}/>
               <Race
                 recover={recover}
                 team={book!.team}

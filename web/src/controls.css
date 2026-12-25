@@ -1,49 +1,95 @@
-.paper.controls>button { margin-top: 12px }
+.race { --dark: #172d4b; --sun: #ffce46; --blue: #264e91; --cream: #fff5db }
+.stage.page-race .race { background: linear-gradient(#3f9fc6, #ffe3b5 45%) }
+.race:has(.race-top):before { display: none }
+.race > .paper.controls {
+  position: absolute; inset: 0; margin: auto; height: max-content; z-index: 8;
+  width: min(640px, 94vw); max-height: 92dvh; overflow: auto; padding: 22px 30px; color: var(--dark);
+}
+
+/* Along the top: place and progress. The page's own home and sound buttons keep the corners. */
+.race > .race-top {
+  position: absolute; z-index: 4; pointer-events: none; display: flex; align-items: center; gap: 10px;
+  top: max(6px, env(safe-area-inset-top)); left: calc(max(5px, env(safe-area-inset-left)) + 54px); right: calc(max(12px, env(safe-area-inset-right)) + 56px);
+  justify-content: space-between; color: white; font: 18px Lilita, sans-serif;
+}
+.race-place { background: var(--dark); border-radius: 12px; padding: 4px 11px 6px; rotate: -3deg; white-space: nowrap; font-size: 17px; box-shadow: 0 4px 8px #0f203155 }
+.race-place b { color: var(--sun); font-size: 27px }
+.race-line { background: var(--dark); border-radius: 14px; padding: 5px 16px 11px; flex: 0 1 300px; min-width: 0; text-align: center; box-shadow: 0 4px 8px #0f203155 }
+.race-line b { display: block; font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.race-line div { position: relative; height: 7px; margin-top: 5px; border-radius: 7px; background: #75879f }
+.race-line div > i { position: absolute; inset: 0 auto 0 0; border-radius: 7px; background: var(--sun) }
+.race-line span { position: absolute; top: 50%; width: 11px; height: 11px; translate: -50% -50%; border-radius: 50%; border: 2px solid var(--dark); transition: left .12s linear }
+.race-line .mine { width: 19px; height: 19px; border: 3px solid white; z-index: 1 }
+/* The commentator speaks in the sky, never over the road. */
+.race > .race-say {
+  position: absolute; z-index: 3; pointer-events: none; left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 24px);
+  top: calc(max(6px, env(safe-area-inset-top)) + 58px); padding: 4px 13px 5px; border-radius: 12px; background: #172d4be0; color: white; font: 16px/1.2 Lilita, sans-serif; text-align: center; text-wrap: balance;
+}
+.race > .race-say:empty { display: none }
+.race > .race-name {
+  position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .25s;
+  background: var(--dark); color: white; border-radius: 9px; padding: 2px 9px 3px; font: 15px Lilita, sans-serif; white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis;
+}
+.race > .race-name.mine { background: var(--sun); color: var(--dark); font-size: 19px }
+@media (orientation: landscape) {
+  .race > .race-top { justify-content: flex-start }
+  .race-line { position: fixed; left: 50%; translate: -50%; top: max(6px, env(safe-area-inset-top)); width: min(300px, 34vw) }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  /* No sky to spare here: the line takes the place of the course name, above the progress line. */
+  .race > .race-say:not(:empty) { top: max(5px, env(safe-area-inset-top)); max-width: calc(100vw - 340px); min-width: min(300px, 34vw); padding: 3px 14px; min-height: 26px; display: grid; place-items: center; z-index: 5; background: var(--dark); font-size: 15px }
+}
+
+/* Thumbs: steer anywhere on the left half, two big keys on the lower right. */
 .thumbs {
-  position: fixed; inset: 0; pointer-events: none; z-index: 6;
+  --dark: #172d4b; --sun: #ffce46; --blue: #264e91; --key: clamp(72px, min(22vw, 22dvh), 96px); --side: max(12px, env(safe-area-inset-right));
+  position: fixed; inset: 0; pointer-events: none; z-index: 6; transition: translate .5s ease-in;
   --bottom: max(14px, env(safe-area-inset-bottom));
 }
+.thumbs.away { translate: 0 60%; visibility: hidden; transition: translate .5s ease-in, visibility 0s .5s }
 .thumbs button, .steering {
-  position: absolute; pointer-events: auto; touch-action: none; user-select: none;
+  position: absolute; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none;
   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
 .steering { inset: 0 50% 0 0 }
 .steering span {
-  position: absolute; left: 10%; bottom: calc(var(--bottom) + 8px);
+  position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: calc(var(--bottom) + 8px); pointer-events: none;
   display: flex; align-items: center; justify-content: space-between;
-  border: 2px solid #fff9; color: white; background: #113549bd; border-radius: 40px;
-  font: 32px Lilita; width: 142px; height: 54px; padding: 0 10px;
+  border: 2px solid #fff9; color: white; background: #172d4bc9; border-radius: 40px;
+  font: 32px Lilita, sans-serif; width: 156px; height: 58px; padding: 0 14px;
 }
-.steering i { width: 40px; height: 40px; border-radius: 50%; background: var(--cream); box-shadow: inset 0 -5px #dcb37d }
+.steering i { width: 42px; height: 42px; border-radius: 50%; background: #fff5db; box-shadow: inset 0 -5px #dcb37d }
+.steering b { transition: scale .12s }
+.steering b.free { color: var(--sun); scale: 1.3 }
 .thumbs button {
-  bottom: var(--bottom); width: min(21vw, 90px); height: min(19vw, 76px);
-  right: max(12px, env(safe-area-inset-right)); border-radius: 45%;
-  border: 3px solid #fff8; padding: 0; font-size: 21px;
+  bottom: var(--bottom); right: var(--side); width: var(--key); height: var(--key); border-radius: 26px; padding: 0 0 4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: 18px/1.1 Lilita, sans-serif;
+  border: 0; transform: none; transition: background .12s;
 }
-.thumbs .hop { right: calc(max(12px, env(safe-area-inset-right)) + min(21vw, 90px) + 9px); background: var(--gold); color: var(--ink); box-shadow: 0 5px #a5632c }
-.thumbs .throw { bottom: calc(var(--bottom) + min(19vw, 76px) + 14px); width: 100px; height: 48px; background: #d7f8ff; color: #123d53; box-shadow: 0 4px #277493 }
-.thumbs .throw:disabled { opacity: .67 }
-.thumbs button:active { transform: translateY(4px); box-shadow: none }
-@media (pointer: coarse) {
-  .stage.page-race .race :is(.touch,.gears button,.restart,.toss,.instructions) { display: none }
-  .stage.page-race .race .gears { left: 13px; transform: none; bottom: 99px; width: auto }
-  .stage.page-race .race .gears label { display: grid; position: static; width: 140px; padding: 4px 8px; font-size: 13px }
-  .stage.page-race .race .gears progress { width: 100% }
-  .stage.page-race .race .caption { top: auto; bottom: 172px; max-width: 90%; font-size: 16px }
+.thumbs button:active { transform: translateY(3px) }
+.thumbs button svg { flex: none }
+.thumbs .hop { background: var(--sun); color: var(--dark); box-shadow: inset 0 3px #ffffff75, 0 5px #bf701c, 0 9px 12px #11264640 }
+.thumbs .boost { right: calc(var(--side) + var(--key) + 11px); background: var(--blue); color: white; box-shadow: inset 0 3px #ffffff40, 0 5px #102e46, 0 9px 12px #11264640 }
+.thumbs .boost.now { background: #19b7a5; color: white; box-shadow: inset 0 3px #ffffff60, 0 5px #006454, 0 0 0 6px #c1f2d2cc }
+.thumbs .boost em { display: block; width: 62%; height: 7px; margin-top: 4px; border-radius: 6px; background: #ffffff4d; overflow: hidden }
+.thumbs .boost em i { display: block; height: 100%; border-radius: 6px; background: var(--sun) }
+.thumbs .throw {
+  bottom: calc(var(--bottom) + var(--key) + 16px); width: 92px; height: 50px; border-radius: 18px; flex-direction: row; gap: 5px; font-size: 19px;
+  background: #fff5db; color: var(--dark); box-shadow: 0 4px #d5af79, 0 8px 10px #11264630;
 }
-@media (pointer: coarse) and (orientation: landscape) {
-  .stage.page-race .race .caption { bottom: 14px; max-width: calc(100vw - 410px); font-size: 15px }
-  .stage.page-race .race .gears { left: 5% }
-}
-.controls{width:min(720px,94vw);max-height:92dvh;overflow:auto;padding:26px 34px;color:#234941}
+.thumbs .throw:disabled { background: #e9e2d0d9; color: #4b5b72; box-shadow: 0 4px #b9ab93 }
+.thumbs kbd { font: 12px Lilita, sans-serif; opacity: .8 }
+.thumbs button:focus-visible, .controls button:focus-visible { outline: 3px solid var(--dark); outline-offset: 2px; box-shadow: 0 0 0 7px white }
+@media (pointer: coarse) { .stage.page-race .race .toss { display: none } }
+@media (prefers-reduced-motion: reduce) { .thumbs, .thumbs.away, .race-line span, .steering b { transition: none } }
+
 .controls h1{margin:0 0 12px;font-size:clamp(26px,5.5dvh,40px)}
-.controls ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;text-align:left}
-.controls li{display:grid;grid-template-columns:132px 1fr;align-items:center;gap:16px}
+.controls ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;text-align:left}
+.controls li{display:grid;grid-template-columns:112px 1fr;align-items:center;gap:16px}
 .controls li>span{display:flex;gap:6px;justify-content:flex-end}
-.controls li b{font:20px Lilita}
-.controls li p{margin:0;font-size:17px;line-height:1.2}
-.controls kbd{display:inline-grid;place-items:center;min-width:42px;min-height:40px;padding:2px 10px;border-radius:10px;font:19px Lilita;color:#234941;background:#fffdf4;border:2px solid #be7336;box-shadow:0 4px #d8b786}
-.controls .gear-tip{margin:16px 0;font-size:18px;line-height:2}
-.controls .gear-tip kbd{min-width:30px;min-height:30px;padding:0 6px;font-size:16px;box-shadow:0 3px #d8b786}
-@media(max-width:600px){.controls{padding:20px 18px}.controls li{grid-template-columns:96px 1fr;gap:10px}.controls kbd{min-width:38px;padding:2px 8px;font-size:16px}.controls li p{font-size:15px}}
-@media(max-height:500px){.controls{padding:14px 24px}.controls ul{grid-template-columns:1fr 1fr;gap:6px 14px}.controls li{grid-template-columns:84px 1fr;gap:8px}.controls li p{font-size:14px}.controls .gear-tip{margin:6px 0}}
+.controls li b{font:20px Lilita, sans-serif}
+.controls li p{margin:0;font-size:18px;line-height:1.15}
+.controls kbd{display:inline-grid;place-items:center;min-width:44px;min-height:40px;padding:2px 10px;border-radius:10px;font:19px Lilita, sans-serif;color:#172d4b;background:#fffdf4;border:2px solid #be7336;box-shadow:0 4px #d8b786}
+.paper.controls>button{margin-top:18px;min-height:54px;padding:8px 34px;font-size:24px;background:#ffce46;color:#172d4b;box-shadow:inset 0 3px #ffffff75,0 5px #bf701c}
+@media(max-width:600px){.race > .paper.controls{padding:18px 16px}.controls li{grid-template-columns:92px 1fr;gap:12px}.controls kbd{min-width:38px;padding:2px 8px;font-size:17px}.controls li p{font-size:17px}}
+@media(max-height:500px){.race > .paper.controls{padding:12px 20px;width:min(760px,94vw)}.controls ul{grid-template-columns:1fr 1fr;gap:8px 16px}.controls li{grid-template-columns:80px 1fr;gap:10px}.controls li p{font-size:16px}.paper.controls>button{margin-top:12px;min-height:48px}}

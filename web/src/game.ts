@@ -466,7 +466,7 @@ const lines = script.race
 export type Cue = keyof typeof lines
 export function podiumLine(f: Finish, name: string) {
   const { closed, first, second, third, fourth } = script.podium
-  return (f.dnf ? closed : [first, second, third, fourth][f.place - 1])[0].replaceAll('{guess}', () => name)
+  return (f.dnf ? closed : [first, second, third, fourth][f.place - 1] ?? closed)[0].replaceAll('{guess}', () => name)
 }
 /** Tell the server a race began, so it can check the finish time against its own clock. */
 export function startClock(id: string) {

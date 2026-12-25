@@ -65,24 +65,20 @@ function Leaderboard({ board }: { board: Board }) {
     </section>
   )
 }
-function localReview(f: Finish, book: Book): Review {
+function localReview(f: Finish): Review {
   if (f.dnf)
     return {
       why: ['The course closed before you reached the ribbon.'],
       tip: 'Try a lower body and wider feet.',
       roast: 'My feet took the scenic route.',
     }
-  const player = book.team[0]
-  const mismatch = f.splits.find((s) => player.gears[s.gear].world !== s.world)
   const slowest = f.splits.reduce(
     (a, b) => (a.seconds > b.seconds ? a : b),
     f.splits[0] ?? { world: 'course', seconds: f.time, gear: 0 },
   )
   return {
     why: [
-      mismatch
-        ? `You left ${mismatch.world} in the ${player.gears[mismatch.gear].world} gear. Try switching earlier.`
-        : `You finished each stretch in the right gear.`,
+      'Tap Sprint just as the ground changes for a free boost.',
       f.falls
         ? `${f.falls === 1 ? 'One tumble' : f.falls + ' tumbles'} cost you momentum. Try a shorter sprint.`
         : `You stayed upright. The ${slowest.world} took the most time (${slowest.seconds.toFixed(1)}s).`,
@@ -171,11 +167,11 @@ export function Results({
     const ctrl = new AbortController()
     const fallback = () => {
       if (!ctrl.signal.aborted) {
-        set(localReview(f, book))
+        set(localReview(f))
       }
     }
     const { place, time, falls, splits } = f
-    if (f.dnf) set(localReview(f, book))
+    if (f.dnf) set(localReview(f))
     else if (!book.demo)
       request<Review>(
         api + '/debrief',
@@ -202,7 +198,7 @@ export function Results({
     )
   const me=book.team[0]
   const world=setting({id:riddleId,track})==='snow'?'mountain':'desert'
-  const notes=review??localReview(f,book)
+  const notes=review??localReview(f)
   return <Podium team={book.team} order={f.order} mine={0} world={world} time={f.time} dnf={f.dnf}
     headline={f.dnf?'You didn’t finish':<>You came <em>{placeName(f.place-1)}!</em></>}
     again={raceAgain} spotlight={spotlight} line={notes.roast} tip={notes.tip} choices={[
