@@ -5,15 +5,15 @@
       "Ugly, but quick!"
     ],
     "snow": [
-      "Direct hit! Free ice cream!",
+      "Direct hit! Free wash!",
       "Snow delivery, signed for!"
     ],
     "last": [
       "Last! To be fair, it was drawn that way.",
-      "The snowman is judging you, and he has no legs."
+      "The cactus is judging you, and it has no legs."
     ],
     "stretch": [
-      "Last stretch! The cocoa is getting cold!",
+      "Last stretch! I can smell the podium!",
       "Sprint! The ribbon is right there!"
     ],
     "pace": [
@@ -23,18 +23,18 @@
       "Drawn with confidence. Not accuracy, but confidence."
     ],
     "hit": [
-      "That bauble had better outlines than you.",
+      "That obstacle had better outlines than you.",
       "Bonk! That is one way to fix the proportions.",
-      "Even the snowball is better drawn."
+      "Even the road is better drawn."
     ],
     "start": [
       "Is that a {guess}? I beg to disagree.",
       "Our judges were told it is a {guess}. They want proof."
     ],
     "pass": [
-      "Gift wrapped that pass!",
+      "Signed your name on that pass!",
       "One less tail to chase.",
-      "A very merry shortcut!",
+      "What a cheeky shortcut!",
       "That counts as flying.",
       "Look at those knees go!",
       "Signed, sealed, overtaken."
@@ -42,10 +42,10 @@
     "lost": [
       "A rival slips by!",
       "Follow those footprints.",
-      "Someone had extra cocoa.",
+      "Someone had extra breakfast.",
       "Time to sprint?",
-      "They found another gear!",
-      "A little festive traffic."
+      "They found extra legs!",
+      "A little traffic out there."
     ],
     "fall": [
       "Down it goes! Blame the artist.",
@@ -54,19 +54,19 @@
     ],
     "terrain": [
       "New ground, new rhythm!",
-      "Check those gears.",
+      "Check those feet.",
       "Fresh tracks ahead.",
       "How is the grip?",
       "Watch your footing!",
       "Time to change steps?"
     ],
     "wrong": [
-      "Try the matching gear.",
+      "Try a steadier line.",
       "Those feet need a shift!",
       "Check the surface label!",
       "Wrong shoes for the party.",
       "Give the other gait a go.",
-      "Match the gear to the ground!"
+      "Match your feet to the ground!"
     ],
     "finish": [
       "A {guess}, allegedly, has finished!"
@@ -74,7 +74,7 @@
   },
   "podium": {
     "closed": [
-      "The cocoa is still warm!"
+      "The crowd saved you a seat!"
     ],
     "first": [
       "First place! Art teachers everywhere are furious."

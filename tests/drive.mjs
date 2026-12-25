@@ -30,9 +30,9 @@ try {
     for (const line of [[[.25, .45], [.7, .45], [.7, .62], [.25, .62], [.25, .45]], [[.32, .62], [.32, .85]], [[.62, .62], [.62, .85]], [[.7, .45], [.82, .3]]]) {
       const at = ([u, v]) => [b.x + b.width * u, b.y + b.height * v]; await p.mouse.move(...at(line[0])); await p.mouse.down(); for (const q of line.slice(1)) await p.mouse.move(...at(q), { steps: 8 }); await p.mouse.up()
     }
-    await click('Done'); await p.getByText('Your gears').waitFor({ timeout: 60000 }); await click('Race')
+    await click('Done') // the training camp walks to the start by itself
   }
-  await p.getByRole('button', { name: 'Start race' }).waitFor({ timeout: 60000 })
+  await p.getByRole('button', { name: 'Start race' }).waitFor({ timeout: 90000 })
   await p.locator('.race canvas').waitFor({ timeout: 60000 }).catch(() => {})
   await p.waitForTimeout(2500)
   await shot('card')

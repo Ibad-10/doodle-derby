@@ -23,7 +23,8 @@ async function field() {
     for (const g of c.gears) if (!have.gears.some((x) => x.world === g.world)) have.gears.push(g)
     found.set(c.name, have)
   }
-  return [recorded.creature, ...found.values()].slice(0, racers)
+  // Clay animals first: the recorded lizard is one black scribble and hard to see.
+  return [...found.values(), recorded.creature].slice(0, racers)
 }
 function address(course: string, seed?: number) {
   query.set('course', course)
