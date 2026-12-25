@@ -5,13 +5,14 @@ import { fixtures, mute, ordinal, request, soundtrack, title, type Creature, typ
 import { COURSES, STARTS } from './course/course.js'
 import { chooseCourse } from './course/heat'
 import { Recovery } from './Recovery'
+import { soon } from './soon'
 import './style.css'
 import './physical.css'
 import './responsive.css'
 import './party/party.css'
 
 document.title = `${title} | Race`
-const Race = lazy(() => import('./Race')), Podium = lazy(async () => ({ default: (await import('./Podium')).Podium }))
+const Race = lazy(() => import('./Race')), Podium = soon(async () => ({ default: (await import('./Podium')).Podium }))
 const query = new URLSearchParams(location.search), racers = Math.min(STARTS.length, Math.max(1, Number(query.get('racers')) || STARTS.length))
 
 /** The recorded player and one of each computer animal, with every gait they know. */
@@ -36,7 +37,7 @@ function Tryout() {
   const [team, setTeam] = useState<Creature[]>(), [failed, fail] = useState(false)
   const [course, pick] = useState(() => chooseCourse(query, 'desert', undefined, true))
   const [result, end] = useState<Finish>(), [n, again] = useState(0), [quiet, hush] = useState(false)
-  useEffect(() => { void field().then(setTeam, () => fail(true)) }, [])
+  useEffect(() => { Podium.fetchAhead(); void field().then(setTeam, () => fail(true)) }, [])
   useEffect(() => mute(quiet), [quiet])
   useEffect(() => soundtrack('race'), [quiet])
   const labels = useMemo(() => team?.map((c, i) => (i ? c.name : 'You')), [team])

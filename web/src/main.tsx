@@ -10,6 +10,7 @@ import { CourseWorld, requestedWorld } from './course/setting'
 import { worldFor } from '../../shared/worlds'
 import type { Scene } from './party/fake'
 import { saved } from './room'
+import { soon } from './soon'
 import { today, TURNS } from '../../shared/worlds'
 import { accounts, bringsGuests, currentPlayer, restorePlayer, watchPlayer } from './player'
 import './draw.css'
@@ -35,8 +36,8 @@ const Credits = lazy(async () => ({ default: (await import('./Credits')).Credits
 const loadDerby = () => import('./Derby')
 const Workshop = lazy(async () => ({ default: (await loadDerby()).Workshop }))
 const Notebook = lazy(async () => ({ default: (await loadDerby()).Notebook }))
-const Race = lazy(async () => ({ default: (await loadDerby()).Race }))
-const Results = lazy(async () => ({ default: (await loadDerby()).Results }))
+const Race = soon(async () => ({ default: (await loadDerby()).Race }))
+const Results = soon(async () => ({ default: (await loadDerby()).Results }))
 const stagePreview = location.pathname.endsWith('/stage.html')
 const stageScene = stagePreview ? query.get('scene') : null
 const stageWorld = stagePreview ? query.get('world') === 'mountain' ? 'mountain' : 'desert' : undefined
@@ -51,6 +52,8 @@ function preloadTrack(retry = false) {
     for (const c of team) pollClay(c)
   })).catch(() => {})
   void fetch('/assets/music/race.mp3', { cache: 'force-cache' }).catch(() => {})
+  Race.fetchAhead()
+  Results.fetchAhead()
   void loadDerby()
     .then((m) => m.preloadTrack(retry))
     .catch(() => {})

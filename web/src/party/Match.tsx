@@ -15,17 +15,18 @@ import { useChat } from '../camp/chat'
 import { worldFor } from '../../../shared/worlds'
 import { clay, hasClay, lent, picture, useCast, type Cast } from './cast'
 import { makeLink } from './link'
+import { soon } from '../soon'
 import { train, trained, type Training } from './training'
 import './derby.css'
 
 const loadDerby = () => import('../Derby')
-const Draw = lazy(async () => ({ default: (await import('../Draw')).Draw }))
+const Draw = soon(async () => ({ default: (await import('../Draw')).Draw }))
 const Camp = lazy(async () => ({ default: (await import('../camp/Camp')).Camp }))
-const Race = lazy(async () => ({ default: (await loadDerby()).Race }))
-const Show = lazy(() => import('./Show'))
+const Race = soon(async () => ({ default: (await loadDerby()).Race }))
+const Show = soon(() => import('./Show'))
 /** Everything heavy, fetched while people are still in the lobby. */
 export function preload() {
-  void Promise.all([loadDerby(), import('../Draw'), import('./Show')]).catch(() => {})
+  for (const screen of [Race, Draw, Show]) screen.fetchAhead()
   void fetch('/assets/music/race.mp3', { cache: 'force-cache' }).catch(() => {})
 }
 
