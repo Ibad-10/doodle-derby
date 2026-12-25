@@ -45,6 +45,9 @@ function beveled(size: XYZ, radius: number) {
 // Bake each fixed collection of shapes into a single indexed, vertex-painted mesh.
 // Local axes are the same as the road: forward, left, up.
 export class Clay {
+  low: boolean
+
+  constructor(low = false) { this.low = low }
   positions: number[] = []
   normals: number[] = []
   colors: number[] = []
@@ -72,15 +75,24 @@ export class Clay {
   }
 
   ball(c: string, p: XYZ, radii: XYZ, rot?: XYZ, n = 8) {
-    this.add(new T.SphereGeometry(1, n, Math.ceil(n * .6)).rotateX(half).scale(...radii), c, p, rot)
+    if (this.low) n = n >= 12 ? 8 : 5
+    this.add(new T.SphereGeometry(1, n, this.low ? (n === 8 ? 4 : 3) : Math.ceil(n * .6)).rotateX(half).scale(...radii), c, p, rot)
   }
 
   box(c: string, p: XYZ, size: XYZ, radius = 0, rot?: XYZ) {
-    this.add(radius ? beveled(size, radius) : new T.BoxGeometry(...size), c, p, rot)
+    this.add(radius && (!this.low || radius >= .12) ? beveled(size, radius) : new T.BoxGeometry(...size), c, p, rot)
   }
 
   tube(c: string, p: XYZ, bottom: number, top: number, height: number, rot?: XYZ, n = 10) {
-    this.add(new T.CylinderGeometry(top, bottom, height, n).rotateX(half), c, p, rot)
+    this.add(new T.CylinderGeometry(top, bottom, height, this.low ? Math.min(n, 6) : n).rotateX(half), c, p, rot)
+  }
+
+  // Press painted features into the curved surface instead of leaving hard corners sticking out.
+  round(radius: number) {
+    for (let i = 0; i < this.positions.length; i += 3) {
+      const p = this.positions, length = Math.hypot(p[i], p[i + 1], p[i + 2])
+      if (length > radius) for (let j = i; j < i + 3; j++) p[j] *= radius / length
+    }
   }
 
   geometry() {

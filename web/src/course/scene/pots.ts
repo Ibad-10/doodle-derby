@@ -1,15 +1,18 @@
 import { cream, gold, ink, teal, type Model } from './clay'
 
-export const pots: Model = (k, i) => {
-  const clay = ['#d65128', '#ef7541', '#ce4831'][i]
-  k.ball(clay, [0, 0, -.04], [.64, .64, .7], undefined, 12)
-  k.tube(clay, [0, 0, .51], .32, .4, .44)
-  k.tube(gold, [0, 0, .72], .48, .48, .13)
-  k.tube(ink, [0, 0, .784], .36, .36, .02)
-  k.tube(cream, [0, 0, 0], .66, .66, .28)
-  k.tube(teal, [0, 0, 0], .675, .675, .13)
+export const pots: Model = k => {
+  const clay = '#db502a'
+  k.tube(clay, [0, 0, -.28], .39, .51, .83)
+  k.tube(clay, [0, 0, .28], .51, .34, .32)
+  k.tube(clay, [0, 0, .53], .33, .43, .23)
+  k.tube(gold, [0, 0, .64], .46, .46, .12)
+  k.tube(ink, [0, 0, .7], .34, .34, .012)
+  k.tube(cream, [0, 0, -.33], .48, .51, .26)
+  k.tube(teal, [0, 0, -.33], .5, .51, .12)
   for (const d of [-1, 1]) {
-    k.ball(clay, [0, d * .5, .4], [.11, .24, .12], [-d * .53, 0, 0])
-    k.ball(ink, [-.52, d * .16, .32], [.062, .067, .11])
+    k.ball(clay, [0, d * .43, .37], [.085, .147, .23], [d * .38, 0, 0])
+    k.ball(cream, [-.445, d * .17, .11], [.096, .123, .155])
+    k.ball(ink, [-.515, d * .17 + .032, .12], [.04, .06, .083], undefined, 6)
   }
+  k.ball(ink, [-.49, 0, -.096], [.034, .068, .082], undefined, 6)
 }

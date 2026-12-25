@@ -10,20 +10,20 @@ skies. The free kits listed in the track research are not bundled.
 | `land.ts` | Dunes, sandstone mesas, rocks, flowering cacti, lizard, snowbanks, pines, chalets, peaks and clouds |
 | `light.ts` | Gradient sky, sun glow, haze and colour curve |
 | `pots.ts` | Painted tipping pots |
-| `cart.ts` | Striped sail cart |
+| `cart.ts` | Twin sail carts with striped canvas |
 | `boulder.ts` | Rolling rock with a face |
-| `geyser.ts` | Mud spout and launch plate |
-| `beetle.ts` | Sleepy sun beetle, folding wing fans and launch pad |
-| `buckets.ts` | Tipping water buckets |
+| `geyser.ts` | Three mud jets with launch arrows |
+| `beetle.ts` | Walking sun beetle with folding spotted wings |
+| `buckets.ts` | Tipping buckets and falling water |
 | `boots.ts` | Stamping snow boots |
-| `logs.ts` | Snow-capped logs |
+| `logs.ts` | Swinging logs, cut rings and ropes |
 | `lift.ts` | Gondola and striped luggage |
 | `zipper.ts` | Ice jaws |
-| `plough.ts` | Snowplough and blade |
-| `snowball.ts` | Rolling snowball, wool hat and skis |
-| `hazards.ts` | Beetle pillars, lift towers and cables |
+| `plough.ts` | Twin striped snow blades |
+| `snowball.ts` | Rolling snowman with earmuffs and scarf |
+| `hazards.ts` | Crossbars, towers, posts, cables and arrival marks |
 | `trails.ts` | Footprints, powder, dust, drifting snow, contact shading and tumbleweed |
-| `festival.ts` | Paper bear, rabbit and mouse fans, finish arch, medal, balloons and confetti |
+| `festival.ts` | Paper bear, rabbit, mouse and red panda fans, flags, stands, finish arch, medal, balloons, ribbon and confetti |
 
 The tour in `web/src/worlds.tsx` uses original rabbit and bear scale models
 and the game's existing Lilita One font. The font licence is in

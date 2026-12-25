@@ -3,6 +3,7 @@ import type { Road } from '../course.js'
 import type { Level } from './follow'
 import { Clay, cream, gold, ink, random, red } from './clay'
 import type { Contact } from './hazards'
+import { busy, verge } from './place'
 
 function cactus(k: Clay, h: number, rand: () => number) {
   const green = rand() < .5 ? '#23865e' : '#459854'
@@ -58,10 +59,13 @@ function lizard(k: Clay) {
 export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
   const rand = random(121), w = r.width / 2
   const group = new T.Group()
-  const distant = new Clay()
-  distant.box(snow ? '#cce4fa' : '#eb8743', [45, 0, -4], [330, 300, 2])
-  for (let i = 0; i < 28; i++) {
-    const a = i * Math.PI / 14, x = 50 + 101 * Math.cos(a), y = 65 * Math.sin(a)
+  const distant = new Clay(!quality)
+  const mid = r.at(r.length / 2), floorZ = Math.min(...r.points.map(p => p.z)) - 3
+  distant.box(snow ? '#cce4fa' : '#eb8743', [mid.x, mid.y, floorZ - 1], [330, 330, 2])
+  const peaks = quality ? 28 : 16
+  for (let i = 0; i < peaks; i++) {
+    const a = i * Math.PI * 2 / peaks, x = 96 * Math.cos(a), y = 96 * Math.sin(a)
+    distant.base.setPosition(mid.x, mid.y, floorZ + 3)
     const h = snow ? 13 + rand() * 14 : 7 + rand() * 9
     if (snow) {
       distant.tube('#7797ba', [x, y, h / 2 - 4], 16, .5, h, undefined, 6)
@@ -77,20 +81,18 @@ export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
     }
   }
   group.add(new T.Mesh(distant.geometry(), mat))
-  // Keep the shoulders attached to the curve; fan out in world Y beyond the verge
-  // so the terrain cannot fold back through the inside of a hairpin.
+  // Stay inside the tightest bend radius. Drop a skirt to the valley floor.
   const ground = new Clay()
   const soil = new T.Color(snow ? '#e3f6ff' : '#ffad52')
   for (const sign of [-1, 1]) {
-    for (let s = -16; s <= r.length + 16; s += 2) {
-      const p = r.at(s, sign * w)
-      for (const [j, d] of [-.12, 2.8, 5, 10, 21, 40].entries()) {
+    for (let s = -16; s <= r.length + 16; s++) {
+      for (const [j, d] of [-.1, 4.46, 4.52].entries()) {
+        const p = r.at(s, sign * (w + d))
         const n = ground.positions.length / 3
-        const z = j < 2 ? -.06 : -.48 + Math.sin(s * .27 + j) * .33 * j + j * .26
-        ground.positions.push(p.x, p.y + sign * d, p.z + z)
+        ground.positions.push(p.x, p.y, j === 2 ? floorZ : p.z - .05)
         ground.colors.push(soil.r, soil.g, soil.b)
         if (j && s > -16) {
-          const face = [n - 7, n - 1, n, n - 7, n, n - 6]
+          const face = [n - 4, n - 1, n, n - 4, n, n - 3]
           ground.indices.push(...(sign > 0 ? face : face.reverse()))
         }
       }
@@ -102,31 +104,35 @@ export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
   const floor = new T.Mesh(g, mat)
   floor.receiveShadow = true
   group.add(floor)
-  const sections: { mesh: T.Mesh; x: number; roots: [number, number, number][] }[] = []
+  const sections: { mesh: T.Mesh; s: number; roots: [number, number, number][] }[] = []
   for (let start = -10; start < r.length + 10; start += 15) {
-    const k = new Clay()
+    const k = new Clay(!quality)
     const roots: [number, number, number][] = []
     for (const sign of [-1, 1]) {
       for (let i = 0; i < 3; i++) {
         const s = start + i * 5 + rand() * 2
-        const p = r.at(s, sign * w)
+        const sideFar = sign * (w + 11.5 + rand() * 2)
         const h = 5 + rand() * 8
-        k.base.makeRotationZ(rand()).setPosition(p.x, p.y + sign * (10 + rand() * 3), p.z - 3)
-        if (snow) {
-          k.ball('#dff7ff', [0, 0, 0], [7.4, 6.8, h * .65])
-          k.base.setPosition(p.x, p.y + sign * 16, p.z - 1)
-          if (i !== 1) pine(k, h * .79)
-        } else {
-          k.ball('#ffa443', [0, 0, 0], [9, 8, 4 + rand() * 1.8])
-          k.base.setPosition(p.x, p.y + sign * (17 + rand() * 4), p.z - 4)
-          if (i !== 1) {
-            k.tube('#b44730', [0, 0, h * .5], 7, 5.3, h, undefined, 8)
-            k.tube('#e7753e', [0, 0, h * .66], 6.14, 6, .72, undefined, 8)
-            k.tube('#ff934e', [0, 0, h], 5.68, 5.62, .87, undefined, 8)
+        if (verge(r, s, sideFar, 10)) {
+          k.at(r, s, sideFar, -3, rand())
+          if (snow) {
+            const height = .65 * h
+            k.ball('#dff7ff', [0, 0, 0], [8.2, 8.2, height])
+            k.at(r, s, sideFar, height - 3.4)
+            if (i !== 1 && quality) pine(k, h * .79)
+          } else {
+            k.ball('#ffa443', [0, 0, 0], [9, 8, 4 + rand() * 1.8])
+            k.at(r, s, sideFar + sign * 5, -4)
+            if (i !== 1 && verge(r, s, sideFar + sign * 5, 8)) {
+              k.tube('#b44730', [0, 0, h * .5], 7, 5.3, h, undefined, 8)
+              k.tube('#e7753e', [0, 0, h * .66], 6.14, 6, .72, undefined, 8)
+              k.tube('#ff934e', [0, 0, h], 5.68, 5.62, .87, undefined, 8)
+            }
           }
         }
-        if (i === 2 && quality === 0) continue
-        const side = sign * (w + .84 + rand() * .66)
+        if ((!quality && i === 2) || busy(r, s) || Math.abs(s - r.length) < 8 || Math.abs(s) < 5) continue
+        const side = sign * (w + 2.7 + rand() * .52)
+        if (!verge(r, s, side, 2.3)) continue
         k.at(r, s, side, -.19, rand() * 1.6 - .8)
         roots.push([s, side, snow ? 3.7 : 2.45])
         if (snow) pine(k, 2.5 + rand() * 3.5)
@@ -138,23 +144,25 @@ export function land(r: Road, snow: boolean, quality: Level, mat: T.Material) {
         }
       }
     }
-    if (snow && (start === 20 || start === 35 || start === 80)) {
-      k.at(r, start + 10, start === 35 ? -9 : 9, -.45, start === 35 ? -.4 : .4)
+    const house = start + 10, bank = start === 35 ? -9 : 9
+    if (snow && [20, 35, 80].includes(start) && Math.abs(house - r.length) > 11 &&
+        !r.obstacles.some(o => Math.abs(o.s - house) < 5) && verge(r, house, bank, 3.48)) {
+      k.at(r, house, bank, -.45, start === 35 ? -.4 : .4)
       lodge(k)
     }
-    if (!snow && start === 5) {
-      k.at(r, 11, w + 1, -.14, .72)
+    if (!snow && start === 5 && !busy(r, 11) && verge(r, 11, w + 2, 1.7)) {
+      k.at(r, 11, w + 2, -.14, .72)
       lizard(k)
-      roots.push([11, w + 1, 3])
+      roots.push([11, w + 2, 3])
     }
     const mesh = new T.Mesh(k.geometry(), mat)
     group.add(mesh)
-    sections.push({ mesh, x: r.at(start + 7).x, roots })
+    sections.push({ mesh, s: start + 7, roots })
   }
-  return { group, update(x: number, direction: number, contact: Contact) {
+  return { group, update(s: number, contact: Contact) {
     for (const section of sections) {
-      const dx = section.x - x
-      section.mesh.visible = Math.abs(dx) < [31, 38, 44][quality] && dx * direction > -15
+      const dx = section.s - s
+      section.mesh.visible = dx < [34, 41, 48][quality] && dx > -16
       if (section.mesh.visible) for (const [s, side, size] of section.roots) contact(s, side, size, size)
     }
   } }
