@@ -74,6 +74,19 @@ try {
           return {name:r.name,x:p.x,y:-p.z,z:p.y,px:(1+screen.x)*innerWidth/2,py:(1-screen.y)*innerHeight/2,
             meshes:r.getObjectsByProperty('isMesh',true).length}
         })
+        if (innerWidth>=1280 && camera.view?.fullWidth===innerWidth && !window.opening && pack.children.length>=3) {
+          window.opening = pack.children.map(r=>{
+            const mesh = r.getObjectByProperty('isMesh',true)
+            const p = r.position.clone()
+            let left=1, right=-1, top=-1, bottom=1
+            for(let i=0;i<mesh.geometry.attributes.position.count;i++) {
+              mesh.getVertexPosition(i,p).applyMatrix4(mesh.matrixWorld).project(camera)
+              left=Math.min(left,p.x); right=Math.max(right,p.x)
+              top=Math.max(top,p.y); bottom=Math.min(bottom,p.y)
+            }
+            return {left,right,top,bottom,height:(top-bottom)/2}
+          })
+        }
       }
     })
   })
@@ -127,6 +140,50 @@ try {
     errors.push(...issues)
     if (issues.length) console.error(issues)
   }
+  async function opening() {
+    await page.waitForFunction(()=>window.opening)
+    const bounds=await page.evaluate(()=>window.opening)
+    assert.ok(bounds.every(b=>b.left>=-1 && b.right<=1 && b.bottom>=-1 && b.top<=1),'cropped opening')
+    const {width,height}=page.viewportSize()
+    const minHeight=.14*Math.min(height,width*9/16)
+    assert.ok(bounds.filter(b=>b.height*height>=minHeight).length>=3,`small opening: ${bounds.map(b=>b.height.toFixed(3))}`)
+  }
+  async function stillResize() {
+    await page.setViewportSize({width:844,height:390})
+    await open('title')
+    await checkPack('desert')
+    await page.setViewportSize({width:1280,height:720})
+    await opening()
+    await checkPack('desert')
+    console.log('Reduced-motion pack reframes after resize')
+  }
+  if (process.argv.includes('--polish')) {
+    await page.setViewportSize({width:1280,height:720})
+    for (const world of ['desert','mountain']) {
+      await open('title',world)
+      await opening()
+      await checkPack(world)
+    }
+    await open('results')
+    await page.locator('.rostrum-show.paired').waitFor()
+    const poses=await page.locator('.standee').evaluateAll(steps=>Object.fromEntries(steps.map(step=>[
+      step.querySelector('strong').textContent,getComputedStyle(step.querySelector('.sculpture')).animationName])))
+    assert.equal(poses['1st'],'leap')
+    assert.equal(poses['5th'],'sulk')
+    assert.deepEqual(['2nd','3rd','4th'].map(p=>poses[p]),['watch','watch','watch'])
+    await page.emulateMedia({reducedMotion:'reduce'})
+    assert.equal(await page.locator('.rostrum-show').evaluate(e=>e.getAnimations({subtree:true}).length),0)
+    await open('champion')
+    await page.locator('.rostrum-show.paired').waitFor()
+    assert.equal(await page.locator('.step0 strong').textContent(),'1st')
+    const totals=await page.locator('.standee').evaluateAll(rows=>rows.map(el=>el.querySelector('small').textContent))
+    await click('More')
+    await click('Points')
+    const scores=await page.locator('.score-line b').allTextContents()
+    assert.deepEqual(totals,[scores[1],scores[0],scores[2]])
+    console.log('Opening size and bounds, podium reactions, reduced motion and cup places OK')
+    await stillResize()
+  } else {
   if (!inspect) {
     await page.goto('/',{waitUntil:'domcontentloaded'})
     await button('Play now').waitFor()
@@ -192,6 +249,7 @@ try {
         }
         if (scene==='title') {
           await page.waitForFunction(()=>window.pack?.length===5)
+          if(width>=1280) await opening()
           await page.waitForTimeout(2100)
           await checkPack(world)
         } else await page.waitForTimeout(800)
@@ -223,6 +281,10 @@ try {
       return heights
     })
     await page.waitForFunction(z=>window.pack.every((r,i)=>r.z>z[i]+.6),z)
+    await page.setViewportSize({width:1280,height:720})
+    await open('title')
+    await checkPack('desert',3)
+    await page.setViewportSize({width:390,height:844})
     await touch.send('Emulation.setHardwareConcurrencyOverride',{hardwareConcurrency:8})
     await page.emulateMedia({reducedMotion:'reduce'})
     await page.goto('/stage.html')
@@ -252,13 +314,28 @@ try {
     const png = await readFile(await (await download).path())
     assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1200,675])
     if (shots) await (await download).saveAs(evidence+'share.png')
-    const menu = async name => { await click('More'); await check(); await click(name) }
+    const menu = async name => {
+      await click('More')
+      await check()
+      await page.getByRole('dialog').getByRole('button',{name,exact:true}).click()
+    }
     for (const [name,target] of [["Coach's tips",'.tips'],["Coach's notebook",'.coach-desk'],['My creatures','.gallery-room'],
-      ['New riddle','.riddle'],['Redraw and rematch','.board-sheet'],['Home','.lineup']]) {
+      ['New riddle','.riddle'],['Redraw and rematch','.board-sheet']]) {
       await menu(name)
       await page.locator(target).waitFor()
+      if (name==='My creatures') {
+        await page.locator('.g-shelf button').first().click()
+        await page.locator('.g-viewer').waitFor()
+        await page.keyboard.press('Tab')
+        assert.ok(await page.locator('.g-viewer').evaluate(el=>el.contains(document.activeElement)),'focus left gallery viewer')
+        await page.keyboard.press('Escape')
+        await page.locator('.g-viewer').waitFor({state:'detached'})
+        assert.ok(await page.locator('.g-shelf').evaluate(el=>el.contains(document.activeElement)),'lost shelf focus')
+      }
       await open('results')
     }
+    await click('Home')
+    await page.locator('.lineup').waitFor()
     await open('results','desert','count=4')
     await click('Race again')
     await click('Start race')
@@ -283,9 +360,11 @@ try {
     await page.locator('.showtime h1').filter({hasText:/cup/}).waitFor()
     await check()
     console.log('1-5 racers, fifth, DNF, reduced motion, Share, all More actions, replay and room vote/next OK')
+    await stillResize()
   }
   assert.deepEqual(errors,[])
   console.log('44 px controls, 14 px text, no page scroll or page errors')
+  }
 } finally {
   await browser?.close()
   server.close()

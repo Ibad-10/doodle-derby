@@ -76,9 +76,12 @@ function snapshot(r,skin) {
     paint:r.painted/2.5,dye:r.dye}
 }
 
-for (const world of ['desert','mountain']) {
+// Shoot the opening on a tighter grid. Keep the full-width race for the
+// obstacle cuts, so the drivers still meet the same jumps and paint.
+function record(world, opening) {
   const track = road(COURSES[world])
-  const racers = team.map((c,i)=>new Racer(mj,{...c,race:{...c.race,road:track,side:STARTS[i]}}))
+  const spacing = opening ? .61 : 1
+  const racers = team.map((c,i)=>new Racer(mj,{...c,race:{...c.race,road:track,side:STARTS[i]*spacing}}))
   const skins = racers.map((r,i)=>makeClaySkin(models.get(team[i]),r,{guess:team[i].name}))
   // Exhibition drivers ease off the throttle for stragglers and aim at
   // the paint instead of avoiding it. No pose or obstacle is scripted.
@@ -90,13 +93,15 @@ for (const world of ['desert','mountain']) {
         input.throttle = Math.min(input.throttle,Math.max(0,1-(gap-1.4)*.45))
         input.sprint = false
       }
-      if (r.s>86) input.steer = Math.max(-1,Math.min(1,([-1.2,1.2,-3.6,3.6,0][i]-r.side)*1.6))
+      if (opening) input.steer = Math.max(-1,Math.min(1,(r.home-r.side)*1.6))
+      else if (r.s>86) input.steer = Math.max(-1,Math.min(1,([-1.2,1.2,-3.6,3.6,0][i]-r.side)*1.6))
       return input
     }
   })
   const race = makeRace(racers,track,{bots:[.75,.78,.85,.95,.85],seed:5})
   const frames = [], events = []
-  for (let f=0; f<120*fps && !racers.some(r=>r.finishedAt); f++) {
+  const end = opening ? 5.5 : 120
+  for (let f=0; f<=end*fps && !racers.some(r=>r.finishedAt); f++) {
     for (const {type,i,kind} of race.step(f/fps)) {
       if (['hit','fall','launch','paint'].includes(type)) events.push({type,i,kind,t:f/fps})
     }
@@ -109,10 +114,14 @@ for (const world of ['desert','mountain']) {
     const first = Math.round(start*fps)
     return {view,start,fps,events:events.filter(e=>e.t>=start && e.t<start+4),frames:frames.slice(first,first+4*fps+1)}
   }
-  const clips = [cut('front'),cut('bend','hit'),...(world==='desert'
+  skins.forEach(s=>s.dispose())
+  racers.forEach(r=>r.dispose())
+  return cut
+}
+for (const world of ['desert','mountain']) {
+  const first = record(world,true)('front'), cut = record(world,false)
+  const clips = [first,cut('bend','hit'),...(world==='desert'
     ? [cut('high','launch'),cut('front','paint',undefined,1)]
     : [cut('high','hit','lift'),cut('front','hit','zipper')])]
   await save(world+'.reel',[Buffer.from(JSON.stringify(clips,rounded))])
-  skins.forEach(s=>s.dispose())
-  racers.forEach(r=>r.dispose())
 }

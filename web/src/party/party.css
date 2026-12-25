@@ -2,6 +2,13 @@
 .stage button { min-height: 44px; min-width: 44px }
 .stage :focus-visible { outline: 3px solid #157aa3; outline-offset: 3px }
 .stage button:disabled { cursor: default }
+/* Solo has just one player and a best score. Leave the tall side for the drawing. */
+@container stage (width >= 660px) and (height < 640px) {
+  main.g-stage .g-grid:has(.g-best) {
+    grid-template-areas: 'top top' 'paper players' 'paper log' 'tiles log' 'entry coach';
+    grid-template-columns: minmax(0,1.4fr) minmax(0,1fr);
+  }
+}
 .stage ::selection { color: var(--deep); background: var(--gold) }
 .skater { display: block; width: 100%; filter: drop-shadow(0 7px 3px #09294240) }
 .back-ticket { position: fixed; bottom: 7%; z-index: 5 }

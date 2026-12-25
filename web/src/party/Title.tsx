@@ -8,7 +8,7 @@ export function Skater() {
   return <svg viewBox="0 0 320 215" aria-hidden className="skater">
     <defs>
       {[
-        ['coat', '#446886', '#12243d'], ['berry', '#ff775c', '#b01e37'],
+        ['coat', '#446886', '#12243d'], ['scarf', '#54decb', '#006454'],
         ['beak', '#ffdd64', '#ef7629'], ['tummy', '#fffef0', '#e7cda9'],
       ].map(([id, from, to]) => <radialGradient key={id} id={id} cx=".38" cy=".25" r=".76">
         <stop stopColor={from}/><stop offset="1" stopColor={to}/>
@@ -28,16 +28,14 @@ export function Skater() {
         <path d="M130 161Q59 197 84 159l28-23M195 163q65-46 55-9l-30 30" fill="url(#beak)"/>
         <path d="M96 123Q105 67 159 64Q181 10 232 49C275 84 249 161 192 176Q96 191 96 123" fill="url(#coat)"/>
         <path d="M180 85q7-43 36-19q21-16 27 18q11 55-46 80q-63 25-81-26Z" fill="url(#tummy)"/>
-        <path d="M169 108Q130 94 99 113T42 99M172 114Q120 90 89 87" fill="none" stroke="#df303d" strokeWidth="19"/>
-        <path d="M159 80q43 41 82 30" fill="none" stroke="url(#berry)" strokeWidth="21"/>
+        <path d="M169 108Q130 94 99 113T42 99M172 114Q120 90 89 87" fill="none" stroke="#008a80" strokeWidth="19"/>
+        <path d="M159 80q43 41 82 30" fill="none" stroke="url(#scarf)" strokeWidth="21"/>
         <path d="M167 111C115 88 90 103 76 122S137 166 167 111" fill="url(#coat)"/>
         <ellipse cx="203" cy="80" rx="6" ry="9" fill="#142339"/><ellipse cx="233" cy="78" rx="5" ry="8" fill="#142339"/>
         <circle cx="205" cy="77" r="2" fill="white"/><circle cx="235" cy="75" r="2" fill="white"/>
         <ellipse cx="193" cy="94" rx="10" ry="5" fill="#fa9a83"/>
         <path d="M213 92q8-14 34-1q5 7-25 9q-13 0-9-8" fill="url(#beak)"/>
-        <path d="M150 68Q144 2 202 13Q232 18 241 43Z" fill="url(#berry)"/>
-        <path d="M149 68q36-26 92-25" fill="none" stroke="url(#beak)" strokeWidth="18"/>
-        <circle cx="155" cy="21" r="16" fill="url(#tummy)"/>
+        <path d="M157 69Q184 31 257 49" fill="none" stroke="url(#beak)" strokeWidth="13"/>
       </g>
       <path d="M87 184q182 21 199-15" fill="none" stroke="#b01e37" strokeWidth="10"/>
       <path d="M87 179q182 21 199-15" fill="none" stroke="#ffe273" strokeWidth="6"/>

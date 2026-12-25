@@ -198,7 +198,7 @@ async function build(item: Item): Promise<Built> {
   }
 }
 
-// A wooden turntable with a red felt top and gold studs, so a spin is easy to see.
+// A wooden turntable with a felt top and gold studs, so a spin is easy to see.
 function turntable() {
   const table = new T.Group()
   const wood = new T.Mesh(
@@ -208,7 +208,7 @@ function turntable() {
   wood.position.y = -0.06
   const felt = new T.Mesh(
     new T.CylinderGeometry(0.88, 0.88, 0.02, 48),
-    new T.MeshStandardMaterial({ color: '#b8323a', roughness: 1 }),
+    new T.MeshStandardMaterial({ color: '#137c91', roughness: 1 }),
   )
   felt.position.y = 0.005
   table.add(wood, felt)
@@ -516,7 +516,7 @@ function Card({
           <span className="g-drawing">
             <img src={item.creature.doodle} alt="" />
           </span>
-          <span className={'g-stage' + (spinning ? ' spinning' : '')}>
+          <span className={'g-turntable' + (spinning ? ' spinning' : '')}>
             {url ? (
               <img src={url} alt="" className={url === item.creature.doodle ? 'flat' : undefined} />
             ) : (
@@ -525,8 +525,8 @@ function Card({
             {live && <span className="g-mini" ref={host} />}
           </span>
         </span>
-        <strong className="g-name">{item.creature.name}</strong>
-        {guess && (
+        <strong className="g-creature-name">{item.creature.name}</strong>
+        {guess && !item.guest && (
           <span className="g-guess">
             Coach guessed: <em>{guess}</em>
           </span>
@@ -601,7 +601,7 @@ function Viewer({
       if (!blob) return
       const link = document.createElement('a')
       link.href = URL.createObjectURL(blob)
-      link.download = `${c.name.replace(/[^\w-]+/g, '-').toLowerCase() || 'creature'}-doodle-derby.png`
+      link.download = `${c.name.replace(/[^\w-]+/g, '-').toLowerCase() || 'creature'}-${title.toLowerCase().replace(/\s+/g, '-')}.png`
       document.body.append(link)
       link.click()
       link.remove()
@@ -630,13 +630,12 @@ function Viewer({
         style={{ transformOrigin: '50% -20px' }}
       >
         <i className="g-pin" aria-hidden />
-        <Holly className="g-holly" />
-        <button className="g-close" onClick={close} aria-label="Back to the shelf">
+        <button className="g-close" onClick={close} aria-label="Back to the shelf" autoFocus>
           &times;
         </button>
         <header className="g-vhead">
           <h2 id="g-viewer-name">{c.name}</h2>
-          {guess && (
+          {guess && !item.guest && (
             <p className="g-guess">
               Coach guessed: <em>{guess}</em>
             </p>
@@ -647,7 +646,7 @@ function Viewer({
             <img src={c.doodle} alt={`The drawing of ${c.name}`} />
             <figcaption>The drawing</figcaption>
           </figure>
-          <figure className="g-stage live">
+          <figure className="g-turntable live">
             <div
               ref={host}
               className="g-live"
@@ -682,7 +681,7 @@ function Viewer({
             <ol className="g-gears">
               {c.gears.map((g, i) => (
                 <li key={i}>
-                  <b>{i + 1}</b> {g.label} on <span className={'g-world ' + g.world}>{g.world}</span>{' '}
+                  <b>{i + 1}</b> {g.label} on <span className={'g-terrain ' + g.world}>{g.world}</span>{' '}
                   <i>{Number(g.distance).toFixed(1)} m</i>
                 </li>
               ))}
@@ -693,7 +692,7 @@ function Viewer({
             <Times item={item} />
           </div>
         </div>
-        <footer className="g-actions">
+        <footer className="g-shelf-actions">
           {item.guest && (
             <button className="g-race" onClick={draw}>
               Draw a rival
@@ -711,7 +710,7 @@ function Viewer({
             </button>
           )}
           <button className="g-save" onClick={picture} disabled={saving}>
-            {saving ? 'Wrapping...' : 'Save picture'}
+            {saving ? 'Saving...' : 'Save picture'}
           </button>
           {!item.guest &&
             (asking ? (
@@ -744,44 +743,6 @@ function image(src: string) {
   })
 }
 
-function paintHolly(g: CanvasRenderingContext2D, x: number, y: number, size: number, turn: number) {
-  const leaf = new Path2D(HOLLY)
-  g.save()
-  g.translate(x, y)
-  g.rotate(turn)
-  g.scale(size, size)
-  for (const [dx, angle, color] of [
-    [-2, -150, '#1f7a4d'],
-    [2, -20, '#2a8f5a'],
-  ] as const) {
-    g.save()
-    g.translate(dx, 4)
-    g.rotate((angle * Math.PI) / 180)
-    g.scale(1.15, 1.15)
-    g.fillStyle = color
-    g.fill(leaf)
-    g.strokeStyle = '#0e4a2e'
-    g.lineWidth = 2
-    g.stroke(leaf)
-    g.restore()
-  }
-  for (const [bx, by] of [
-    [-5, 2],
-    [5, 3],
-    [0, -5],
-  ]) {
-    g.fillStyle = '#c8202e'
-    g.beginPath()
-    g.arc(bx, by, 6.5, 0, Math.PI * 2)
-    g.fill()
-    g.fillStyle = '#ffffff99'
-    g.beginPath()
-    g.arc(bx - 2, by - 2, 1.8, 0, Math.PI * 2)
-    g.fill()
-  }
-  g.restore()
-}
-
 async function compose(item: Item, model?: HTMLCanvasElement) {
   const W = 1200,
     H = 675,
@@ -796,19 +757,18 @@ async function compose(item: Item, model?: HTMLCanvasElement) {
     g.fillStyle = `rgba(120,80,40,${Math.random() * 0.05})`
     g.fillRect(Math.random() * W, Math.random() * H, 2, 2)
   }
-  g.strokeStyle = '#bc2935'
-  g.lineWidth = 14
-  g.setLineDash([34, 22])
-  g.strokeRect(16, 16, W - 32, H - 32)
-  g.setLineDash([])
-  g.fillStyle = '#bc2935'
+  for (let x = 0; x < W; x += 20) {
+    g.fillStyle = x % 40 ? '#172d4b' : 'white'
+    g.fillRect(x, 0, 20, 20)
+    g.fillStyle = x % 40 ? 'white' : '#172d4b'
+    g.fillRect(x, 20, 20, 20)
+  }
+  g.fillStyle = '#172d4b'
   g.font = '64px Lilita, sans-serif'
   g.textAlign = 'center'
-  g.fillText(title, W / 2, 98)
-  paintHolly(g, 70, 66, 1.7, -0.25)
-  paintHolly(g, W - 70, H - 64, 1.7, 2.9)
+  g.fillText(title, W / 2, 105, W - 80)
   const guess = guessOf(item)
-  if (guess) {
+  if (guess && !item.guest) {
     g.font = '28px Patrick, sans-serif'
     g.fillStyle = '#5b6a6a'
     g.fillText(`Coach guessed: ${guess}`, W / 2, 138)
@@ -825,19 +785,11 @@ async function compose(item: Item, model?: HTMLCanvasElement) {
   g.fillStyle = '#f4dc8fd0'
   g.fillRect(-60, -232, 120, 34)
   g.restore()
-  g.fillStyle = '#8a5a34'
-  g.beginPath()
-  g.ellipse(880, 545, 210, 42, 0, 0, Math.PI * 2)
-  g.fill()
-  g.fillStyle = '#c98b52'
-  g.beginPath()
-  g.ellipse(880, 535, 210, 40, 0, 0, Math.PI * 2)
-  g.fill()
   if (model) g.drawImage(model, 880 - 260, 560 - 470, 520, 520)
   else if (drawing) g.drawImage(drawing, 730, 230, 300, 300)
   g.fillStyle = '#233b43'
   g.font = '46px Lilita, sans-serif'
-  g.fillText(item.creature.name, 880, 628)
+  g.fillText(item.creature.name, 880, 628, 510)
   g.font = '28px Patrick, sans-serif'
   g.fillStyle = '#105247'
   const best = bestTimes(item.results).sort((a, b) => a.time - b.time)[0]
@@ -849,83 +801,11 @@ async function compose(item: Item, model?: HTMLCanvasElement) {
   return new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png'))
 }
 
-const HOLLY =
-  'M0 0c8-6 10-18 22-18-2 6 2 10 8 10-4 4-2 10 4 12-8 2-10 8-8 14-6-4-12-2-14 4-2-8-8-10-12-8 4-6 2-12-4-14Z'
-function Holly({ className }: { className: string }) {
-  return (
-    <svg className={className} viewBox="-40 -40 80 60" aria-hidden>
-      <path
-        d={HOLLY}
-        transform="translate(-2 4) rotate(-150) scale(1.15)"
-        fill="#1f7a4d"
-        stroke="#0e4a2e"
-        strokeWidth="2"
-      />
-      <path
-        d={HOLLY}
-        transform="translate(2 4) rotate(-20) scale(1.15)"
-        fill="#2a8f5a"
-        stroke="#0e4a2e"
-        strokeWidth="2"
-      />
-      {[
-        [-5, 2],
-        [5, 3],
-        [0, -5],
-      ].map(([x, y], i) => (
-        <g key={i}>
-          <circle cx={x} cy={y} r="6.5" fill="#c8202e" stroke="#7a1420" strokeWidth="1.5" />
-          <circle cx={x - 2} cy={y - 2} r="1.8" fill="#fff9" />
-        </g>
-      ))}
-    </svg>
-  )
-}
-
 const GREETINGS: Record<string, string> = {
   camel: 'Brought my own sand. Catch me if you can.',
   penguin: 'I trained on ice. Literally all of it.',
   spider: 'Eight legs, zero excuses. Your move.',
   snake: 'No legs, no problem. Draw me a rival.',
-}
-
-function Lights() {
-  // Seven sagging spans between nails; each bulb hangs from the wire at its own height.
-  const colors = ['#e83740', '#ffcd54', '#2fae6f', '#4aa3e8', '#ff8a3d'],
-    spans = 7
-  const sag = (t: number) => (1 - t) ** 2 * 3 + 2 * (1 - t) * t * 46 + t * t * 3
-  const bulbs = Array.from({ length: spans * 2 }, (_, i) => {
-    const t = i % 2 ? 0.7 : 0.3
-    return { left: ((Math.floor(i / 2) + t) / spans) * 100, top: sag(t) - 4, tilt: i % 2 ? -10 : 10 }
-  })
-  return (
-    <div className="g-lights" aria-hidden>
-      <svg viewBox={`0 0 ${spans * 100} 40`} preserveAspectRatio="none">
-        <path
-          d={Array.from(
-            { length: spans },
-            (_, i) => `${i ? '' : 'M0 3 '}Q${i * 100 + 50} 46 ${i * 100 + 100} 3`,
-          ).join(' ')}
-        />
-      </svg>
-      {Array.from({ length: spans + 1 }, (_, i) => (
-        <b key={'n' + i} style={{ left: `${(i / spans) * 100}%` }} />
-      ))}
-      {bulbs.map((b, i) => (
-        <i
-          key={i}
-          style={{
-            left: `${b.left}%`,
-            top: b.top,
-            rotate: `${b.tilt}deg`,
-            color: colors[i % colors.length],
-            background: colors[i % colors.length],
-            animationDelay: `${(i * 0.37) % 2.2}s`,
-          }}
-        />
-      ))}
-    </div>
-  )
 }
 
 export function Gallery({
@@ -1056,31 +936,24 @@ export function Gallery({
         aria-modal={!open}
         aria-labelledby="g-title"
         aria-hidden={!!open}
+        inert={!!open}
       >
-        <Lights />
         <header className="g-head">
           <h1 id="g-title">My creatures</h1>
-          <p>
-            {empty
-              ? 'Guests on the shelf'
-              : items
+          {!empty && <p>
+            {items
                 ? `${items.length} on the shelf, ${currentPlayer() ? 'saved to your account' : 'kept in this browser'}`
                 : 'Dusting the shelf...'}
-          </p>
+          </p>}
           <button className="g-shut" onClick={close} aria-label="Close the gallery">
             &times;
           </button>
         </header>
         {empty && (
           <div className="g-empty">
-            <p>Your shelf is empty. These four came to visit while you draw your first racer.</p>
+            <p>{guests.length ? 'Meet your rivals!' : 'Your shelf is empty.'}</p>
             <button onClick={draw ?? close}>Draw your first</button>
           </div>
-        )}
-        {empty && guests.length > 0 && (
-          <b className="g-tag" aria-hidden>
-            Guests
-          </b>
         )}
         <ul className="g-shelf" aria-label={empty ? 'Guests' : 'Your creatures'}>
           <AnimatePresence>
@@ -1097,7 +970,7 @@ export function Gallery({
             ))}
           </AnimatePresence>
         </ul>
-        <p className="g-notice" role="status" aria-live="polite">
+        <p className="g-shelf-note" role="status" aria-live="polite">
           {notice}
         </p>
       </section>

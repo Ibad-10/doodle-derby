@@ -22,7 +22,8 @@ function direct(camera:PerspectiveCamera,track:Road,marks:Mark[],view:Clip['view
   const middle=marks.reduce((sum,a)=>sum+a.s,0)/marks.length
   const p=track.at(middle)
   const snow=track.course.id==='mountain'
-  const [forward,side,up]=view==='front'?[7.7,2.35,3.4]:view==='bend'?[snow?-4.8:5,4.5,2.65]:[4.6,-3.8,9]
+  const close=view==='front' && middle<14 && w>=1280 && w>h
+  const [forward,side,up]=close?[6.5,.7,1.95]:view==='front'?[7.7,2.35,3.4]:view==='bend'?[snow?-4.8:5,4.5,2.65]:[4.6,-3.8,9]
   const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
   camera.position.set(p.x+c*forward-s*side,p.z+up,-p.y-s*forward-c*side)
   camera.lookAt(p.x,p.z+.65,-p.y)
@@ -39,7 +40,7 @@ function direct(camera:PerspectiveCamera,track:Road,marks:Mark[],view:Clip['view
       top=Math.min(top,v-dy); bottom=Math.max(bottom,v+dy)
     }
   }
-  const focal=Math.min(frame.width/(right-left),frame.height/(bottom-top),h*1.65)
+  const focal=Math.min(frame.width/(right-left),frame.height/(bottom-top),h*(close?2.1:1.65))
   const previous=h/(2*Math.tan(camera.fov*Math.PI/360))
   const zoom=cut?focal:Math.min(focal,MathUtils.damp(previous,focal,3,dt))
   // Follow the pack, not each individual footfall. Stop at the safe edges.
@@ -126,7 +127,7 @@ function Film({world,change,fixed,still,visitor,replay,marks,weak}:Props & {repl
       guest.bottom=bounce(guest,dt,still)
       guest.top=guest.bottom+visitor.height
     }
-    direct(camera,track,marks,clip.view,w,h,area,dt,clip!==previous.current,centre)
+    direct(camera,track,marks,clip.view,w,h,area,dt,still || clip!==previous.current,centre)
     previous.current=clip
     if (visitor) {
       const {root,scale}=visitor, p=track.at(guest.s,guest.side)
@@ -181,17 +182,18 @@ function bounce(mark:Mark,dt:number,still:boolean) {
 
 export default function Broadcast(props:Props) {
   const [weak]=useState(()=>navigator.hardwareConcurrency<=4 || ((navigator as Navigator & {deviceMemory?:number}).deviceMemory??8)<=2)
+  const [count]=useState(()=>weak ? (innerWidth>=1280 ? 3 : 2) : 5)
   const [replay,setReplay]=useState<Replay>()
   useEffect(()=>{
     let active=true, loaded:Replay|undefined
-    loadReplay(weak).then(data=>{
+    loadReplay(count).then(data=>{
       if (!active) return data.dispose()
       loaded=data;setReplay(data)
     }).catch(()=>{}) // Drawing and Play still work if the art is unavailable.
     return ()=>{active=false;loaded?.dispose()}
-  },[weak])
-  const marks=useMemo<Mark[]>(()=>[...(weak?[.48,.84]:[.48,.84,.55,.85,.48]),.78]
-    .map(radius=>({radius,s:0,side:0,bottom:0,top:0,hop:0,el:null})),[weak])
+  },[count])
+  const marks=useMemo<Mark[]>(()=>[.48,.84,.55,.85,.48].slice(0,count).concat(.78)
+    .map(radius=>({radius,s:0,side:0,bottom:0,top:0,hop:0,el:null})),[count])
   if (!replay) return null
   const actors=props.visitor?[...replay.runners,props.visitor]:replay.runners
   const field=marks.slice(0,actors.length)

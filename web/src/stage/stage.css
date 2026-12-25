@@ -14,6 +14,13 @@
   font:clamp(17px,2vw,23px)/1.1 Lilita,sans-serif; color:var(--ink); text-align:center;
 }
 .stage-world, .parade { position:absolute; inset:0; pointer-events:none }
+/* Three cutouts from the same cast while WebGL warms up, or if it fails. */
+.parade::before {
+  content:'';position:absolute;inset:12% 4% 43% 40%;
+  background:url('./grid.webp') center / contain no-repeat;
+  filter:drop-shadow(0 8px 5px #172d4b55);transition:opacity .22s;
+}
+.parade:has(canvas[data-triangles])::before {opacity:0}
 .stage-world { z-index:-1; animation:develop .48s ease-out }
 .stage-world::after {
   content:''; position:absolute; inset:0;
@@ -35,7 +42,7 @@
 .stage .lineup .start-keys .sea-key, .stage .showtime .sea-key {
   background:var(--sea);color:white;box-shadow:inset 0 3px #ffffff52,0 4px #102e46,0 9px 12px #14234340;
 }
-.stage .lineup .start-keys .sun-key, .stage .showtime .sun-key, .stage .stage-dialog .sun-key {
+.stage .lineup .start-keys .sun-key, .stage .showtime .sun-key, .stage.page-title .stage-dialog .sun-key {
   position:relative; background:var(--sun);font-size:clamp(25px,5dvh,38px);
   box-shadow:inset 0 4px #ffe797,0 6px #bf701c,0 11px 17px #1423434d;
   min-height:clamp(56px,9dvh,80px);
@@ -67,7 +74,12 @@
 .stage-dialog::backdrop {background:#102b4db0}
 .stage-dialog h2 {margin:0 0 14px;font-size:30px}
 .stage-dialog .ticket button {width:100%;margin-top:12px}
+.stage.page-title .stage-dialog .link {background:transparent;box-shadow:none;color:var(--sea)}
 .stage-dialog .ticket input {border-color:var(--ink)}
+@media (prefers-reduced-motion:no-preference) {
+  .stage-dialog[open] {animation:unfold .24s ease-out}
+  @keyframes unfold {from {opacity:.35;transform:translateY(14px) rotate(-2deg)}}
+}
 .parade {--sheet:min(23vw,30dvh,280px); --paper-x:70%;--base:max(4dvh,env(safe-area-inset-bottom))}
 .sketch-pad {
   position:absolute; width:var(--sheet); padding:6px; left:var(--paper-x); bottom:var(--base);
@@ -111,6 +123,7 @@
   .stage .lineup .start-keys .sun-key {min-height:var(--play);font-size:clamp(32px,5.5dvh,44px)}
   .stage .lineup .start-keys :is(.guess-key,.help-key) {grid-column:auto;justify-self:stretch}
   .parade {--paper-x:50%;--sheet:min(52vw,24dvh,244px);--base:calc(var(--foot) + var(--play) + 132px)}
+  .parade::before {inset:20% 5% calc(var(--base) + var(--sheet) + 48px)}
   .pen-arrow {width:min(19vw,100px)}
   .sketch-pad strong {font-size:clamp(17px,5vw,24px)}
 }

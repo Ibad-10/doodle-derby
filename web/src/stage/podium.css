@@ -27,21 +27,26 @@
 .rostrum-show .sculpture {
   position:relative;width:var(--animal);height:var(--animal);flex:none;object-fit:contain;
   transform-origin:50% 96%;transition:height .55s,width .55s,translate .55s;
-  animation:sulk 2.4s ease-in-out infinite;
 }
 .rostrum-show.opening .step0 .sculpture {
   height:calc(var(--close) * var(--ratio));width:calc(var(--close) * var(--ratio));
   translate:0 calc((var(--ratio) - 1)*var(--close)/2);
 }
-.rostrum-show .step0 .sculpture {animation:leap 1.2s ease-in-out infinite}
-.opening .step2 .sculpture {animation:slip 2.2s ease-in-out}
-.rostrum-show .singing .sculpture {animation:leap .55s ease-in-out infinite}
+@media (prefers-reduced-motion:no-preference) {
+  [data-reaction=leap] .sculpture {animation:leap 1.6s ease-in-out infinite}
+  [data-reaction=sulk] .sculpture {animation:sulk 3.4s ease-in-out infinite}
+  [data-reaction=watch] .sculpture {animation:watch 3s ease-in-out infinite}
+  .step2[data-reaction=watch] .sculpture {scale:-1 1;animation-delay:-.6s}
+  .step3[data-reaction=watch] .sculpture {animation-delay:-1.2s}
+  .rostrum-show .singing .partners {animation:chatter .36s ease-out infinite alternate}
+}
 @keyframes leap {
   0%,48%,100% {transform:translateY(0)} 12%,39% {transform:scale(1.05,.93)}
   26% {transform:translateY(-11%) rotate(-6deg)}
 }
-@keyframes sulk {50% {transform:rotate(6deg) scaleY(.88)}}
-@keyframes slip {0%,32%,85%,100% {transform:none} 48%,60% {transform:translate(-18%,6%) rotate(48deg)} 74% {transform:translateY(-8%) rotate(-8deg)}}
+@keyframes sulk {0%,100% {transform:rotate(5deg) scaleY(.94)} 35%,68% {transform:rotate(12deg) scale(1.03,.79)}}
+@keyframes watch {0%,100% {transform:rotate(3deg)} 26%,63% {transform:rotate(9deg) scaleY(1.04)}}
+@keyframes chatter {to {transform:translateY(-4%)}}
 .plinth {
   position:relative;height:max(62px,var(--step));display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:4px;border-radius:15px 15px 10px 10px;
@@ -75,7 +80,7 @@
   position:relative;background:white;font:clamp(18px,3dvh,24px)/1.2 Patrick,sans-serif;
   max-width:90vw;box-shadow:0 3px 0 #dfd5bc,0 6px 14px #172d4b45;
 }
-.whisper span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.whisper span {overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;text-wrap:balance}
 .whisper::before {content:'';position:absolute;left:7%;bottom:-9px;border:8px solid transparent;border-top:5px solid white;border-left-color:white}
 .extra-keys {display:grid;gap:12px}
 .stage-dialog .close-show {margin-top:20px}
@@ -131,6 +136,9 @@
   .stage.page-results .finish-caption {bottom:14%}
   .showtime:has(.plinth small) .plinth span {font-size:14px}
   .showtime:has(.plinth small) .plinth {gap:3px}
+  .showtime:has(.next-keys > :nth-child(4)) .rostrum-show {bottom:max(23%,184px)}
+  .stage .showtime .whisper {font-size:18px;padding:4px 10px}
+  .showtime:has(.next-keys > :nth-child(4)) footer {gap:9px}
 }
 @media (orientation:landscape) and (max-height:540px) {
   .showtime header {top:3%;gap:5px}
@@ -143,6 +151,7 @@
   .showtime footer {bottom:3%;gap:9px}
   .stage .showtime .next-keys .sun-key {min-height:49px}
   .stage .showtime .whisper {font-size:17px;padding:4px 14px}
+  .whisper span {-webkit-line-clamp:1}
   .stage.page-results .finish-caption {bottom:18%}
   .extra-keys {grid-template-columns:1fr 1fr}
 }
