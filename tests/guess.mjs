@@ -1,6 +1,6 @@
 // Pure matching and scoring for Guess the Doodle. Run: node tests/guess.mjs
 import assert from 'node:assert/strict'
-import { judge, levelOf, guessPoints } from '../shared/guess.ts'
+import { judge, levelOf, guessPoints, pace, hintTimes } from '../shared/guess.ts'
 
 // Exact answers still work through case, accents, punctuation, articles and plurals.
 assert.equal(judge('cat', 'cat'), 'right')
@@ -49,5 +49,10 @@ assert.equal(guessPoints('medium', 5, 10), 75)
 assert.equal(guessPoints('hard', 5, 10), 113)
 assert.equal(guessPoints('hard', 99, 10), 150)
 assert.equal(guessPoints('hard', -4, 10), 75)
+
+assert.equal(pace(0), 1)
+assert.equal(pace(9), 0.7)
+assert.equal(pace(20), 0.7)
+assert.deepEqual([0, 4, 7].map((i) => hintTimes(i).length), [2, 1, 0])
 
 console.log('guess matching and scoring pass')

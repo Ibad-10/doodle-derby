@@ -56,11 +56,11 @@ type Props = {
   team:Creature[]; order:number[]; mine:number; world:'desert'|'mountain'; seed?:number
   headline:ReactNode; time?:number|null; dnf?:boolean; line?:string; tip?:string; spotlight?:number
   labels?:string[]; points?:number[]; missed?:boolean[]; choices:Choice[]; initial?:string
-  again?:()=>void; mainLabel?:string
+  again?:()=>void; mainLabel?:string; home?:()=>void; room?:()=>void
 }
 
 export function Podium({team,order,mine,world,seed,headline,time,dnf,line,tip,spotlight,
-  labels,points,missed,choices,initial,again,mainLabel}:Props) {
+  labels,points,missed,choices,initial,again,mainLabel,home,room}:Props) {
   const still = useStill()
   const [photos,set] = useState<Portrait[]>([])
   const [second,pair] = useState(false)
@@ -112,11 +112,13 @@ export function Podium({team,order,mine,world,seed,headline,time,dnf,line,tip,sp
     </div>
     {medal&&<canvas ref={burst} className="streamers" aria-hidden/>}
     <footer>
-      {tip&&<button className="whisper" onClick={()=>open("Coach's tips")}><span>{tip}</span></button>}
+      {(line||tip)&&<button className="whisper" onClick={()=>open(tip?"Coach's tips":'More')}><span>{line||tip}</span></button>}
       <div className="next-keys">
         {rank>=0&&<Share image={photos[mine]?.src??team[mine].doodle} doodle={team[mine].doodle}
           place={placeName(rank)} dnf={dnf} line={line} world={world}/>}
         {again?<button className="sun-key" onClick={again}>{mainLabel??'Race again'}</button>:<b>Waiting for the host</b>}
+        {room&&<button onClick={room}>Room</button>}
+        {home&&<button onClick={home}>Home</button>}
         <button onClick={()=>open('More')}>More</button>
       </div>
     </footer>

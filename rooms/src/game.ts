@@ -6,7 +6,7 @@ import {
 import { closeness, gives, known as isWord } from '../../shared/near'
 import cast from './cast.json' with { type: 'json' }
 import library from './doodles.json' with { type: 'json' }
-import { guessPoints, judge, type Level } from './guess'
+import { guessPoints, hintTimes, judge, pace, type Level } from './guess'
 
 /** All in ms. Any of them can be changed with the TIMES variable. */
 export const TIMES = {
@@ -16,8 +16,7 @@ export const TIMES = {
   redraw: 12000,
   guess: 5000,
   answer: 3000,
-  step: 4000, // guess mode: five of these in a doodle
-  think: 2800, // into a step, when its strokes have been drawn, the robot says what it sees
+  step: 4000, // guess mode: five of these in the first doodle, shorter ones later
   reveal: 4000, // guess mode: the answer, who was closest, points
   train: 90000, // after the last drawing
   clay: 20000, // after the last guess
@@ -42,7 +41,6 @@ const DOODLES = 4 // bots' and then ready-made doodles fill up to this many, abo
 const INK_MAX = 30000
 // Guess the Doodle as its own game, docs/GUESS.md
 export const PRIZES = [500, 400, 300, 200, 100] // by step
-const FASTER = 50 // for naming it before the robot
 const NEAREST = 80 // most for a wrong guess
 const LEVELS: Level[] = ['easy', 'medium', 'hard']
 const MATCH: Level[] = ['easy', 'easy', 'easy', 'easy', 'medium', 'medium', 'medium', 'hard', 'hard', 'hard']
@@ -56,12 +54,12 @@ type Person = {
   out?: boolean // guess mode: gone so long that the place is free
   quit?: boolean // pressed Leave
 }
-/** A ready-made drawing. `steps`: strokes drawn after each step. `right`: the step where the robot has it, 5 for never. */
+/** A ready-made drawing. `steps`: strokes drawn after each step. `right` and `thoughts`: what a program saw in it, not shown to anybody. */
 type Ready = { key: string; answer: string; level: Level; steps: number[]; right: number; thoughts: string[]; strokes: number[][] }
 type Try = { player: string; text: string; score: number }
-type Tally = { solved: number; strokes: number; faster: number }
+type Tally = { solved: number; strokes: number }
 // Not in the protocol yet, see agents/match/PROGRESS.md.
-export type GuessAward = { kind: 'eye' | 'robot' | 'wildest'; player: string; text: string }
+export type GuessAward = { kind: 'eye' | 'wildest'; player: string; text: string }
 type Seat = {
   id: string
   bot: boolean
@@ -99,7 +97,6 @@ export type State = {
     artist: string; startsAt: number; endsAt: number; index: number; of: number; solved: string[]; over: boolean
     hints: number // letters shown so far
     step: number // guess mode: steps drawn, from 0
-    said: number // guess mode: thoughts the robot has said
     best: Record<string, Try> // guess mode: everybody's nearest wrong guess
     odd?: Try // guess mode: the furthest guess that is a real word
     closest?: { player: string; text: string; points: number }[]
@@ -356,7 +353,6 @@ export class Game {
           of: show.of,
           solved: show.solved,
           hint: blanks(this.answer(show.artist) ?? '', show.hints),
-          ...(guess && made && show.said ? { robot: this.robot(made) } : {}),
           ...(show.over ? { answer: this.answer(show.artist) } : {}),
           ...(show.closest && { closest: show.closest }),
           ...(show.over && show.odd && { funniest: { player: show.odd.player, text: show.odd.text } }),
@@ -366,12 +362,6 @@ export class Game {
       ...(s.results ? { results: s.results, awards: s.awards as Award[] } : {}),
       ...(s.voteEndsAt && !guess ? { voting: true } : {}), // not in the protocol yet
     }
-  }
-  /** What the robot says. Like a player's, its right answer is not passed on before the end. */
-  private robot(d: Ready) {
-    const { said, over } = this.s.show!,
-      right = said > d.right
-    return { text: right && !over ? '' : d.thoughts[said - 1], right }
   }
 
   // ---------- messages ----------
@@ -503,13 +493,11 @@ export class Game {
     const made = readyMade(show.artist)!,
       verdict = this.judge(text, show.artist)
     if (verdict === 'right') {
-      const faster = show.said <= made.right,
-        tally = (s.tally[id] ??= { solved: 0, strokes: 0, faster: 0 })
+      const tally = (s.tally[id] ??= { solved: 0, strokes: 0 })
       show.solved.push(id)
-      person.points += PRIZES[show.step] + (faster ? FASTER : 0)
+      person.points += PRIZES[show.step]
       tally.solved++
       tally.strokes += strokesAt(made, show.step)
-      if (faster) tally.faster++
       this.tell({ t: 'guess', player: id, text: '', right: true, close: false })
       this.dirty = true
       return
@@ -580,32 +568,32 @@ export class Game {
     const most = Math.max(0, ...all.map((x) => x.solved)),
       [eye] = all.filter((x) => x.solved * 2 >= most).sort((a, b) => a.mean - b.mean)
     if (eye) out.push({ kind: 'eye', player: eye.id, text: Math.round(eye.mean) === 1 ? 'Knew it after about 1 stroke' : `Knew it after about ${Math.round(eye.mean)} strokes` })
-    const [quick] = all.filter((x) => x.faster).sort((a, b) => b.faster - a.faster)
-    if (quick) out.push({ kind: 'robot', player: quick.id, text: quick.faster === 1 ? 'Faster than the robot once' : `Faster than the robot ${quick.faster} times` })
     const [odd] = people.flatMap((p) => wild[p.id] ?? []).sort((a, b) => a.score - b.score)
     if (odd) out.push({ kind: 'wildest', player: odd.player, text: `Said "${odd.text}". It was: ${odd.answer}` })
     return out
   }
 
-  /** How far a doodle is by now, in letters shown, steps drawn and thoughts said. */
+  /** How far a doodle is by now, in letters shown and steps drawn. */
   private progress(now: number) {
     const show = this.s.show!,
       gone = Math.max(0, now - show.startsAt), // `now` can be a moment before a doodle that began in this same event
       guess = this.s.mode === 'guess'
     return {
       hints: this.hintsAt().filter((x) => now >= x).length,
-      step: guess ? Math.min(4, Math.floor(gone / this.t.step)) : 0,
-      said: guess ? Math.min(5, Math.max(0, Math.floor((gone - this.t.think) / this.t.step) + 1)) : 0,
+      step: guess ? Math.min(4, Math.floor(gone / this.stepOf(show.index))) : 0,
     }
   }
+  private stepOf(index: number) {
+    return Math.round(this.t.step * pace(index))
+  }
   private hintsAt() {
-    const { startsAt, endsAt } = this.s.show!
-    return HINTS.map((x) => startsAt + Math.round((endsAt - startsAt) * x))
+    const { startsAt, endsAt, index } = this.s.show!
+    return (this.s.mode === 'guess' ? hintTimes(index) : HINTS).map((x) => startsAt + Math.round((endsAt - startsAt) * x))
   }
   /** Every moment of this doodle at which something new is shown. */
   private beats() {
-    const { startsAt } = this.s.show!
-    const steps = this.s.mode === 'guess' ? PRIZES.flatMap((_, i) => [i * this.t.step, i * this.t.step + this.t.think]) : []
+    const { startsAt, index } = this.s.show!
+    const steps = this.s.mode === 'guess' ? PRIZES.map((_, i) => i * this.stepOf(index)) : []
     return [...this.hintsAt(), ...steps.map((x) => startsAt + x)]
   }
 
@@ -689,11 +677,11 @@ export class Game {
     const s = this.s,
       now = this.io.now(),
       index = s.show ? s.show.index + 1 : 0,
-      time = s.mode === 'guess' ? PRIZES.length * this.t.step : this.t.redraw + this.t.guess
+      time = s.mode === 'guess' ? PRIZES.length * this.stepOf(index) : this.t.redraw + this.t.guess
     if (!s.queue.length && s.mode === 'derby' && this.waiting(index, now + time + this.t.answer)) s.queue = this.pick(['medium'])
     const artist = s.queue.shift()
     s.show = artist
-      ? { artist, startsAt: now, endsAt: now + time, index, of: Math.max(of, index + 1), solved: [], over: false, hints: 0, step: 0, said: 0, best: {} }
+      ? { artist, startsAt: now, endsAt: now + time, index, of: Math.max(of, index + 1), solved: [], over: false, hints: 0, step: 0, best: {} }
       : undefined
     this.dirty = true
   }
@@ -929,7 +917,7 @@ export class Game {
       if (s.show && !s.show.over) {
         const { show } = s,
           to = this.progress(now)
-        if (to.hints !== show.hints || to.step !== show.step || to.said !== show.said) {
+        if (to.hints !== show.hints || to.step !== show.step) {
           Object.assign(show, to)
           this.dirty = true
         }

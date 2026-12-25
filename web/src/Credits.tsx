@@ -34,7 +34,7 @@ export function Credits({ onBack }: { onBack: () => void }) {
       <h2>Sound and music</h2>
       <p>Clicks, confirmations, closes and bongs: Kenney&rsquo;s <a href="https://opengameart.org/content/interface-sounds">Interface Sounds 1.0</a> (CC0).
         Voices and animal calls: <a href="https://elevenlabs.io/terms-of-use">ElevenLabs</a>. The game synthesizes the streak notes and other effects.</p>
-      <p>Music: <a href="/assets/music/title.mp3">title music box</a> and <a href="/assets/music/race.mp3">race polka</a>. No separate music licence is listed.</p>
+      <p>Music by MintoDog: <a href="https://opengameart.org/content/sunny-city">Sunny City</a> and <a href="https://opengameart.org/content/joyful-jungle">Joyful Jungle</a> (CC0).</p>
       <h2>Code</h2>
       <p><a href="https://github.com/terminum-labs/boris-bikes">Boris Bikes</a> provided the adaptive frame timing in <code>follow.ts</code>.
         Its lighting notes inspired the haze and colour treatment. Drawing strokes use <a href="https://github.com/steveruizok/perfect-freehand">perfect-freehand</a> (MIT).</p>

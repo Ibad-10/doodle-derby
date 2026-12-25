@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useEffect, useState,useSyncExternalStore } from 'react'
 import {spokenLine,watchSpeech,silence} from './game'
-import { api, title, request, sound, mute, effect, soundtrack, fixtures,voiceFor,type Creature,type Course, type Finish } from './game'
+import { api, title, request, sound, mute, isMuted, watchMute, effect, soundtrack, fixtures,voiceFor,type Creature,type Course, type Finish } from './game'
 import type { Book } from './Workshop'
 import { Recovery } from './Recovery'
 import type { Art } from './Draw'
@@ -57,8 +57,8 @@ function App() {
   const [room, setRoom] = useState({ scene, name: 'Sprout', code: 'WXYZ' })
   const [page, show] = useState(['title','help','join'].includes(scene) ? 'title' : 'party'),
     [demo, fallback] = useState(!api)
-  const [quiet, toggle] = useState(false),
-    [help, explain] = useState(scene === 'help')
+  const quiet = useSyncExternalStore(watchMute, isMuted)
+  const [help, explain] = useState(scene === 'help')
   const [course, setCourse] = useState<Course>(),
     [book, setBook] = useState<Book>()
   const [art, setArt] = useState<Art>()
@@ -94,7 +94,7 @@ function App() {
       const player={...c,call:recorded?undefined:voiceFor(c.id)}
       if(entry?.glb)restoreClay(player,await entry.glb.arrayBuffer())
       const team=[player,...rivals.filter(r=>r.name!==player.name).concat(rivals.filter(r=>r.name===player.name)).slice(0,3)]
-      if(!recorded)for(const rival of team.slice(1))rival.call=voiceFor(rival.name,true)
+      for(const rival of team.slice(1))rival.call=voiceFor(rival.name,true)
       setCourse(where)
       setArt({doodle:c.doodle,colors:c.colors})
       setBook({events:[],team,id:c.id,demo:recorded})
@@ -128,14 +128,13 @@ function App() {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.code === 'KeyM' && !e.repeat && !(e.target instanceof HTMLInputElement)) toggle((q) => !q)
+      if (e.code === 'KeyM' && !e.repeat && !(e.target instanceof HTMLInputElement)) mute(!isMuted())
       if (e.code === 'Escape') explain(false)
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [])
-  useEffect(() => mute(quiet), [quiet])
-  useEffect(() => soundtrack(page), [page, quiet])
+  useEffect(() => { if (page !== 'room') return soundtrack(page) }, [page, quiet]) // a room picks its own
   useEffect(() => {
     if (!stagePreview) return
     if (stageScene === 'room' || stageScene === 'champion') {
@@ -208,7 +207,7 @@ function App() {
           <i /> Demo data
         </div>
       )}
-      {!shelf && <button className="audio" aria-label={quiet ? 'Unmute' : 'Mute'} onClick={() => toggle(!quiet)}>
+      {!shelf && <button className="audio" aria-label={quiet ? 'Unmute' : 'Mute'} onClick={() => mute(!quiet)}>
         <svg
           width="29"
           height="29"

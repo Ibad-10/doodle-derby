@@ -1,4 +1,5 @@
 // The rules of a room on a fake clock. No network, no waiting.
+import { pace } from '../src/guess.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Game, TIMES, fresh } from '../src/game.ts'
@@ -613,6 +614,8 @@ test('drawings are cleaned and kept under 30 KB', () => {
 
 // ---------- Guess the Doodle as its own game ----------
 const STEP = TIMES.step
+const stepAt = (index) => Math.round(STEP * pace(index)) // later doodles go faster
+const stepOf = (t) => stepAt(t.game.s.show.index)
 const at = (t) => doodles[t.game.s.show.artist.slice(1)] // the ready-made drawing on show
 const points = (t, id) => t.game.s.people.find((p) => p.id === id).points
 /** A match with n people, at its first doodle. */
@@ -637,7 +640,7 @@ function find(t, fits) {
   assert.fail('no such doodle')
 }
 
-test('the ready-made drawings: enough, readable in five steps, and the robot is right about 70% of the time', () => {
+test('the ready-made drawings: enough, readable in five steps, and a program names about 70% of them', () => {
   assert.equal(doodles.length, 600)
   assert.equal(new Set(doodles.map((d) => d.answer)).size, 100)
   assert.equal(new Set(doodles.map((d) => d.key)).size, 600)
@@ -681,7 +684,7 @@ test('hints: only blanks at first, a letter at 60%, another at 80%, never more t
   const short = match(1)
   for (let i = 0; i < 10; i++) {
     const { answer } = at(short)
-    short.wait(5 * STEP - 1)
+    short.wait(5 * stepOf(short) - 1)
     const { hint } = short.game.view(short.ids[0]).doodle
     assert.equal(hint.length, answer.length)
     assert.ok(hint.replace(/[^a-z]/g, '').length <= answer.replace(/[^a-z]/g, '').length / 3, `${hint} for ${answer}`)
@@ -693,14 +696,14 @@ test('guess mode: the prize falls from 500 to 100 with each step, and only the s
   const t = match(5)
   assert.ok(t.game.view(t.ids[0]).players.every((p) => !p.bot))
   assert.equal(t.game.view(t.ids[0]).mode, 'guess')
-  const d = find(t, (d) => d.right === 5) // the robot never gets it, so every one of these beats it
+  const d = at(t)
   const before = t.ids.map((id) => points(t, id))
   t.ids.forEach((id, step) => {
     assert.deepEqual(t.game.view(id).doodle.strokes.map((s) => s.points), d.strokes.slice(0, d.steps[step]))
-    if (step < 4) t.wait(STEP - 1)
+    if (step < 4) t.wait(stepOf(t) - 1)
     assert.equal(t.game.view(id).doodle.strokes.length, d.steps[step], 'nothing early')
     t.say(id, { t: 'guess', text: `A ${d.answer}!` })
-    assert.equal(points(t, id) - before[step], [500, 400, 300, 200, 100][step] + 50)
+    assert.equal(points(t, id) - before[step], [500, 400, 300, 200, 100][step])
     t.wait(1)
   })
   assert.ok(t.game.s.show.over, 'everybody has it: no need to wait')
@@ -730,26 +733,20 @@ test('a clock that moves on in the middle of an event never lets a whole drawing
   t.game.io.now = now
 })
 
-test('the robot thinks out loud once a step; naming it before the robot pays 50, and its right answer is not passed on', () => {
-  const t = match(3)
-  const d = find(t, (d) => d.right === 2)
-  const [a, b, c] = t.ids
-  const robot = () => t.game.view(c).doodle.robot
-  const was = Object.fromEntries(t.ids.map((id) => [id, points(t, id)]))
-  assert.equal(robot(), undefined)
-  t.wait(TIMES.think)
-  assert.deepEqual(robot(), { text: d.thoughts[0], right: false })
-  t.wait(STEP)
-  assert.deepEqual(robot(), { text: d.thoughts[1], right: false })
-  t.wait(STEP - 1)
-  t.say(a, { t: 'guess', text: d.answer })
-  assert.equal(points(t, a) - was[a], 300 + 50, 'just in time')
-  t.wait(1)
-  assert.deepEqual(robot(), { text: '', right: true })
-  t.say(b, { t: 'guess', text: d.answer })
-  assert.equal(points(t, b) - was[b], 300)
-  t.wait(t.game.s.show.endsAt - t.now())
-  assert.deepEqual(robot(), { text: d.thoughts[4], right: true }, 'said out loud once it is over')
+test('a match gets harder: each doodle is shorter than the one before, and the letters stop', () => {
+  const t = match(1)
+  const spans = [], letters = []
+  for (let i = 0; i < 10; i++) {
+    const { startsAt, endsAt } = t.game.s.show
+    spans.push(endsAt - startsAt)
+    t.wait(5 * stepOf(t) - 1)
+    letters.push(t.game.s.show.hints)
+    assert.equal(t.game.view(t.ids[0]).doodle.robot, undefined, 'nothing guesses along')
+    nextDoodle(t)
+  }
+  assert.ok(spans.every((x, i) => !i || x < spans[i - 1]), spans.join())
+  assert.deepEqual([spans[0], spans[9]], [20000, 14000])
+  assert.deepEqual(letters, [2, 2, 2, 2, 1, 1, 1, 0, 0, 0])
 })
 
 test('closest guess: up to 80 points for the best try, best first, nothing for nonsense or for people who had it', () => {
@@ -764,7 +761,7 @@ test('closest guess: up to 80 points for the best try, best first, nothing for n
   t.say(e, { t: 'guess', text: 'bunnies' })
   assert.deepEqual(t.game.s.show.solved, [e], 'another word for the same thing is right')
   assert.equal(t.game.view(a).doodle.closest, undefined, 'not before the end')
-  t.wait(5 * STEP)
+  t.wait(5 * stepOf(t))
   const { closest, funniest, answer } = t.game.view(a).doodle
   assert.equal(answer, 'rabbit')
   assert.deepEqual(closest.map((x) => [x.player, x.text]), [[a, 'hare'], [b, 'horse']])
@@ -796,7 +793,7 @@ test('guess mode: "so close" is only for the one who typed it; words that give i
   assert.equal(got(b).length, count, 'other words for it count too')
 })
 
-/** No message may hold the answer, a later stroke or a later thought before the end. `drawings`: startsAt -> drawing. */
+/** No message may hold the answer, or a later stroke before the end. `drawings`: startsAt -> drawing. */
 function scanMatch(sent, drawings) {
   let checked = 0
   for (const { msg, at } of sent) {
@@ -805,16 +802,13 @@ function scanMatch(sent, drawings) {
     const d = msg.room.doodle
     const real = drawings.get(d.startsAt)
     assert.ok(real)
-    const known = ['artist', 'credit', 'strokes', 'startsAt', 'endsAt', 'index', 'of', 'solved', 'hint', 'robot', 'answer', 'closest', 'funniest']
+    const known = ['artist', 'credit', 'strokes', 'startsAt', 'endsAt', 'index', 'of', 'solved', 'hint', 'answer', 'closest', 'funniest']
     assert.deepEqual(Object.keys(d).filter((k) => !known.includes(k)), [])
     if (d.answer) continue
     checked++
     const gone = at - d.startsAt
     assert.equal(d.closest ?? d.funniest, undefined)
-    assert.deepEqual(d.strokes.map((s) => s.points), real.strokes.slice(0, real.steps[Math.min(4, Math.floor(gone / STEP))]))
-    const said = Math.min(5, Math.max(0, Math.floor((gone - TIMES.think) / STEP) + 1))
-    if (!said) assert.equal(d.robot, undefined)
-    else assert.deepEqual(d.robot, said > real.right ? { text: '', right: true } : { text: real.thoughts[said - 1], right: false })
+    assert.deepEqual(d.strokes.map((s) => s.points), real.strokes.slice(0, real.steps[Math.min(4, Math.floor(gone / stepAt(d.index)))]))
     const texts = []
     JSON.stringify(msg, (k, v) => (typeof v === 'string' && texts.push(v), v))
     for (const x of texts) assert.ok(!new RegExp(`\\b${real.answer}`, 'i').test(x) && closeness(x, real.answer) < 100, `${real.answer} leaked: ${x}`)
@@ -838,7 +832,7 @@ test('whole matches with 1 to 5 people: ten doodles, harder and harder, no bots,
       if (seen.at(-1) !== at(t)) {
         seen.push(at(t))
         drawings.set(show.startsAt, at(t))
-        assert.equal(show.endsAt - show.startsAt, 5 * STEP)
+        assert.equal(show.endsAt - show.startsAt, 5 * stepOf(t))
         assert.equal(t.game.view(t.ids[0]).doodle.index, seen.length - 1)
         assert.equal(t.game.view(t.ids[0]).doodle.of, 10)
         for (const id of t.ids)
@@ -927,7 +921,7 @@ test('guess mode: joining halfway means playing from the next doodle, and leavin
   nextDoodle(t)
   assert.equal(me().ready, true)
   t.say(late.id, { t: 'guess', text: at(t).answer })
-  assert.equal(late.points, 550)
+  assert.equal(late.points, 500)
 
   // b drops: the place and the points are kept, but nobody waits.
   const { token, points: had } = t.game.s.people.find((p) => p.id === b)
@@ -939,7 +933,7 @@ test('guess mode: joining halfway means playing from the next doodle, and leavin
   nextDoodle(t)
   assert.equal(t.join('', token).person.id, b)
   t.say(b, { t: 'guess', text: at(t).answer })
-  assert.equal(points(t, b), had + 550, 'back in the same doodle')
+  assert.equal(points(t, b), had + 500, 'back in the same doodle')
 
   // The host leaves for good. The match goes on with a new one, and the place is free after a minute.
   t.game.left(a)

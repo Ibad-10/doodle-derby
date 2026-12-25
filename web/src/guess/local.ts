@@ -1,8 +1,8 @@
-import { judge } from '../../../shared/guess'
+import { hintTimes, judge, pace } from '../../../shared/guess'
 import type { Doodle, Player, Room } from '../../../shared/protocol'
 import { stepMs, type FixtureDoodle, type GuessFeedItem } from './types'
 
-// Five possible thoughts per subject. A correct thought is never spoken aloud.
+// Five near misses per subject, worth a few points. In a five-player demo the others say them.
 const thoughts: Record<string, string> = {
   sun: 'coin wheel orange moon star', star: 'kite crown leaf sun sparkle',
   'ice cream': 'cone torch carrot cupcake sundae', tree: 'fork cloud broccoli bush forest',
@@ -63,7 +63,6 @@ export class LocalMatch {
   best = 0
   correct = 0
   private sharp?: { player: string; step: number; time: number }
-  private beats = new Map<string, number>()
   private wild?: Pick
   private near = new Map<string, Pick>()
   private streak = 0
@@ -85,19 +84,18 @@ export class LocalMatch {
     this.step = -1
     this.event = 0
     this.next = Infinity
-    this.room.doodle = { artist:'', index, of:10, strokes, hint:'', startsAt:now, endsAt:now+5*stepMs, solved:[] }
+    this.room.doodle = { artist:'', index, of:10, strokes, hint:'', startsAt:now, endsAt:now+5*this.stepOf(index), solved:[] }
     this.room.phaseEndsAt = this.room.doodle.endsAt
     this.advance(now)
   }
 
-  private thought(d: Doodle, step: number) {
+  private stepOf(index: number) { return Math.round(stepMs*pace(index)) }
+
+  private clue(d: Doodle, step: number) {
     const { answer } = this.rounds[d.index]
     const letters = answer.replaceAll(' ', '').length
-    let clues = Math.min(Math.floor(letters/3), Math.max(0, step-2))
+    let clues = Math.min(Math.floor(letters/3), hintTimes(d.index).filter(x => step/5 >= x).length)
     d.hint = answer.replace(/\S/g, letter => clues-- > 0 ? letter : '_')
-    const right = step >= [3,4,5,3,4,5,4,4,5,4][d.index]
-    const word = thoughts[answer]?.split(' ')[step]
-    d.robot = { right, text: right ? '' : word ? `${word}?` : 'Hmm...' }
   }
 
   private guess(id: string, text: string, at: number) {
@@ -111,10 +109,8 @@ export class LocalMatch {
     this.feed = [...this.feed.slice(-49), { player:id, text:right || containsAnswer ? '' : text, right, close }]
     if (right) {
       const time = at - d.startsAt
-      const bonus = !d.robot?.right
-      this.room.players[Number(id)].points += 500 - this.step*100 + (bonus ? 50 : 0)
+      this.room.players[Number(id)].points += 500 - this.step*100
       d.solved.push(id)
-      if (bonus) this.beats.set(id, (this.beats.get(id) ?? 0) + 1)
       if (!this.sharp || time < this.sharp.time) this.sharp = { player:id, step:this.step+1, time }
       if (id === '0') {
         this.correct++
@@ -143,10 +139,8 @@ export class LocalMatch {
   private finish() {
     this.room.phase = 'podium'
     this.room.phaseEndsAt = null
-    const [beater] = [...this.beats].sort((a,b) => b[1]-a[1])
     const awards = this.room.awards = [] as NonNullable<Room['awards']>
     if (this.sharp) awards.push({ kind:'sniper', player:this.sharp.player, text:`Sharpest eye on step ${this.sharp.step}` })
-    if (beater) awards.push({ kind:'sniper', player:beater[0], text:`Robot beater (${beater[1]})` })
     if (this.wild) awards.push({ kind:'hardest', player:this.wild.player, text:`Wildest guess: "${this.wild.text}"` })
   }
 
@@ -161,6 +155,7 @@ export class LocalMatch {
     if (d.answer) return
     const elapsed = now-d.startsAt
     const { answer } = this.rounds[d.index]
+    const ms5 = this.stepOf(d.index), speed = ms5/stepMs
     if (this.room.players.length > 1) {
       // Replay crossed events in order even if the tab slept through several steps.
       const words = thoughts[answer]?.split(' ') ?? []
@@ -170,16 +165,16 @@ export class LocalMatch {
         [8400,1+d.index%2,answer], [10900,4,words[4]], [13100,3,null],
         [14600,2-d.index%2,answer], [17400,3,words[3]],
       ] as const
-      while (this.event < events.length && events[this.event][0] <= elapsed) {
+      while (this.event < events.length && events[this.event][0]*speed <= elapsed) {
         const [ms, seat, text] = events[this.event++]
-        this.thought(d, this.step = Math.floor(ms/stepMs))
+        this.clue(d, this.step = Math.floor(ms/stepMs))
         if (text === null) this.room.players[seat].connected = ms > 10000
-        else this.guess(String(seat), text, d.startsAt+ms)
+        else this.guess(String(seat), text, d.startsAt+ms*speed)
       }
     }
-    const step = Math.min(4, Math.floor(elapsed/stepMs))
-    if (step !== this.step) this.thought(d, this.step = step)
-    if (elapsed >= 5*stepMs) this.reveal(d.endsAt)
+    const step = Math.min(4, Math.floor(elapsed/ms5))
+    if (step !== this.step) this.clue(d, this.step = step)
+    if (elapsed >= 5*ms5) this.reveal(d.endsAt)
     else if (input && 'text' in input) this.guess('0', input.text.trim().slice(0,40), now)
     else if (input) this.feed = [...this.feed.slice(-49), { player:'0', emoji:input.emoji }]
   }

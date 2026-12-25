@@ -1,5 +1,6 @@
 // Guess the Doodle with robot players against the real Worker (wrangler dev), through the client the game uses.
 // It has its own Worker, port and clock. Not next to live.test.mjs: two Workers at once starve a small laptop.
+import { pace } from '../src/guess.ts'
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { unstable_startWorker } from 'wrangler'
@@ -10,7 +11,7 @@ import library from '../src/doodles.json' with { type: 'json' }
 const ORIGIN = 'http://localhost:5173'
 const PORT = 8797
 const base = `http://127.0.0.1:${PORT}`
-const TIMES = { step: 220, think: 150, reveal: 120, podium: 20000, away: 700, seat: 1500, empty: 1500, gone: 20000 }
+const TIMES = { step: 220, reveal: 120, podium: 20000, away: 700, seat: 1500, empty: 1500, gone: 20000 }
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
 const realFetch = globalThis.fetch
@@ -113,7 +114,7 @@ test('5 robots play a whole match; one leaves, one comes in halfway; all see the
   assert.deepEqual(results.map((r) => r.points), results.map((r) => r.points).toSorted((a, b) => b - a))
   assert.ok(results.find((r) => r.player === late.me).points > 0, 'the late one played')
   assert.ok(results.find((r) => r.player === host.me).points > 1000)
-  assert.deepEqual(awards.map((a) => a.kind).sort(), ['eye', 'robot', 'wildest'])
+  assert.deepEqual(awards.map((a) => a.kind).sort(), ['eye', 'wildest'])
   assert.equal(awards.find((a) => a.kind === 'eye').player, host.me)
 
   // Every message to every robot, in order.
@@ -137,9 +138,8 @@ test('5 robots play a whole match; one leaves, one comes in halfway; all see the
     checked++
     const step = real.steps.indexOf(d.strokes.length) // only whole steps are ever sent
     const now = m.now ?? d.startsAt
-    assert.ok(step >= 0 && step <= Math.floor((now - d.startsAt) / TIMES.step), `strokes came early: step ${step}, ${now - d.startsAt} ms in, ${m.t}, doodle ${d.index}`)
+    assert.ok(step >= 0 && step <= Math.floor((now - d.startsAt) / Math.round(TIMES.step * pace(d.index))), `strokes came early: step ${step}, ${now - d.startsAt} ms in, ${m.t}, doodle ${d.index}`)
     assert.equal(d.closest ?? funniest(d), undefined)
-    if (d.robot?.text) assert.ok(real.thoughts.slice(0, step + 1).includes(d.robot.text), 'a thought came early')
     JSON.stringify(m, (k, v) => {
       if (typeof v === 'string') assert.ok(!new RegExp(`\\b${real.answer}\\b`, 'i').test(v) && closeness(v, real.answer) < 100, `${real.answer} leaked: ${v}`)
       return v

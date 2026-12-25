@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, request, hushMusic,narrating,silence,solo,speak,podiumLine, type Course, type Finish } from './game'
+import { api, request, hushMusic,narrating,silence,roll,speak,podiumLine, type Course, type Finish } from './game'
 import { Notebook, type Book } from './Workshop'
 import { Podium, placeName, reveal } from './Podium'
 import { setting } from './camp/replay'
@@ -87,7 +87,7 @@ function localReview(f: Finish): Review {
       ? 'Draw shorter legs set farther apart for a steadier landing.'
       : `Save a sprint for the ${slowest.world} stretch.`,
     roast:
-      f.place === 1 ? 'Those feet deserve a medal.' : 'My crayon wants a victory lap.',
+      f.place === 1 ? 'Ugly, but quick!' : f.place === f.order.length ? 'Last! To be fair, it was drawn that way.' : 'Drawn with confidence. Not accuracy, but confidence.',
   }
 }
 export function Results({
@@ -134,20 +134,7 @@ export function Results({
         await delay(500)
       }
       if(stopped)return
-      hushMusic(true)
-      const ranks=replay?[f.order.indexOf(0)]:reveal(f.order.length)
-      for(const rank of ranks){
-        if(stopped)return
-        light(rank)
-        const start=performance.now()
-        await solo(book.team[f.order[rank]].call)
-        if(stopped)return
-        await delay(Math.max(0,620-(performance.now()-start)))
-        if(stopped)return
-        light(-1)
-        await delay(500)
-      }
-      if(!stopped)hushMusic(false)
+      await roll(f.order.map(i=>book.team[i].call),light,replay?[f.order.indexOf(0)]:reveal(f.order.length),()=>stopped)
     }
     void conduct()
     return ()=>{stopped=true;light(-1);hushMusic(false);silence()}
@@ -156,7 +143,7 @@ export function Results({
     if(!preview&&!f.dnf)void addResult(book.team[0].id,{track:riddleId,time:f.time,place:f.place})
   },[book,f,riddleId,preview])
   useEffect(() => {
-    if (!api || book.demo || f.dnf) return
+    if (!api || book.demo || f.dnf || import.meta.env.VITE_TEST_COPY) return // a test copy stays off the public board
     const ctrl = new AbortController()
     void leaders(book.id, riddleId, f, ctrl.signal)
       .then(setBoard)
@@ -176,7 +163,7 @@ export function Results({
       request<Review>(
         api + '/debrief',
         { id: book.id, place, time, falls, splits },
-        AbortSignal.any([ctrl.signal, AbortSignal.timeout(6000)]),
+        AbortSignal.any([ctrl.signal, AbortSignal.timeout(25000)]),
       ).then((value) => {
         set(value)
       }, fallback)
@@ -201,7 +188,7 @@ export function Results({
   const notes=review??localReview(f)
   return <Podium team={book.team} order={f.order} mine={0} world={world} time={f.time} dnf={f.dnf}
     headline={f.dnf?'You didn’t finish':<>You came <em>{placeName(f.place-1)}!</em></>}
-    again={raceAgain} spotlight={spotlight} line={notes.roast} tip={notes.tip} choices={[
+    again={raceAgain} home={home} spotlight={spotlight} line={notes.roast} tip={notes.tip} choices={[
       {name:'New riddle',action:next},
       {name:'Redraw and rematch',action:again},
       {name:"Coach's tips",content:<div className="tips">
@@ -213,6 +200,5 @@ export function Results({
       ...(me.call?.generated||me.call?.recorded?[{name:'Hear it again',action:()=>repeat(n=>n+1)}]:[]),
       ...(board?[{name:'Top ten',content:<Leaderboard board={board}/>}]:[]),
       ...(gallery?[{name:'My creatures',action:gallery}]:[]),
-      {name:'Home',action:home},
     ]}/>
 }

@@ -4,7 +4,8 @@ import { api, fixtures, request, RateLimit, type Creature, type Course } from '.
 import type { Art } from './Draw'
 import { HatchingToy } from './Toy'
 import { Recovery } from './Recovery'
-import { voiceFor, loadClips, type Voice } from './game'
+import { voiceFor, loadClips, cancelSpeech, type Voice } from './game'
+import { useChat } from './camp/chat'
 import { Camp } from './camp/Camp'
 import { VoiceNote } from './VoiceNote'
 import { Coach } from './camp/Coach'
@@ -70,7 +71,7 @@ async function train(
     }
     if (team[0] && !team[0].call) team[0].call = book.call ??= {}
     for(const rival of team.slice(1)){
-      if(!book.demo)rival.call??=voiceFor(rival.name,true)
+      rival.call??=voiceFor(rival.name,true)
       if(/^(camel|penguin|snake|spider)$/i.test(rival.name))rival.skin_url??=`/fixtures/skins/${rival.name.toLowerCase()}.glb`
     }
     book = { ...book, events: [...book.events, ...events], team }
@@ -453,9 +454,12 @@ export function Workshop({ course, art, live, ready, demo }: {
     choose(false)
     again(n => n + 1)
   }
+  const chat = useChat({ id: book.id, events: book.events, practice: book.demo, aloud: true, paused: !!card,
+    heard: lines => { if (book.team[0]) book.team[0].heard = lines } })
+  useEffect(() => { if (card) cancelSpeech() }, [card]) // the microphone would hear him
   const count = book.demo ? undefined : legs ?? book.events.find(e => e.type === 'guess')?.data?.legs
   return <><Camp key={attempt} id={book.id} art={art} creature={book.team[0]} events={book.events}
-    courseId={setting(course)} practice={book.demo} ready={leaving} notice={notice}>
+    courseId={setting(course)} practice={book.demo} ready={leaving} notice={notice} chat={chat}>
     {notice ? <>
       <button onClick={() => { choose(true); again(n => n + 1) }}>Race a ready-made animal</button>
       {problem !== -4 && <button onClick={retryCamp}>{problem === -2 ? 'Keep trying' : 'Try again'}</button>}

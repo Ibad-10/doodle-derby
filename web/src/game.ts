@@ -97,7 +97,7 @@ export function soundtrack(page: string) {
     node.loop = true
     node.connect(gain).connect(music)
     gain.gain.setValueAtTime(0, t)
-    gain.gain.linearRampToValueAtTime(name==='race'?.083:.25, t + 1)
+    gain.gain.linearRampToValueAtTime(name==='race'?.15:.2, t + 1)
     if (loop) {
       loop.gain.gain.cancelScheduledValues(t)
       loop.gain.gain.setValueAtTime(loop.gain.gain.value, t)
@@ -221,16 +221,24 @@ function showCaption(text:string){
   caption=text
   changes.forEach(notify=>notify())
 }
-function cancelSpeech(){
+export function cancelSpeech(){
   voice++
   loadingVoice=false
   narrator?.pause()
   narrator=undefined
   quietUntil=0
   showCaption('')
+  duck(false)
+}
+const muteChanges = new Set<() => void>()
+export const isMuted = () => muted
+export function watchMute(notify: () => void) {
+  muteChanges.add(notify)
+  return () => { muteChanges.delete(notify) }
 }
 export function mute(value: boolean) {
   muted = value
+  muteChanges.forEach((notify) => notify())
   if (value) {
     silence()
     void audio?.suspend()
@@ -281,6 +289,30 @@ export async function solo(call?:Voice){
   const clip=call?.recorded??call?.generated
   if(clip)await play(clip,false,1,.93,call?.recorded?10000:3000)
   else await play('/assets/bong_001.ogg',false,1,.5,1500)
+}
+/** Every animal of the podium makes its noise, one after the other. `light` gets the place that is singing. */
+export async function roll(calls: (Voice | undefined)[], light: (rank: number) => void, ranks: number[], stopped: () => boolean) {
+  const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  hushMusic(true)
+  for (const rank of ranks) {
+    if (stopped()) return
+    light(rank)
+    const start = performance.now()
+    await solo(calls[rank])
+    if (stopped()) return
+    await delay(Math.max(0, 620 - (performance.now() - start)))
+    if (stopped()) return
+    light(-1)
+    await delay(500)
+  }
+  if (!stopped()) hushMusic(false)
+}
+/** One of the recorded jokes of Guess the Doodle. An important one cuts off the one before. */
+export function heckle(name: string, text: string, now = false) {
+  if (muted || document.hidden) return
+  if (now) cancelSpeech()
+  else if (narrator || loadingVoice) return
+  void play(`/assets/voice/roast/${name}.mp3`, text)
 }
 export const sound = (name: string) => play(`/assets/${name}_001.ogg`)
 export type Voice = { generated?: Blob; recorded?: Blob; last?: number }
@@ -364,14 +396,14 @@ export function impact(kind: Impact, volume = 1) {
 const rivals = new Map<string, Voice>()
 export function voiceFor(id: string, cpu = false) {
   const call: Voice = {}
-  if (!api || !id || id === 'demo') return call
+  if (!id || id === 'demo' || (!cpu && !api)) return call
   if (cpu) {
     id = id.toLowerCase()
     if (!['camel', 'penguin', 'spider', 'snake'].includes(id)) return call
     if (rivals.has(id)) return rivals.get(id)!
     rivals.set(id, call)
   }
-  const endpoint = api + '/sound' + (cpu ? '/' + id : '')
+  const endpoint = cpu ? `/assets/voice/calls/${id}.mp3` : api + '/sound'
   const options = cpu
     ? {}
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }

@@ -26,8 +26,8 @@ const LEFT = 4005 // closes the line for good; the same number is in rooms/src/i
 // The room sends these in guess mode, but the protocol does not have them yet.
 /** The furthest wrong guess of this doodle, once it is over. */
 export const funniest = (d: Doodle) => (d as Doodle & { funniest?: { player: string; text: string } }).funniest
-/** eye: needed the fewest strokes. robot: beat the robot most often. wildest: the furthest guess of the match. */
-export type EndAward = { kind: Award['kind'] | 'eye' | 'robot' | 'wildest'; player: string; text: string }
+/** eye: needed the fewest strokes. wildest: the furthest guess of the match. */
+export type EndAward = { kind: Award['kind'] | 'eye' | 'wildest'; player: string; text: string }
 
 const PRIZES = [500, 400, 300, 200, 100]
 /**

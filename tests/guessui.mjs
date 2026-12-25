@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve, extname } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { build } from '../web/node_modules/vite/dist/node/index.js'
+import { pace } from '../shared/guess.ts'
 import { chromium } from '../web/node_modules/playwright/index.mjs'
 
 const root = resolve('web')
@@ -16,8 +17,10 @@ const { output } = await build({ root, envDir: false, logLevel: 'error', configF
   build: { write: false, rolldownOptions: { input: resolve(root, 'guess.html') } } })
 const files = new Map(output.map(f => ['/' + f.fileName, f.code ?? f.source]))
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html', '.json':'application/json',
-  '.webp':'image/webp', '.svg':'image/svg+xml', '.ttf':'font/ttf', '.ogg':'audio/ogg' }
+  '.webp':'image/webp', '.svg':'image/svg+xml', '.ttf':'font/ttf', '.ogg':'audio/ogg', '.mp3':'audio/mpeg' }
+const longest = Object.values(JSON.parse(await readFile(`${root}/src/guess/roasts.json`,'utf8'))).flat().sort((a,b)=>b.length-a.length)[0]
 const errors = []
+const span = i => 5*Math.round(4000*pace(i))
 const pictures = []
 const browser = await chromium.launch()
 try {
@@ -53,6 +56,7 @@ try {
     assert.doesNotMatch(content, /quick, draw|google|credits/)
   }
   async function layout() {
+    await page.evaluate(line => { document.querySelector('.g-coach span').firstChild.data = line }, longest)
     await page.waitForFunction(() => document.querySelector('.g-stage').clientHeight === innerHeight, null, { polling: 20 })
     // A flipping hint is edge-on for one frame; measure the settled tiles and cards.
     await page.evaluate(() => Promise.allSettled(document.getAnimations()
@@ -73,7 +77,7 @@ try {
           rects.push([el.className || el.tagName,r])
         }
       }
-      check('.g-top,.g-players,.g-paper,.g-log,.g-tiles,.g-entry,.g-robot')
+      check('.g-top,.g-players,.g-paper,.g-log,.g-tiles,.g-entry,.g-coach')
       check('.g-card,.g-tile,button,input,canvas,.g-clock,.g-prize,.g-streak,.g-count,.g-top h1')
       for (const el of document.querySelectorAll('.g-card,.g-tile,canvas,input')) {
         if (!el.getBoundingClientRect().height) problems.push(`${el.className} missing`)
@@ -165,7 +169,7 @@ try {
       }
       if (i === 5) {
         await send('bicycl')
-        await wait(20000-elapsed)
+        await wait(span(i)-elapsed)
         assert.match(await text(),/Closest/)
       } else {
         await send(word)
@@ -173,7 +177,7 @@ try {
           await hidden(word)
           assert.match(await text(),/You got it!/)
           if (i === 4) { await wait(8300); await wait(900); elapsed += 9200; await shot('Five in a row') }
-          await wait(20000-elapsed)
+          await wait(span(i)-elapsed)
         }
       }
       await page.locator('.g-answer').waitFor()
@@ -181,7 +185,7 @@ try {
       if (i === 1 && !five) assert.equal(await page.locator('.g-prize').textContent(),'500')
       await wait(1000)
       if (i === 0) assert.equal(await page.locator('[data-you=true] .g-points').textContent(),'100')
-      if (i === 1) assert.equal(await page.locator('[data-you=true] .g-points').textContent(),'650')
+      if (i === 1) assert.equal(await page.locator('[data-you=true] .g-points').textContent(),'600')
       if (i === 4 && !five) await shot('Five in a row')
       if (i === 5) {
         await layout()
@@ -217,7 +221,8 @@ try {
   }
   assert.deepEqual(errors,[])
   files.set('/fixtures/guess.json',await readFile(`${root}/public/fixtures/guess.json`))
-  const bytes = [...files].reduce((n,[path,body])=>n+(/\.(js|css|html|json|svg)$/.test(path)?gzipSync(body).length:body.length),0)
+  const bytes = [...files].filter(([path])=>!path.startsWith('/assets/voice/')) // a joke is fetched when it is told
+    .reduce((n,[path,body])=>n+(/\.(js|css|html|json|svg)$/.test(path)?gzipSync(body).length:body.length),0)
   console.log(`Production transfer including full deck (gzip text, raw fonts and images): ${bytes} bytes`)
   assert(bytes < 600000)
 } finally {

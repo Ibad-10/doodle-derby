@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { RACERS, type FromRoom } from '../../../shared/protocol'
 import camel from '../stage/camel.webp'
-import { title } from '../game'
+import { isMuted, soundtrack, title, watchMute } from '../game'
 import { GuessStage, World, Face } from '../guess/GuessStage'
 import type { GuessFeedItem } from '../guess/types'
 import { createRoom, RoomClient, type RoomError } from '../room'
@@ -60,7 +60,9 @@ function InRoom({ client, home, opened, retry }: {
   const snapshot = useSyncExternalStore(client.subscribe, client.getSnapshot), { status, error, you, room } = snapshot
   const [feed, setFeed] = useState<GuessFeedItem[]>([])
   const typed = useRef('')
-  const here = status === 'open'
+  const here = status === 'open', quiet = useSyncExternalStore(watchMute, isMuted)
+  const racing = room?.mode === 'derby' && room.phase !== 'lobby' // Match has its own music
+  useEffect(() => { if (!racing) return soundtrack('title') }, [racing, quiet])
   useEffect(() => { if (here) opened(client.code) }, [here])
   useEffect(() => client.on((m: FromRoom) => {
     const line: GuessFeedItem | undefined = m.t === 'react' ? { player: m.player, emoji: m.emoji } :
@@ -81,7 +83,7 @@ function InRoom({ client, home, opened, retry }: {
     {room.phase === 'lobby' ? <Lobby client={client} feed={feed} react={react} home={home}/> :
       room.mode === 'derby' ? <Suspense fallback={<main className="g-stage"><World/></main>}>
         <Match client={client} snapshot={snapshot} feed={feed} react={react} guess={guess} home={home}/></Suspense> :
-      <GuessStage room={room} you={you} feed={feed} now={() => client.now()} onLeave={home} onReact={react} onGuess={guess} onAgain={() => client.start('guess')}/>}
+      <GuessStage room={room} you={you} feed={feed} now={() => client.now()} onLeave={home} onReact={react} onGuess={guess} onAgain={() => client.start('guess')} onRoom={() => client.send({ t: 'next' })}/>}
     {status === 'lost' && <p className="r-lost" role="status">Connection lost. Finding the room again…</p>}
   </>
 }

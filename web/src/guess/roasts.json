@@ -1,0 +1,36 @@
+{
+  "start": [
+    "Right. Eyes open, please.",
+    "Somebody drew this on purpose.",
+    "This one gets harder. So do I."
+  ],
+  "wrong": [
+    "Are you sure? Do you need an eye test?",
+    "Is that your final answer? Please say no.",
+    "I have seen better guesses from a cactus.",
+    "Wrong! Try opening both eyes.",
+    "Bold guess. Terrible, but bold.",
+    "Not even the crayon agrees with you.",
+    "Have you met an animal before?",
+    "Shall I turn the lights on for you?",
+    "No. And I am telling your art teacher.",
+    "My whistle could guess better than that."
+  ],
+  "close": [
+    "Ooh, so close! Even I felt that.",
+    "Nearly! Your glasses are almost working.",
+    "Warm! Do not ruin it now."
+  ],
+  "right": [
+    "Correct! I am as shocked as you are.",
+    "Yes! The eye test is cancelled.",
+    "Got it! Lucky, but I will allow it.",
+    "Right! Who whispered it to you?"
+  ],
+  "miss": [
+    "Time! I am booking you that eye test.",
+    "You looked right at it. For ages.",
+    "The doodle feels very hurt.",
+    "Not one clue? Impressive, really."
+  ]
+}

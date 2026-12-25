@@ -110,6 +110,11 @@ export function judge(guess: string, answer: string): Judge {
   return 'wrong'
 }
 
+/** Guess the Doodle gets harder: the tenth doodle has 70% of the first one's time, and the last ones show no letters. */
+export const pace = (index: number) => 1 - Math.min(9, index) / 30
+/** When a letter is shown, as part of the time. */
+export const hintTimes = (index: number) => (index < 4 ? [0.6, 0.8] : index < 7 ? [0.8] : [])
+
 export function levelOf(confidence: number): GuessLevel {
   if (confidence >= 0.75) return 'easy'
   if (confidence >= 0.4) return 'medium'

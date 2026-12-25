@@ -154,7 +154,7 @@ try {
   await shot('camp-solo')
   await page.locator('[data-skin="doodle"][data-beat="walk"]').waitFor({ timeout: 35000 })
   await at('Start race').click({ timeout: 35000 })
-  await page.locator('.race .surface').waitFor({ timeout: 45000 })
+  await page.locator('.race canvas').waitFor({ timeout: 45000 })
   await page.locator('.count').waitFor({ state: 'detached', timeout: 45000 })
   assert.equal(posts, 3)
   assert.deepEqual(errors, [])

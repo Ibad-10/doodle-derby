@@ -23,7 +23,7 @@ function Demo() {
   if (hash === '#credits') return <Credits onBack={() => { location.hash = 'title' }}/>
   return <main className="g-stage g-menu"><World/><section>
     <p>{title}</p><h1>Guess the Doodle</h1>
-    <p>Ten doodles. Guess early to beat the robot!</p>
+    <p>Ten doodles. Guess early to win more!</p>
     <button className="g-gold" onClick={() => { location.hash = '' }}>Play</button>
     <div className="g-actions"><a href="/">Back to the race</a><a href="#credits">Credits</a></div>
   </section></main>

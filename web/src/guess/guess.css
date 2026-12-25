@@ -62,11 +62,11 @@
   width: min(100%, 179cqh); height: 100%; margin: auto; padding: 2cqh 3cqw 2.6cqh;
   display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2.18fr) minmax(0,1fr);
   grid-template-rows: 10cqh minmax(0,1fr) 10cqh 7.6cqh max(48px,8cqh);
-  grid-template-areas: 'top top top' 'players paper log' 'players paper robot' '. tiles .' '. entry .';
+  grid-template-areas: 'top top top' 'players paper log' 'players paper coach' '. tiles .' '. entry .';
   gap: 1.7cqh min(2cqw,3.4cqh);
 }
 .g-grid > * { min-width: 0; min-height: 0 }
-.g-top, .g-top > span, .g-robot, .g-entry form, .g-recap, .g-actions, .g-best, .g-recap span { display: flex; align-items: center; gap: 8px }
+.g-top, .g-top > span, .g-coach, .g-entry form, .g-recap, .g-actions, .g-best, .g-recap span { display: flex; align-items: center; gap: 8px }
 .g-top { grid-area: top; gap: clamp(7px,1.1cqw,22px) }
 .g-top h1, .g-menu h1 {
   flex: 1; color: var(--paper); text-align: center; font-size: min(4.1cqw,6.9cqh); line-height: 1;
@@ -99,7 +99,7 @@
 }
 .g-paper canvas { width: 100%; height: 100%; min-height: 0; object-fit: contain; display: block }
 .g-paper > span { font: 18px var(--hand) }
-.g-players, .g-log, .g-robot {
+.g-players, .g-log, .g-coach {
   background: var(--paper); box-shadow: var(--lift); border-radius: 22px; padding: min(1.3cqw,2.1cqh);
   font-size: clamp(17px,min(1.65cqw,2.8cqh),30px);
 }
@@ -138,11 +138,11 @@
 .g-line strong { font: .86em var(--face) }
 .g-line mark { color: var(--ink); background: var(--gold); border-radius: .4em; padding: .08em .35em; font: max(14px,.8em) var(--face); white-space: nowrap }
 .g-line.won { color: var(--good); font: 1em var(--face) }
-.g-robot { grid-area: robot; align-self: end; padding: 8px; border-radius: 17px; margin-bottom: 2px }
-.g-robot svg { width: clamp(38px,6cqh,70px); height: auto }
-.g-robot span { font: 1.12em/1.1 var(--hand); background: white; position: relative; padding: .28em .55em; border-radius: 12px; overflow-wrap: anywhere; flex: 1; animation: g-pop .25s; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis }
-.g-robot span::before { content: ''; position: absolute; left: -7px; top: 40%; border: 5px solid transparent; border-right-color: white }
-.g-robot button { background: var(--ink); font-size: 20px; box-shadow: 0 3px #101d31 }
+.g-coach { grid-area: coach; align-self: end; padding: 8px; border-radius: 17px; margin-bottom: 2px }
+.g-coach svg { width: clamp(38px,6cqh,70px); height: auto }
+.g-coach span { font: 1.12em/1.1 var(--hand); background: white; position: relative; padding: .28em .55em; border-radius: 12px; flex: 1; animation: g-pop .25s; min-width: 0; text-wrap: balance }
+.g-coach span::before { content: ''; position: absolute; left: -7px; top: 40%; border: 5px solid transparent; border-right-color: white }
+.g-coach button { background: var(--ink); font-size: 20px; box-shadow: 0 3px #101d31 }
 @keyframes g-pop { from { scale: .87 } }
 
 .g-tiles { grid-area: tiles; display: flex; align-items: center; justify-content: center; gap: .12em .58em; padding-top: 5px; font-size: clamp(16px, min(4.8cqh, 33cqw / var(--length)), 54px) }
@@ -184,7 +184,7 @@
     padding: max(5px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
     grid-template-columns: minmax(0,1fr);
     grid-template-rows: 44px clamp(86px,14cqh,115px) minmax(0,1fr) clamp(44px,7cqh,58px) clamp(34px,6cqh,52px) clamp(44px,6cqh,56px);
-    grid-template-areas: 'top' 'players' 'paper' 'robot' 'tiles' 'entry';
+    grid-template-areas: 'top' 'players' 'paper' 'coach' 'tiles' 'entry';
   }
   .g-top { gap: 4px; justify-content: space-between }
   .g-top h1, .g-count span, .g-players h2, .g-players p, .g-place { display: none }
@@ -208,9 +208,9 @@
   .g-portrait b { width: 15px; height: 15px }
   .g-best { flex: 1.3; padding: 0 5px; font-size: 16px }
   .g-log { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; padding: 0 }
-  .g-robot { padding: 0 4px; width: min(72%,330px); height: 100%; justify-self: center; align-self: center; gap: 4px; margin: 0 }
-  .g-robot span { font-size: 18px; padding: 2px 8px }
-  .g-robot button { padding: 0; border-radius: 14px }
+  .g-coach { padding: 0 4px; width: min(88%,370px); height: 100%; justify-self: center; align-self: center; gap: 4px; margin: 0 }
+  .g-coach span { font-size: 18px; padding: 2px 8px }
+  .g-coach button { padding: 0; border-radius: 14px }
   .g-tiles { padding-top: 0; font-size: clamp(14px,min(4.5cqh,70cqw / var(--length)),36px) }
   .g-fan { bottom: max(12cqh,62px); width: 14cqw; left: -1% }
   .fan-1 { right: -1%; left: auto; width: 13cqw }
@@ -226,13 +226,13 @@
   .g-grid {
     width: 96%; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); gap: 7px 14px;
     grid-template-rows: 44px 82px minmax(0,1fr) 34px 44px;
-    grid-template-areas: 'top top' 'players players' 'paper log' 'tiles log' 'entry robot';
+    grid-template-areas: 'top top' 'players players' 'paper log' 'tiles log' 'entry coach';
   }
   .g-top h1 { display: block; font-size: 26px }
   .g-top { gap: 10px }
   .g-log { position: static; width: auto; height: 100%; clip-path: none; padding: 9px; border-radius: 14px }
   .g-log h2 { font-size: 18px }
-  .g-robot { width: 100% }
+  .g-coach { width: 100% }
   .g-players { justify-content: center; background: none; box-shadow: none; padding: 0; gap: 7px }
   .g-card,.g-best { max-width: 170px }
   .g-tiles { font-size: clamp(15px,min(22px,40cqw / var(--length)),24px) }
@@ -244,4 +244,11 @@
   .g-stage *, .g-stage *::before { transition: none !important; animation: none !important }
   .g-card[data-solved=true] .g-bubble { display: none }
   .g-confetti, .g-fan i { display: none }
+}
+/* The coach's jokes deserve room where there is some. */
+@container stage (width >= 980px) and (height >= 640px) {
+  .g-coach { padding: 12px }
+  .g-grid { grid-template-rows: 10cqh minmax(0,1fr) 18cqh 7.6cqh max(48px,8cqh) }
+  .g-coach .coach { width: clamp(56px,9cqh,100px) }
+  .g-coach span { font-size: 1.05em; padding: .4em .55em }
 }

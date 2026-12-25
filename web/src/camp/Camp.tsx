@@ -22,6 +22,7 @@ type Props = {
   ready?: boolean
   practice?: boolean
   notice?: string
+  chat?: string
   children?: ReactNode
 }
 type Binding = { model: Model; clay: ReturnType<typeof useClay>; mj: Awaited<typeof physics> }
@@ -53,7 +54,7 @@ export function Camp(props: Props) {
 }
 
 function Session(props: Props) {
-  const { id, art, events, courseId, creature, compact, ready, notice, children } = props
+  const { id, art, events, courseId, creature, compact, ready, notice, chat, children } = props
   const guess = events.find(e => e.type === 'guess')?.data
   const legs = guess?.legs, name = guess?.guesses?.[0]?.name ?? ''
   const desert = courseId === 'desert'
@@ -161,7 +162,7 @@ function Session(props: Props) {
         const n = i - 6
         return <i aria-hidden key={i} data-letter={letter} style={{ transform: `translateY(${n*n*.005}em) rotate(${n*1.6+(i%2?2:-2)}deg)` }}>{letter}</i>
       })}</h1>
-      <div className="camp-tip"><Coach speaking={false} desert={desert} /><span role="status">{notice || line}</span></div>
+      <div className="camp-tip"><Coach speaking={!!chat} desert={desert} /><span role="status">{notice || (!ready && chat) || line}</span></div>
       {cheers > 0 && !ready && <div key={cheers} className="camp-hearts" aria-hidden>
         {[-3,-2,-1,1,2,3].map(i => <svg key={i} viewBox="-19 -14 38 30" style={{ left: `${50+i*15}%`, top: `${13*Math.abs(i)}%` }}>
           <path d="M0 13C-33 -5 -10 -20 0 -7C10 -20 33 -5 0 13" stroke="#fff4da" strokeWidth="2" />

@@ -1,14 +1,15 @@
 // A derby in a room, from the riddle to the champion. The room decides the phase; every screen here has something to do or to watch.
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ROUNDS, type Player, type Room } from '../../../shared/protocol'
 import { mix } from '../course/mix.js'
 import { COURSES } from '../course/course.js'
 import type { Art } from '../Draw'
-import { mute, request, soundtrack, type Course } from '../game'
+import { isMuted, mute, watchMute, request, soundtrack, type Course } from '../game'
 import { Face, GuessStage, World } from '../guess/GuessStage'
 import type { GuessFeedItem } from '../guess/types'
 import { quit, type RoomClient, type Snapshot } from '../room'
 import { Recovery } from '../Recovery'
+import { useChat } from '../camp/chat'
 import { clay, hasClay, lent, picture, useCast, type Cast } from './cast'
 import { makeLink } from './link'
 import { train, trained, type Training } from './training'
@@ -49,12 +50,11 @@ type Props = {
 /** Every round starts afresh. */
 export default function Match(props: Props) {
   const { phase, round } = props.snapshot.room!
-  const [quiet, hush] = useState(false)
+  const quiet = useSyncExternalStore(watchMute, isMuted)
   useEffect(() => soundtrack(phase === 'race' ? 'race' : 'title'), [phase === 'race', quiet])
-  useEffect(() => { if (quiet) { mute(true); return () => mute(false) } }, [quiet])
   useEffect(awake, [])
   return <Suspense fallback={<Back/>}>
-    <Round key={round} {...props} corner={<Corner home={props.home} quiet={quiet} hush={hush}/>}/>
+    <Round key={round} {...props} corner={<Corner home={props.home} quiet={quiet} hush={mute}/>}/>
   </Suspense>
 }
 /** The screen stays on while people only watch. */
@@ -103,6 +103,7 @@ function Round({ client, snapshot, feed, react, guess, home, corner }: Props & {
   const [art, keep] = useState<Art>(), [training, learn] = useState<Training>(), [answer, name] = useState<string>()
   const sent = useRef(false), gaveUp = useRef(false), typed = useRef('')
   const stop = useRef<AbortController>(null)
+  const chat = useChat({ id: training?.id ?? '', events: training?.events ?? [], practice: !!training?.id.startsWith('practice-') })
   const now = () => client.now()
   function start(a: Art, resume?: string) {
     keep(a)
@@ -162,7 +163,7 @@ function Round({ client, snapshot, feed, react, guess, home, corner }: Props & {
   const faces = <Faces players={players} you={you}/>
   const camp = art?.strokes?.length && me ? <Page kind="workshop">
     <Recovery fallback={<Back/>}><Camp id={training?.id ?? ''} art={art} creature={training?.creature} events={training?.events ?? []} courseId={worldOf(course)}
-      practice={!!training?.id.startsWith('practice-')} notice={note}/></Recovery>
+      practice={!!training?.id.startsWith('practice-')} notice={note} chat={chat}/></Recovery>
     <div className="r-top">{faces}<Clock room={room} now={now}/></div>{corner}
   </Page> : <Gallery drawings={drawings} mine={art} corner={corner} text={me ? note ?? 'The animals are stretching!' : 'You are in for the next round!'}>{faces}</Gallery>
 

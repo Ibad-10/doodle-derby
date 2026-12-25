@@ -1,8 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { pace } from '../../../shared/guess'
 import type { Doodle, Player, Room } from '../../../shared/protocol'
+import { Coach } from '../camp/Coach'
 import { Credits } from '../Credits'
-import { title } from '../game'
+import { cancelSpeech, heckle, isMuted, mute, narrating, title, watchMute, watchSpeech } from '../game'
 import { GuessRound } from './GuessRound'
+import roasts from './roasts.json'
 import { stepMs, type GuessFeedItem } from './types'
 import fan0 from './fan0.webp'
 import fan1 from './fan1.webp'
@@ -18,6 +21,7 @@ type Props = {
   onReact: (emoji: string) => void
   onLeave: () => void
   onAgain?: () => void
+  onRoom?: () => void
   onRace?: () => void
   result?: { correct: number; streak: number }
   best?: number
@@ -160,7 +164,7 @@ function Log({ feed, name, players, solved }: { feed: GuessFeedItem[]; name: (id
 
 function useSound() {
   const audio = useRef<AudioContext | null>(null)
-  const [muted, mute] = useState(false)
+  const muted = useSyncExternalStore(watchMute, isMuted)
   useEffect(() => () => { void audio.current?.close(); audio.current = null }, [])
   function unlock() {
     if (window.AudioContext && !muted) void (audio.current ??= new AudioContext()).resume()
@@ -178,10 +182,27 @@ function useSound() {
       tone.stop(at+.23)
     })
   }
-  return { muted, mute, unlock, chime }
+  return { muted, unlock, chime }
 }
 
-function Finish({ room, you, onLeave, onAgain, onRace, result }: Props) {
+type Jab = keyof typeof roasts
+/** What the coach says about your guessing: a new joke each time, spoken as well. */
+function useRoast() {
+  const [line, say] = useState(roasts.start[0])
+  const next = useRef<Partial<Record<Jab, number>>>({})
+  const talking = useSyncExternalStore(watchSpeech, narrating)
+  useEffect(() => cancelSpeech, [])
+  function roast(kind: Jab) {
+    const lines = roasts[kind]
+    const i = next.current[kind] ?? Math.floor(Math.random()*lines.length)
+    next.current[kind] = (i+1)%lines.length
+    say(lines[i])
+    heckle(`${kind}-${i}`, lines[i], kind === 'right' || kind === 'miss')
+  }
+  return { line, talking, roast }
+}
+
+function Finish({ room, you, onLeave, onAgain, onRoom, onRace, result }: Props) {
   const [credits, showCredits] = useState(false)
   const [copy, setCopy] = useState('Copy score')
   useEffect(() => {
@@ -211,7 +232,8 @@ function Finish({ room, you, onLeave, onAgain, onRace, result }: Props) {
     <div className="g-actions">
       {result && <button onClick={copyScore}>{copy}</button>}
       {onRace && <button onClick={onRace}>Draw and race</button>}
-      <button onClick={onLeave}>Leave</button><a href="#credits">Credits</a>
+      {onRoom && room.host === you && <button onClick={onRoom}>Back to the room</button>}
+      <button onClick={onLeave}>Home</button><a href="#credits">Credits</a>
     </div>
   </section></main>
 }
@@ -225,7 +247,8 @@ function Play({ room, you, feed, now, onGuess, onReact, onLeave, best }: Props) 
   const input = useRef<HTMLInputElement>(null)
   const [text, type] = useState('')
   const [streak, setStreak] = useState(0)
-  const { muted, mute, unlock, chime } = useSound()
+  const { muted, unlock, chime } = useSound()
+  const { line, talking, roast } = useRoast()
   const d = room.doodle
   const read = typeof now === 'function' ? now() : now
   const offset = useRef(read-Date.now())
@@ -237,6 +260,8 @@ function Play({ room, you, feed, now, onGuess, onReact, onLeave, best }: Props) 
   const left = Math.max(0, Math.ceil(((d?.endsAt ?? time)-time)/1000))
   const answer = !left ? d?.answer : undefined
   const solved = d?.solved.includes(you) ?? false
+  const artist = d?.artist === you && !!you
+  const spectator = !room.players.some(p => p.id === you)
   const last = feed.at(-1)
   const close = last && 'close' in last && last.close
   const previous = useRef<GuessFeedItem | undefined>(undefined)
@@ -260,7 +285,10 @@ function Play({ room, you, feed, now, onGuess, onReact, onLeave, best }: Props) 
   }, [room.code])
   useEffect(() => { type('') }, [d?.startsAt, solved, answer])
   useEffect(() => {
-    if (last !== previous.current && close && last.player === you) chime(330)
+    if (last && last !== previous.current && 'text' in last && last.player === you && !last.right) {
+      if (last.close) chime(330)
+      roast(last.close ? 'close' : 'wrong')
+    }
     previous.current = last
   }, [last, close, you])
   useEffect(() => {
@@ -268,6 +296,7 @@ function Play({ room, you, feed, now, onGuess, onReact, onLeave, best }: Props) 
   }, [left])
   useEffect(() => {
     if (solved) {
+      roast('right')
       const next = streak+1
       setStreak(next)
       if (next === 2) chime(523,659,784)
@@ -277,16 +306,16 @@ function Play({ room, you, feed, now, onGuess, onReact, onLeave, best }: Props) 
     }
   }, [solved, d?.startsAt])
   useEffect(() => {
-    if (answer && !solved && streak) { setStreak(0); chime(392,262,131) }
+    if (!answer || solved || artist || spectator) return
+    roast('miss')
+    if (streak) { setStreak(0); chime(392,262,131) }
   }, [answer])
 
   const { players } = room
   const name = (id: string) => id === you ? 'You' : players.find(p => p.id === id)?.name.slice(0,12) ?? 'Guest'
   const solo = players.length === 1
-  const artist = d?.artist === you && !!you
-  const spectator = !players.some(p => p.id === you)
   // A solo solve ends the round early. Keep its original prize during the reveal.
-  const duration = d && room.code ? d.endsAt-d.startsAt : stepMs*5
+  const duration = d && room.code ? d.endsAt-d.startsAt : Math.round(stepMs*pace(d?.index ?? 0))*5
   const step = d ? Math.max(0,Math.min(4,Math.floor(5*(Math.min(time,d.endsAt)-d.startsAt)/Math.max(1,duration)))) : 0
   const ranked = [...players].sort((a,b) => b.points-a.points)
   const closest = answer && d?.closest?.[0]
@@ -295,7 +324,6 @@ function Play({ room, you, feed, now, onGuess, onReact, onLeave, best }: Props) 
   const wild = wrong && 'text' in wrong ? wrong.text.slice(0,40) : ''
   const cheering = (answer && winner) || (last && 'right' in last && last.right)
   const mood = cheering ? 'cheer' : close ? 'gasp' : ''
-  const thought = d?.robot?.right ? 'I got it!' : d?.robot?.text || 'Hmm...'
   const status = artist ? `${d?.solved.length} guessed yours!` : spectator ? 'Watching this doodle' :
     solved ? 'You got it!' : !left ? 'Time!' : close && last.player === you ? 'So close!' : ''
   const locked = !left || solved || artist || spectator || !d || time < d.startsAt
@@ -326,20 +354,16 @@ function Play({ room, you, feed, now, onGuess, onReact, onLeave, best }: Props) 
               status={state} solved={hit} latest={latest} mine={p.id === you} host={p.id === room.host}/>
           })}
           {solo && <div className="g-best"><Icon name="crown"/>{best ? `Best: ${best}` : 'Set your best!'}</div>}
-          {solo && <p>Beat the robot for 50 extra points.</p>}
+          {solo && <p>It gets faster, with fewer letters!</p>}
         </aside>
         <div className="g-paper">
           {d.artist && <span>{artist ? 'Your doodle' : `By ${name(d.artist)}`}</span>}
           <GuessRound key={d.startsAt} doodle={d} offset={offset.current} streamed={room.mode === 'guess' && !!room.code}/>
         </div>
         <Log feed={feed} name={name} players={players} solved={d.solved.length}/>
-        <div className="g-robot">
-          <svg viewBox="0 0 48 48" role="img" aria-label="Robot" stroke="#172d4b" strokeWidth="2.5" fill="#9ce2ef">
-            <path d="M24 5v11M2 25v7m44-7v7"/><circle cx="24" cy="6" r="4" fill="#ffce46"/>
-            <rect x="6" y="14" width="36" height="28" rx="9"/><rect x="11" y="20" width="26" height="14" rx="6" fill="#172d4b"/>
-            <path d="M18 25v4m12-4v4" stroke="white" strokeLinecap="round"/>
-          </svg>
-          <span aria-live="polite" key={thought}>{thought}</span>
+        <div className="g-coach">
+          <Coach speaking={talking} desert/>
+          <span aria-live="polite" key={line}>{line}</span>
           {!solo && <button aria-label="Send applause" onClick={() => onReact('\uD83D\uDC4F')}>{'\uD83D\uDC4F'}</button>}
         </div>
         <Tiles key={d.startsAt} d={d} answer={answer} solved={solved} typed={locked ? '' : text}/>
