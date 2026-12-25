@@ -27,16 +27,17 @@ export type Doodle = {
   credit?: string // for a ready-made drawing: who or where it is from
   robot?: { text: string; right: boolean } // what the robot thinks so far, in guess mode
   closest?: { player: string; text: string; points: number }[] // only after endsAt: best near misses
+  funniest?: { player: string; text: string } // only after endsAt, in guess mode: the furthest real word
   strokes: Stroke[]
   startsAt: number // server time, ms; it redraws itself from here
   endsAt: number
   index: number
   of: number
   solved: string[] // player ids that guessed it
-  hint: string // one '_' a letter, spaces kept, a few letters shown as time runs: 'c _ m _ _' for camel is sent as 'c_m__'
+  hint: string // one '_' a letter, spaces kept, a few letters shown as time runs: camel is sent as 'c____', never more than a third
   answer?: string // only after endsAt
 }
-export type Award = { kind: 'votes' | 'falls' | 'comeback' | 'hardest' | 'sniper'; player: string; text: string }
+export type Award = { kind: 'votes' | 'falls' | 'comeback' | 'hardest' | 'sniper' | 'eye' | 'robot' | 'wildest'; player: string; text: string }
 export type Result = { player: string; place: number; time: number | null; falls: number; points: number }
 export type Room = {
   code: string
