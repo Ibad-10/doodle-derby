@@ -16,6 +16,8 @@ Status: `todo`, `building`, `done`. "Done when" is something anybody can check.
 | M6 | Lower Modal cost by cutting idle time only, never quality | Idle machines cost more than work | Training machines stop about 30 s after use; nothing wakes in a lobby; training effort and clay quality are unchanged | building |
 | M8 | Clay for every player, and no dull waits | The clay is what makes it look good | Every human's animal races in clay when the sculptor works; the game opens in under 5 s on ordinary 4G; nobody looks at a loading screen for more than 5 s | building |
 | M7 | Training camp animation instead of the coach's notebook | Players do not care about jobs | No server words or numbers on screen | designing |
+| M9 | Phone screens that are easy to use | Most people play on a phone, and the owner found drawing cramped there | On 390 x 844 the paper fills the width and at least half the height; every button is 44 px or more; nothing is cut off or covered | building |
+| M10 | One new look: less Christmas, a colour and badge for each player in lobby, guessing, race and podium, less text, more movement between screens | The owner wants a real game, not a hackathon demo | Applied to every screen from `agents/ui/STYLE.md`, after the owner has seen the pictures | designing |
 
 ## Should have
 | ID | Feature | Done when | Status |
