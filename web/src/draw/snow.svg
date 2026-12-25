@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" preserveAspectRatio="none">
+  <defs>
+    <g id="fir">
+      <path fill="#295779" d="M-8 12V-12H-54L-33-55H-43L-21-96H-30L0-168L30-96H21L43-55H33L54-12H8V12"/>
+      <path fill="#f6ffff" d="M-58-24L0-131L58-24Q47-12 17-24Q-3-8-26-28Q-44-17-58-24"/>
+      <path fill="#96c8eb" d="M-39-61L0-138L39-61Q15-39 0-52Q-21-41-39-61"/>
+      <path fill="#fff" d="M-45-67L0-166L45-67Q25-55 9-67Q-11-50-28-67ZM-29-108L0-186L29-108Q20-98 4-108Q-20-96-29-108"/>
+    </g>
+  </defs>
+  <path fill="#abcff3" d="M0 414L212 206L386 363L654 192L900 393L1017 299L1200 391V720H0Z"/>
+  <path fill="#598aca" d="M0 382L120 233L181 288L334 126L673 470L1021 176L1200 337V720H0Z"/>
+  <path fill="#fff" d="M61 309L120 233L181 288L334 126L490 286L374 239L351 268L311 223L212 328L172 345L123 289ZM830 338L1021 176L1150 292L1058 246L1019 285L974 263Z"/>
+  <path fill="#def4ff" d="M0 383Q348 409 690 498Q1040 322 1200 354V720H0Z"/>
+  <path fill="#96c6ee" d="M0 496Q230 580 719 474T1200 444V720H0Z"/>
+  <path fill="#f7fdff" d="M0 543Q353 442 777 534T1200 493V720H0Z"/>
+  <use href="#fir" transform="translate(127 525) scale(.77)"/>
+  <use href="#fir" transform="translate(53 572) scale(1.32)"/>
+  <use href="#fir" transform="translate(1104 571) scale(.88)"/>
+  <use href="#fir" transform="translate(1190 587) scale(1.39)"/>
+  <path fill="#cce9fc" d="M0 626Q336 503 811 625T1200 588V720H0Z"/>
+  <path fill="#fff" d="M0 649Q367 758 1200 607V720H0Z"/>
+</svg>

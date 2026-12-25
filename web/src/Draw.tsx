@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { getStroke } from 'perfect-freehand'
-import { motion, useReducedMotion } from 'motion/react'
+import { useReducedMotion } from 'motion/react'
 import { sound, effect, cue, loadClips, stopCues, type Course } from './game'
+import { setting } from './camp/replay'
+import { clue, Terrain } from './draw/Course'
+import { usePaper } from './draw/usePaper'
 import { strokes, type Op, type Pour } from './party/strokes'
 import type { Stroke } from '../../shared/protocol'
 import './draw.css'
@@ -40,6 +43,11 @@ const tools: [Tool, string, string, string][] = [
   ['rect', 'Rectangle', 'R', 'M4.5 6.5h15v11h-15z'],
 ]
 const icon = {
+  clock: 'M10 2h4 M18 6l2-2 M12 9v5l3 1 M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+  check: 'M4 12l5 5L20 6',
+  more: 'M5 12h.2 M11.9 12h.2 M18.8 12h.2',
+  close: 'M6 6l12 12M6 18L18 6',
+  shuffle: 'M3 6h3c6 0 6 12 12 12h3m-3-3 3 3-3 3 M3 18h3q2 0 4-3 M14 9q2-3 4-3h3m-3-3 3 3-3 3',
   mirror: 'M12 3v2.5 M12 8v2.5 M12 13v2.5 M12 18v3 M9 8l-5 4 5 4z M15 8l5 4-5 4z',
   undo: 'M8.5 5L4 9.5 8.5 14 M4 9.5h10a5.5 5.5 0 0 1 0 11h-3',
   redo: 'M15.5 5L20 9.5 15.5 14 M20 9.5H10a5.5 5.5 0 0 0 0 11h3',
@@ -392,19 +400,6 @@ function Thumb({ idea }: { idea: Idea }) {
   return <canvas ref={ref} width="64" height="64" />
 }
 
-function TerrainHint({ course }: { course: Course }) {
-  return (
-    <div className="terrain-hint">
-      {course.track.map(([world], i) => (
-        <b key={i} className={world}>
-          {world}
-        </b>
-      ))}
-      <span>{course.hint}</span>
-    </div>
-  )
-}
-
 export function Riddle({
   course,
   go,
@@ -414,45 +409,23 @@ export function Riddle({
   go: () => void
   shuffle: (what: 'riddle' | 'terrain') => void
 }) {
-  const reduced = useReducedMotion()
-  const [count, set] = useState(0)
-  useEffect(() => {
-    sound('close')
-    set(0)
-    if (reduced) return
-    const start = performance.now() + 380
-    const id = setInterval(() => {
-      const n = Math.max(0, Math.floor((performance.now() - start) / 25))
-      set(n)
-      if (n >= course.text.length) clearInterval(id)
-    }, 25)
-    return () => clearInterval(id)
-  }, [course, reduced])
-  return (
-    <motion.section
-      className="paper riddle pinned"
-      initial={reduced ? false : { x: -160, y: 130, rotateY: 154, rotateZ: -16 }}
-      animate={{ x: 0, y: 0, rotateY: 0, rotateZ: -1 }}
-      transition={{ type: 'spring', duration: 0.78, bounce: 0.26 }}
-    >
-      <div className="stamp">NORTH POLE &nbsp; / &nbsp; RIDDLE</div>
-      <h1>Who could make this trip?</h1>
-      <p>
-        {course.text.slice(0, reduced ? undefined : count)}
-        <span style={{ visibility: 'hidden' }}>{!reduced && course.text.slice(count)}</span>
-      </p>
-      <TerrainHint course={course} />
-      <div className="shuffles">
-        <button onClick={() => shuffle('riddle')}>Shuffle riddle</button>
-        <button onClick={() => shuffle('terrain')}>Shuffle terrain</button>
+  useEffect(() => { void sound('close') }, [course])
+  return <section className="ink-stage riddle" data-course={setting(course)}>
+    <div className="ink-ticket">
+      <div className="ink-note" key={course.text} aria-live="polite">
+        <h1>{clue(course)}</h1>
+        <Terrain course={course}/>
       </div>
-      <small>Draw a creature in 90 seconds. Give it legs or let it slither. Stuck? Tap Ideas.</small>
-      <button onClick={go}>Start drawing</button>
-    </motion.section>
-  )
+      <div className="ink-shuffle">
+        <button onClick={() => shuffle('riddle')}><Icon d={icon.shuffle}/>Shuffle riddle</button>
+        <button onClick={() => shuffle('terrain')}><Icon d={icon.shuffle}/>Shuffle terrain</button>
+      </div>
+      <button className="ink-gold" onClick={go}>Start drawing <Icon d={tools[0][3]}/></button>
+    </div>
+  </section>
 }
 
-type Board = { base: HTMLCanvasElement; ops: Op[]; undone: Op[][]; live: Op | null; pointer: number | null; group: number; end: number }
+type Board = { base: HTMLCanvasElement; ops: Op[]; undone: Op[][]; live: Op | null; group: number; end: number }
 
 type RoomClock = { end: number; now: () => number; faces: ReactNode; first: () => void }
 export function Draw({ course, done, clock }: { course: Course; done: (a: Art) => void; clock?: RoomClock }) {
@@ -463,7 +436,10 @@ export function Draw({ course, done, clock }: { course: Course; done: (a: Art) =
     started.current = true
   }
   const reduced = useReducedMotion()
-  const [hatch, fold] = useState<Art>()
+  const [leaving, lift] = useState<Art>()
+  const drawer = useRef<HTMLDialogElement>(null!)
+  const pendingFill = useRef<number[]>(null)
+  const scratch = useRef(0)
   const canvas = useRef<HTMLCanvasElement>(null!),
     guide = useRef<HTMLCanvasElement>(null!),
     ring = useRef<HTMLDivElement>(null!)
@@ -472,7 +448,7 @@ export function Draw({ course, done, clock }: { course: Course; done: (a: Art) =
     const base = document.createElement('canvas')
     base.width = base.height = N
     draw(base.getContext('2d', { willReadFrequently: true })!, { kind: 'clear' })
-    store.current = { base, ops: [], undone: [], live: null, pointer: null, group: 0, end: 0 }
+    store.current = { base, ops: [], undone: [], live: null, group: 0, end: 0 }
   }
   const board = store.current
   const page = () => board.base.getContext('2d', { willReadFrequently: true })!
@@ -552,10 +528,11 @@ export function Draw({ course, done, clock }: { course: Course; done: (a: Art) =
     return false
   }
   function submit(expired = false) {
+    if (leaving) return true
     if (board.live) {
-      commit(board.live)
+      const op = board.live
       board.live = null
-      board.pointer = null
+      commit(op)
     }
     const blank = !inked()
     if (blank && !(clock && expired)) {
@@ -566,8 +543,9 @@ export function Draw({ course, done, clock }: { course: Course; done: (a: Art) =
     const used = board.ops.slice(from + 1).flatMap((o) => (o.kind === 'clear' || (o.kind === 'pen' && o.erase) ? [] : [o.color]))
     const art = { doodle: board.base.toDataURL('image/png'), colors: [...new Set(used.length ? used : [crayons[0][1]])],
       strokes: blank ? [] : strokes(board.ops.slice(from + 1)), idea: ideaName.current }
-    if (clock || reduced) done(art)
-    else fold(art)
+    drawer.current.close()
+    if (expired || reduced || (clock && clock.end - clock.now() < 500)) done(art)
+    else lift(art)
     return true
   }
   /** Draws one of the ideas for the player, in random colours, as a single step that Undo takes back. */
@@ -584,20 +562,17 @@ export function Draw({ course, done, clock }: { course: Course; done: (a: Art) =
       commit({ kind: 'path', color: l.detail ? crayons[0][1] : body, size: l.detail ? 7 : 9, points: l.points, close: !!l.close, group })
     for (const [x, y] of idea.fills) fill(x, y, any(), false, group)
     trace(-1)
-    open(false)
+    drawer.current.close()
+    paper.centre(true)
     alert('')
     effect('scratch')
   }
 
   useEffect(() => {
-    if (hatch) {
+    if (leaving) {
       sound('close')
-      const crack = setTimeout(() => sound('bong'), 1270)
-      const next = setTimeout(() => done(hatch), 1920)
-      return () => {
-        clearTimeout(crack)
-        clearTimeout(next)
-      }
+      const next = setTimeout(() => done(leaving), 330)
+      return () => clearTimeout(next)
     }
     show()
     board.end = clock?.end ?? Date.now() + 90000
@@ -638,18 +613,18 @@ export function Draw({ course, done, clock }: { course: Course; done: (a: Art) =
       clearInterval(timer)
       clearTimeout(warm)
     }
-  }, [hatch, clock?.end])
+  }, [leaving, clock?.end])
   useEffect(() => {
     const g = guide.current?.getContext('2d')
     if (!g) return
     if (tracing < 0) g.clearRect(0, 0, N, N)
     else sketch(g, ideas[tracing], 1)
-  }, [tracing, hatch])
+  }, [tracing])
 
   // keys: P B E L C R pick a tool, [ and ] change the size, Ctrl+Z and Ctrl+Y undo and redo
   const keys = useRef<(e: KeyboardEvent) => void>(null)
   keys.current = (e) => {
-    if (hatch || (e.target as HTMLElement).closest?.('input, textarea')) return
+    if (leaving || (e.target as HTMLElement).closest?.('input, textarea')) return
     const k = e.key.toLowerCase()
     if (e.ctrlKey || e.metaKey) {
       if (k === 'z' && !e.shiftKey) undo()
@@ -670,33 +645,28 @@ export function Draw({ course, done, clock }: { course: Course; done: (a: Art) =
     return () => window.removeEventListener('keydown', key)
   }, [])
 
-  const at = (e: PointerEvent<HTMLCanvasElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect()
+  const at = (e: { clientX: number; clientY: number }) => {
+    const rect = canvas.current.getBoundingClientRect()
     return [((e.clientX - rect.x) * N) / rect.width, ((e.clientY - rect.y) * N) / rect.height]
   }
   /** The round preview of the pen at the pointer. */
-  function hover(e: PointerEvent<HTMLCanvasElement>, on = true) {
+  function hover(e: PointerEvent<HTMLDivElement>, on = true) {
     const r = ring.current,
       rect = e.currentTarget.getBoundingClientRect()
     if (!r) return
-    r.style.display = on && tool !== 'fill' ? 'block' : 'none'
+    r.style.display = on && e.pointerType !== 'touch' && tool !== 'fill' ? 'block' : 'none'
     r.style.left = `${e.clientX - rect.x}px`
     r.style.top = `${e.clientY - rect.y}px`
-    r.style.width = r.style.height = `${Math.max(4, (size * rect.width) / N)}px`
+    r.style.width = r.style.height = `${Math.max(4, (size * canvas.current.getBoundingClientRect().width) / N)}px`
   }
-  function down(e: PointerEvent<HTMLCanvasElement>) {
-    if (board.pointer !== null) return
-    if (tool === 'pen') first()
+  function down(e: PointerEvent<HTMLDivElement>) {
     const [x, y] = at(e)
+    if (x < 0 || x > N || y < 0 || y > N) return
     alert('')
-    open(false)
-    effect('scratch')
     if (tool === 'fill') {
-      fill(x, y, color, mirror)
+      pendingFill.current = [x, y]
       return
     }
-    board.pointer = e.pointerId
-    e.currentTarget.setPointerCapture(e.pointerId)
     board.live =
       tool === 'pen' || tool === 'eraser'
         ? { kind: 'pen', color: tool === 'eraser' ? '#ffffff' : color, size, points: [[x, y]], mirror, erase: tool === 'eraser' }
@@ -704,12 +674,19 @@ export function Draw({ course, done, clock }: { course: Course; done: (a: Art) =
     hover(e)
     show()
   }
-  function move(e: PointerEvent<HTMLCanvasElement>) {
-    hover(e)
+  function move(e: PointerEvent<HTMLDivElement>, drawing: boolean) {
     const op = board.live
-    if (e.pointerId !== board.pointer || !op) return
-    if (op.kind === 'pen') op.points.push(at(e))
-    else if (op.kind === 'shape') {
+    if (!op) return
+    if (drawing && (op.kind !== 'pen' || !op.erase)) first()
+    if (op.kind === 'pen') {
+      const samples = e.nativeEvent.getCoalescedEvents?.()
+      if (samples?.length) for (const sample of samples) op.points.push(at(sample))
+      else op.points.push(at(e))
+      if (drawing && !op.erase && e.timeStamp - scratch.current > 115) {
+        effect('scratch')
+        scratch.current = e.timeStamp
+      }
+    } else if (op.kind === 'shape') {
       let [x, y] = at(e)
       if (e.shiftKey) {
         // Shift keeps a line on the nearest 45 degrees, and makes the circle round and the rectangle square
@@ -730,158 +707,138 @@ export function Draw({ course, done, clock }: { course: Course; done: (a: Art) =
     }
     show()
   }
-  function up(e: PointerEvent<HTMLCanvasElement>) {
-    if (e.pointerId !== board.pointer) return
-    board.pointer = null
+  function up(cancelled: boolean) {
+    const pour = pendingFill.current
+    pendingFill.current = null
+    if (pour && !cancelled && fill(pour[0],pour[1],color,mirror)) first()
     const op = board.live
     board.live = null
-    if (op) commit(op)
-    if (e.pointerType !== 'mouse') hover(e, false)
+    if (op) {
+      if (op.kind !== 'pen' || !op.erase) first()
+      commit(op)
+    }
   }
 
-  if (hatch)
-    return (
-      <div className="hatch">
-        <img src={hatch.doodle} alt="Folding your racer" />
-        <div className="egg">
-          <b>?</b>
-          <i />
-          <i />
-        </div>
-      </div>
-    )
+  const paper = usePaper({
+    start: down, move, end: up, undo, hasMarks: () => board.ops.length > 0 || !!board.live,
+    discard() {
+      pendingFill.current = null
+      board.live = null
+      show()
+    },
+  })
   const press = (label: string, on: boolean, act: () => void, body: ReactNode, key = '') => (
     <button key={label} type="button" aria-label={label} title={key ? `${label} (${key})` : label} aria-pressed={on} onClick={act}>
       {body}
     </button>
   )
-  return (
-    <section className="board paper">
-      <div className="board-left">
-        <div className="board-head">
-          <h1>Draw your racer</h1>
-          <p>{course.text}</p>
-          <TerrainHint course={course} />
-        </div>
-        <div className="board-strip" role="toolbar" aria-label="Drawing tools">
-          <div className="board-tools">
-            {tools.map(([id, label, key, d]) => press(label, tool === id, () => pick(id), <Icon d={d} />, key))}
-            {press('Mirror', mirror, () => reflect((m) => !m), <Icon d={icon.mirror} />)}
-          </div>
-          <div className="board-sizes">
-            {sizes.map((n, i) =>
-              press(`Size ${i + 1}`, size === n, () => width(n), <i style={{ width: 4 + n * 0.72, background: tool === 'eraser' ? '#fff' : color }} />),
-            )}
-          </div>
-          <div className="board-edits">
-            <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!board.ops.length} onClick={undo}>
-              <Icon d={icon.undo} />
-            </button>
-            <button type="button" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!board.undone.length} onClick={redo}>
-              <Icon d={icon.redo} />
-            </button>
-            <button type="button" className="board-clear" disabled={!board.ops.length} onClick={clear}>
-              {cleared ? 'Undo clear' : 'Clear'}
-            </button>
-          </div>
-        </div>
+  function choose(c: string) {
+    select(c)
+    if (tool === 'eraser') pick('pen')
+    drawer.current.close()
+  }
+  const swatch = ([name,c]: [string,string]) =>
+    press(name, color === c, () => choose(c), <i style={{ backgroundColor:c }}/>)
+  const key = ([id,label,shortcut,d]: typeof tools[number]) =>
+    press(label, tool === id, () => { pick(id); drawer.current.close() }, <Icon d={d}/>, shortcut)
+  const shape = tools.slice(3).find(([id]) => id === tool)
+  const extra = !crayons.slice(0,6).some(([,c]) => color === c)
+  const more = () => { open(false); drawer.current.showModal() }
+  return <section className="ink-stage board" data-course={setting(course)} inert={!!leaving}>
+    <header className="ink-head">
+      <h1>Draw your racer</h1>
+      <p>{clue(course)}</p>
+      <Terrain course={course}/>
+      <div className="board-clock">
+        <strong role="timer" key={left} className={left <= 10 ? 'urgent' : ''}>
+          <Icon d={icon.clock}/>{left}s
+        </strong>
+        {!clock && <button aria-label="Add 30 seconds" onClick={() => {
+          stopCues()
+          board.end = Math.min(board.end + 30000, Date.now() + 300000)
+          set(Math.ceil((board.end - Date.now()) / 1000))
+        }}>+30 s</button>}
       </div>
-      <div className="board-sheet">
-        <canvas
-          width={N}
-          height={N}
-          ref={canvas}
-          data-tool={tool}
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={up}
-          onPointerEnter={hover}
-          onPointerLeave={(e) => hover(e, false)}
-          onLostPointerCapture={up}
-        />
-        <canvas className="board-guide" width={N} height={N} ref={guide} />
-        <div className="board-ring" ref={ring} />
-        {menu && (
-          <div className="board-ideas">
-            <span>Trace one of these. The dotted lines are not part of your picture.</span>
-            <div>
-              {ideas.map((idea, i) => (
-                <button
-                  key={idea.name}
-                  type="button"
-                  aria-pressed={tracing === i}
-                  onClick={() => {
-                    ideaName.current = tracing === i ? undefined : idea.name
-                    trace(tracing === i ? -1 : i)
-                    open(false)
-                  }}
-                >
-                  <Thumb idea={idea} />
-                  {idea.name}
-                </button>
-              ))}
+      {clock?.faces}
+    </header>
+    <div className="board-sheet" ref={paper.sheet} {...paper.handlers}
+      onPointerMove={e => { hover(e); paper.handlers.onPointerMove(e) }}
+      onPointerLeave={e => hover(e,false)} onContextMenu={e => e.preventDefault()}>
+      <div className="ink-layer" ref={paper.layer}>
+        <canvas width={N} height={N} ref={canvas} data-tool={tool} aria-label="Drawing paper"/>
+        <canvas className="board-guide" width={N} height={N} ref={guide} aria-hidden/>
+      </div>
+      <div className="board-ring" ref={ring}/>
+      <b role="alert">{message}</b>
+    </div>
+    <div className="ink-tray">
+      <div className="ink-colours" role="group" aria-label="Colours">
+        {crayons.slice(0,6).map(swatch)}
+        <button aria-label="More colours" aria-haspopup="dialog" onClick={more} aria-pressed={extra}>
+          <i className={extra ? '' : 'ink-rainbow'} style={{ backgroundColor:color }}/>
+        </button>
+      </div>
+      <div className="ink-tools" role="group" aria-label="Drawing tools">
+        {tools.slice(0,3).map(key)}
+        <button aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!board.ops.length} onClick={undo}>
+          <Icon d={icon.undo}/>
+        </button>
+        <button aria-label="More" aria-haspopup="dialog" onClick={more}
+          className="ink-more" aria-pressed={!!shape || mirror || tracing>=0}>
+          <Icon d={shape?.[3] ?? (mirror ? icon.mirror : icon.more)}/>
+          More
+        </button>
+      </div>
+      <button className="ink-gold" onClick={() => submit()}>Done <Icon d={icon.check}/></button>
+    </div>
+    <dialog ref={drawer} className="ink-drawer" aria-label="More tools"
+      onClick={e => { if (e.target === drawer.current) drawer.current.close() }}>
+      <div className="ink-content">
+        <header>
+          {menu ? <button onClick={() => open(false)}>Back</button> : <strong>More tools</strong>}
+          <button aria-label="Close" onClick={() => drawer.current.close()}><Icon d={icon.close}/></button>
+        </header>
+        {menu ? <div className="ink-ideas">
+          <p>Trace a racer. The dots stay behind.</p>
+          {ideas.map((idea,i) => press(idea.name,tracing === i,() => {
+            ideaName.current = tracing === i ? undefined : idea.name
+            trace(tracing === i ? -1 : i)
+            paper.centre(tracing !== i)
+            drawer.current.close()
+          },<><Thumb idea={idea}/>{idea.name}</>))}
+        </div> : <>
+          <div className="ink-box">
+            <div className="ink-colours" role="group" aria-label="Extra colours">
+              {crayons.slice(6).map(swatch)}
+            </div>
+            <label className="ink-custom">
+              <i className="ink-rainbow"/>Any colour
+              <input type="color" value={color} onChange={e => choose(e.target.value)}/>
+            </label>
+            <div className="ink-sizes" role="group" aria-label="Pen size">
+              {sizes.map((n,i) => press(`Size ${i+1}`,size === n,() => width(n),
+                <i style={{ width: 5+n*.72, background: tool === 'eraser' ? '#fff' : color }}/>))}
             </div>
           </div>
-        )}
-        <b role="alert">{message}</b>
+          <div className="ink-box">
+            <div className="ink-shapes">
+              {tools.slice(3).map(key)}
+              {press('Mirror',mirror,() => reflect(!mirror),<Icon d={icon.mirror}/>)}
+              <button aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!board.undone.length} onClick={redo}>
+                <Icon d={icon.redo}/>
+              </button>
+            </div>
+            <div className="ink-actions">
+              <button aria-pressed={tracing >= 0} onClick={() => open(true)}>Ideas</button>
+              <button onClick={surprise}>Surprise me</button>
+              <button disabled={!board.ops.length} onClick={clear}>{cleared ? 'Undo clear' : 'Clear'}</button>
+              <button onClick={() => { paper.centre(true); drawer.current.close() }}>Fit paper</button>
+            </div>
+            <p>Pinch to zoom. Tap with two fingers to undo.</p>
+          </div>
+        </>}
       </div>
-      <div className="board-right">
-        <div className="board-clock">
-          <span className="board-now" style={{ background: tool === 'eraser' ? '#fff' : color }} title="Current colour">
-            <i style={{ width: 4 + size * 0.6 }} />
-          </span>
-          <strong role="timer" key={left} className={left <= 10 ? 'urgent' : ''}>{left}s</strong>
-          {clock ? clock.faces : <button
-            type="button"
-            aria-label="Add 30 seconds"
-            onClick={() => {
-              stopCues()
-              board.end = Math.min(board.end + 30000, Date.now() + 300000)
-              set(Math.ceil((board.end - Date.now()) / 1000))
-            }}
-          >
-            +30 s
-          </button>}
-        </div>
-        <div className="board-colours" role="group" aria-label="Colours">
-          {crayons.map(([name, c]) => (
-            <button
-              key={c}
-              type="button"
-              aria-label={name}
-              title={name}
-              aria-pressed={color === c}
-              style={{ background: c }}
-              onClick={() => {
-                select(c)
-                if (tool === 'eraser') pick('pen')
-              }}
-            />
-          ))}
-          <label className="board-custom" title="Any colour" style={{ background: crayons.some((c) => c[1] === color) ? undefined : color }}>
-            <input
-              type="color"
-              aria-label="Any colour"
-              value={color}
-              onChange={(e) => {
-                select(e.target.value)
-                if (tool === 'eraser') pick('pen')
-              }}
-            />
-          </label>
-        </div>
-        <div className="board-end">
-          <button type="button" aria-pressed={menu || tracing >= 0} onClick={() => open((m) => !m)}>
-            Ideas
-          </button>
-          <button type="button" onClick={surprise}>
-            Surprise me
-          </button>
-          <button type="button" className="board-done" onClick={() => submit()}>
-            Done
-          </button>
-        </div>
-      </div>
-    </section>
-  )
+    </dialog>
+    {leaving && <img className="ink-flight" src={leaving.doodle} alt="Your racer"/>}
+  </section>
 }
