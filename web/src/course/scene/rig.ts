@@ -243,6 +243,7 @@ export function rig(r: Road, finish: () => T.MeshPhongMaterial, level: Level, mo
       let batch = batches.get(name)
       if (!batch) {
         const material = finish()
+        material.userData.fades = true // Prepare.tsx readies both looks
         if (name === 'Curl') material.emissive.set('#879eb7')
         if (name === 'Sail' || name === 'Shell') {
           const light = material.onBeforeCompile, key = material.customProgramCacheKey()

@@ -45,11 +45,12 @@ export function budget(first = 0) {
   let rung = first > 0.7 ? 2 : first > 0.4 ? 1 : 0, work = 0, passed = 0, calm = 0
   return (ms: number, real: number) => {
     work += ms
-    if ((passed += real) < 500) return REACH[rung]
-    const share = work / passed
+    passed += real
+    if (passed < 500 && work < 200) return REACH[rung] // 200 ms of work is too much for half a second however it ends, so do not wait for it
+    const share = work / Math.max(500, passed)
     work = passed = 0
     calm = share < 0.12 ? calm + 1 : 0
-    if (share > 0.4 && rung < REACH.length - 1) rung++
+    if (share >= 0.4) rung = Math.min(REACH.length - 1, rung + (share > 0.7 ? 2 : 1)) // far too slow: two at once
     else if (calm >= 12 && rung > 0) { rung--; calm = 0 }
     return REACH[rung]
   }

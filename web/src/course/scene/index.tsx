@@ -39,6 +39,8 @@ function build(r: Road, level: Level, tick = crossing(r.length), models?: Librar
   root.add(world, lights.sky, lights.fill, lights.light, lights.light.target)
   world.add(road, new T.Mesh(edges, mat), hills.group, obstacles.group, fans.group, fx.group)
   const focus = new T.Vector3(), direction = new T.Vector3()
+  // Make every moving part now, whichever moment it first shows, not in the middle of a race.
+  if (models) for (let t = 0; t < 6; t += .4) obstacles.update(t, focus, direction, fx.contact, undefined, true, true)
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
   function update(camera: T.Camera, time: number, racers: readonly Runner[], cheer = 0) {
     const eye = camera.position

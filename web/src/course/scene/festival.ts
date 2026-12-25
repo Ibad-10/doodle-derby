@@ -113,6 +113,7 @@ export function festival(r: Road, snow: boolean, mat: T.MeshPhongMaterial, level
   arch.add(new T.ExtrudeGeometry(star, { depth: .1, bevelThickness: .04, bevelSize: .034, bevelSegments: 1 }),
     cream, [-.81, 0, 4.65], [half, 0, -half])
   const finish = new T.Mesh(arch.geometry(), mat.clone())
+  finish.material.userData.fades = true // Prepare.tsx readies both looks
   finish.material.onBeforeCompile = mat.onBeforeCompile
   finish.material.customProgramCacheKey = mat.customProgramCacheKey
   group.add(finish, new T.Mesh(seating(r, snow, level), mat))

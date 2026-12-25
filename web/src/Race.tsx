@@ -25,6 +25,7 @@ import { chooseCourse, LIMIT, makeHeat, worldFor, type HeatEvent } from './cours
 import { makeFeel } from './course/feel'
 import { makeBursts } from './course/bursts'
 import { budget, ladder, RUNGS } from './course/quality'
+import { Prepare } from './course/Prepare'
 import { Extras, Runner } from './course/Runner'
 import { Shapes } from './course/Shapes'
 import { Scene as Scenery } from './course/scene'
@@ -170,30 +171,33 @@ function setup(models: Model[], team: Creature[], road: Road, seed: number) {
 type Session = ReturnType<typeof setup>
 type HUD = NonNullable<ReturnType<Session['step']>>
 
-const Stage = memo(function Stage({ team, session, input, go, report }: {
+const Stage = memo(function Stage({ team, session, input, go, report, prepared }: {
   team: Creature[]
   session: Session
   input: Input
   go: { current: boolean }
   /** Without news: the first picture is there. */
   report: (h?: HUD) => void
+  prepared: () => void
 }) {
   const { heat, feel, still, bursts } = session, { road } = heat
-  const [rung, setRung] = useState(firstRung), [cheer, setCheer] = useState(0)
+  const [cheer, setCheer] = useState(0)
+  // The scenery is chosen before the start and stays: building another one takes a slow phone seconds. In the race only the sharpness changes.
+  const [level, setLevel] = useState(() => RUNGS[firstRung()].level)
   const time = useRef(-3)
   const plain = query.has('shapes')
   // With plain shapes the scenery gets the same road without its own obstacles.
   const land = useMemo(() => (plain ? { ...road, obstacles: [], course: { ...road.course, obstacles: [] } } : road), [road, plain])
-  const own = useRef({ pace: ladder(rung), follow: makeCamera(road, still), over: false, look: new Vector3(), from: new Vector3(), spot: new Vector3(), idle: 0 }).current
+  const own = useRef({ rung: firstRung(), pace: ladder(firstRung()), follow: makeCamera(road, still), over: false, look: new Vector3(), from: new Vector3(), spot: new Vector3(), idle: 0 }).current
   useFrame(({ camera, size, setDpr, viewport, gl }, dt) => {
     if (own.over || !(camera instanceof PerspectiveCamera)) return
     const next = own.pace(dt * 1000)
-    if (next !== rung) { setRung(next); keepRung(next) }
+    if (go.current && next !== own.rung) keepRung(own.rung = next)
     const dots = Math.min(devicePixelRatio, RUNGS[next].dpr)
     if (viewport.dpr !== dots) setDpr(dots)
     // A frame can be late, the clock cannot. Only a hidden tab stops the race.
     const began = stats ? performance.now() : 0
-    const hud = go.current ? session.step(Math.min(dt, 1), input, RUNGS[next].level === 0) : undefined
+    const hud = go.current ? session.step(Math.min(dt, 1), input, level === 0) : undefined
     if (hud) { own.over = !!hud.result; report(hud) } else if (!own.idle++) report()
     if (session.cheer !== cheer) setCheer(session.cheer)
     const cost = stats ? performance.now() - began : 0
@@ -235,13 +239,14 @@ const Stage = memo(function Stage({ team, session, input, go, report }: {
     if (stats) Object.assign(window, { heat, feel, cost })
     if (stats) canvas.frame = `${gl.info.render.triangles},${gl.info.render.calls},${(dt * 1000).toFixed(1)},${next}`
   }, -1)
-  const scenery = { road: land, time, racers: heat.racers, quality: RUNGS[rung].level, cheer } // cheer: counts up at big moments, for the crowd
+  const scenery = { road: land, time, racers: heat.racers, quality: level, cheer } // cheer: counts up at big moments, for the crowd
   return (
     <>
       <Scenery {...scenery} />
+      <Prepare level={level} lighter={() => { setLevel(0); keepRung(3) }} done={prepared} />
       <group rotation-x={-Math.PI / 2}>
         {plain && <Shapes road={road} time={time} />}
-        <Extras heat={heat} feel={feel} bursts={bursts} still={still} low={RUNGS[rung].level === 0} />
+        <Extras heat={heat} feel={feel} bursts={bursts} still={still} low={level === 0} />
         {heat.racers.map((_, i) => (
           <Runner key={i} heat={heat} feel={feel} i={i} c={team[i]} doodle={session.models[i].skin} still={still} />
         ))}
@@ -299,7 +304,8 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin }: Omit
     }
   }, [recover])
   const current = useRef<Session | undefined>(undefined)
-  const [soundsReady, loaded] = useState(false)
+  const [soundsReady, loaded] = useState(false), [drawn, setDrawn] = useState(false)
+  const prepared = useCallback(() => setDrawn(true), [])
   useLayoutEffect(() => { void loadClips('race').then(() => loaded(true)) }, [])
   useLayoutEffect(() => {
     if (!models) return
@@ -311,7 +317,7 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin }: Omit
       if (!complete.current) s.mic.stop()
     }
   }, [models, team, road, seed])
-  const off = ready && soundsReady && !!session
+  const off = ready && soundsReady && drawn && !!session
   go.current = off
   useLayoutEffect(() => { if (off) startClock(team[0].id) }, [off, team])
   useLayoutEffect(() => {
@@ -345,10 +351,10 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin }: Omit
     <Canvas dpr={1} camera={{ fov: 60, far: 240 }} shadows={{ type: PCFShadowMap }} gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => { gl.debug.checkShaderErrors = import.meta.env.DEV }}>
       <Suspense fallback={null}>
-        <Stage team={team} session={session} input={input} go={go} report={report} />
+        <Stage team={team} session={session} input={input} go={go} report={report} prepared={prepared} />
       </Suspense>
     </Canvas>
-  ), [team, session, input, report])
+  ), [team, session, input, report, prepared])
   return (
     <div className="race" ref={stage}>
       {picture}
