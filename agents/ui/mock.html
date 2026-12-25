@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Derby art board</title>
+<style>
+@font-face{font-family:Lilita;src:url(../../web/public/assets/lilita.ttf)}
+@font-face{font-family:Hand;src:url(../../web/public/assets/patrick.ttf)}
+:root{
+  --ink:#172d4b;--paper:#fff5db;--edge:#d5af79;--sun:#ffce46;--heel:#bf701c;
+  --good:#006454;--mint:#c1f2d2;--warn:#a72b40;--white:#fff;
+  --p1:#64c7ff;--p2:#ffb63e;--p3:#ee93ce;--p4:#42d6ac;--p5:#c3afff;
+  --sky:#137c91;--ground:#f9b158;--accent:#006454;--shade:#9d4629;
+  --lift:0 5px var(--edge),0 13px 20px #14234345;
+  --face:Lilita,sans-serif;--hand:Hand,sans-serif;
+}
+.snow{--sky:#3365aa;--ground:#d2ecff;--accent:#264e91;--shade:#304978}
+*{box-sizing:border-box}
+body,h1,h2,p,figure{margin:0;font-weight:400}
+body{color:var(--ink);background:var(--ink);font:18px/1.1 var(--face)}
+main{height:100dvh;position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center}
+main::before,.back{position:absolute;inset:0;z-index:-2;background:var(--sky) url(../../lab/track/concept-desert.png) center/cover no-repeat}
+main::before{content:"";filter:blur(3px);transform:scale(1.03)}
+main::after{content:"";position:absolute;inset:0;background:linear-gradient(var(--sky),transparent 40%,#172d4b55);z-index:-1}
+.snow::before,.snow .back{background-image:url(../../lab/track/concept-snow.png)}
+@media(orientation:landscape){
+  main::before,.back{background-image:url(../../lab/track/concept-desert-wide.png)}
+  .snow::before,.snow .back{background-image:url(../../lab/track/concept-snow-wide.png)}
+}
+button,input{font:inherit;color:inherit;min-height:44px;min-width:44px;border:0}
+button,.row,.action,.stamp,.line,.crew,.tray,.pair,.name,.slot{display:flex;align-items:center;justify-content:center;gap:8px}
+button{
+  background:var(--paper);border-radius:16px;cursor:pointer;padding:0 14px;touch-action:manipulation;
+  box-shadow:inset 0 3px #ffffff75,0 4px var(--edge),0 8px 10px #11264630;
+  transition:translate .09s,box-shadow .09s
+}
+button:hover{filter:brightness(1.04)}
+.go{background:var(--sun);--edge:var(--heel);min-height:54px;font-size:24px;position:relative}
+.go:after{content:"";position:absolute;inset:5px;border:1.5px dashed #9c521e99;border-radius:12px;pointer-events:none}
+.dark{background:var(--accent);color:white;--edge:#102e46}
+button:active{translate:0 3px;box-shadow:inset 0 2px #172d4b24,0 1px var(--edge)}
+.round{width:46px;height:46px;border-radius:50%;padding:0}
+input{min-width:0;width:100%;border:2px solid var(--ink);background:white;border-radius:14px;padding:0 12px;font:21px var(--hand);box-shadow:inset 0 3px #1a325214;caret-color:var(--accent)}
+input::placeholder{color:#4b5b72;opacity:1}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 7px white}
+::selection{background:var(--sun);color:var(--ink)}
+.icon{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.paper,.page{background:var(--paper);border-radius:22px;box-shadow:var(--lift);position:relative}
+.sheet{background:white;position:relative;box-shadow:0 3px #e1d7c3,0 6px 10px #172d4b29;border-radius:9px}
+.tape::before{content:"";position:absolute;top:-9px;left:36%;width:28%;height:21px;background:repeating-linear-gradient(110deg,#ffdc7fe8 0 8px,#ffe79ee8 8px 16px);rotate:-3deg;z-index:1;box-shadow:0 1px 2px #72421f20}
+.stitch{outline:2px dashed #be88465c;outline-offset:-9px}
+.stamp{border-radius:12px;background:var(--ink);color:white;padding:6px 11px;width:max-content}
+.note{font:21px/1.15 var(--hand)}
+.heading,.logo{color:var(--paper);text-align:center;letter-spacing:-.025em;paint-order:stroke fill;-webkit-text-stroke:.16em var(--ink);text-shadow:0 .09em var(--ink);filter:drop-shadow(0 .08em 0 var(--ink)) drop-shadow(0 5px 3px #12284b3d)}
+.heading{font-size:clamp(32px,7vh,56px);line-height:1}
+.heading em,.logo div:last-child{color:var(--sun);font-style:normal}
+.tools{position:absolute;top:16px;right:18px;display:flex;gap:12px;z-index:2}
+.tools button{padding:0 12px}
+.tools .round{padding:0}
+.face{position:relative;display:inline-grid;place-items:center;width:1em;height:1em;font-size:38px;flex:none}
+.face svg{width:100%;height:100%;filter:drop-shadow(0 2px 0 #172d4b28)}
+.face b{position:absolute;bottom:-2px;right:-5px;background:var(--good);color:white;border-radius:50%;width:19px;height:19px;display:grid;place-items:center;border:1.5px solid white}
+.face b .icon{width:13px;height:13px;stroke-width:3.6}
+.face b.pen{background:var(--ink)}
+.crew{width:100%;justify-content:space-evenly;gap:2px}
+.crew>div{display:grid;justify-items:center;gap:4px;min-width:15%;font-size:16px}
+.crew .done{color:var(--good)}
+.clock{background:var(--ink);color:white;padding:7px 10px;font-size:22px;border-radius:16px;gap:5px}
+.clock .icon{color:var(--sun)}
+.clock.late{background:var(--warn)}
+.sketch{display:block;width:100%;height:100%;overflow:visible}
+.sketch path{stroke-linecap:round;stroke-linejoin:round}
+.drawn{animation:trace .95s ease-out both;stroke-dasharray:1}
+@keyframes trace{from{stroke-dashoffset:.98}to{stroke-dashoffset:0}}
+.pop{animation:pop .32s ease-out}
+@keyframes pop{from{transform:translateY(6px) scale(.88)}65%{transform:translateY(-3px) scale(1.06)}}
+
+/* The pad and the guesses share the remaining space above the depicted OS keyboard. */
+.guess{grid-template-rows:1fr auto;--kb:clamp(248px,34dvh,302px)}
+.guess .layout{width:min(100%,600px);height:100%;min-height:0;display:grid;padding:8px 12px 14px;gap:12px;grid-template-rows:auto 1fr auto}
+.guess header{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:0 3px}
+.guess .heading{font-size:clamp(25px,7.8vw,39px);white-space:nowrap}
+.guess .page{background:white;min-height:0;display:grid;grid-template-rows:1fr auto;padding:8px 10px 12px;box-shadow:0 4px #e6d7ba,0 7px #bc925c,0 11px 19px #11264636}
+.page .picture{min-height:0;position:relative}
+.by{position:absolute;top:7px;left:6px;display:flex;align-items:center;gap:5px;font:18px var(--hand);z-index:1}
+.by .icon{width:17px;height:17px}
+.letters{display:flex;justify-content:center;gap:6px;align-items:end}
+.letters span{font-size:26px;line-height:1;text-align:center;border-bottom:4px solid;width:27px;height:30px;border-radius:2px}
+.letters .known{color:var(--accent)}
+.answer{font-size:38px;color:var(--good);text-align:center}
+.conversation{display:flex;flex-direction:column;padding:12px 14px 14px;gap:10px;min-width:0}
+.conversation h2{display:none}
+.feed{border-top:2px dashed #d9bd88;padding-top:6px;display:flex;flex-direction:column;justify-content:end;gap:2px}
+.line{justify-content:start;min-height:29px;gap:8px;font:21px/1.1 var(--hand)}
+.line .face{font-size:23px}
+.line strong{font:17px var(--face)}
+.line.hit{font:17px var(--face);color:var(--good)}
+.hit .icon{width:18px;height:18px}
+.line .near{font:17px var(--face);padding:3px 8px;background:var(--sun);border-radius:9px;margin-left:auto;rotate:-3deg}
+.entry{display:flex;gap:8px}
+.entry button{width:52px;min-height:46px}
+.entry input{height:47px}
+.notice{background:var(--mint);color:var(--good);padding:12px;border-radius:14px;justify-content:space-between;font-size:20px}
+.notice .stamp{background:var(--good);color:white;rotate:-4deg}
+.typing .crew .face{font-size:31px}
+.typing .crew>div{font-size:15px;gap:2px}
+.typing .conversation{gap:6px;padding:8px 12px 12px}
+.typing .feed{height:98px}
+.typing .line:nth-last-child(n+4){display:none}
+.typing .feed:has(.only){justify-content:center;text-align:center}
+.keyboard{width:100%;height:var(--kb);background:#cfd5df;padding:14px 3px 8px;display:grid;grid-template-rows:repeat(4,1fr) 34px;gap:10px;color:#172132;font:21px/1 sans-serif}
+.keyboard div{display:flex;gap:6px;justify-content:center}
+.keyboard span{display:grid;place-items:center;background:#fff;box-shadow:0 1px 1px #697586;border-radius:6px;width:calc(10% - 5.4px)}
+.keyboard .mod{background:#aab3c3;width:12%}
+.keyboard .space{flex:1;font-size:16px}
+.keyboard .send{background:#1b64c9;color:#fff;width:23%;font-size:16px}
+.keyboard footer{display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+.keyboard footer i{width:33%;height:5px;background:#172132;border-radius:6px;align-self:end}
+@media(orientation:landscape){
+  .guess .layout{width:min(1100px,94vw);height:min(665px,94dvh);grid-template-columns:1.65fr 1fr;grid-template-rows:auto 1fr;gap:25px 22px;padding:10px}
+  .guess header{grid-column:1/-1}
+  .guess .heading{font-size:54px}
+  .guess .page{padding:34px 20px 30px}
+  .guess .by{top:-16px;font-size:23px}
+  .guess .letters span{width:46px;height:52px;font-size:46px;border-bottom-width:6px}
+  .guess .letters{gap:12px}
+  .guess .clock{font-size:32px;padding:9px 17px}
+  .guess .conversation{padding:24px;gap:20px}
+  .conversation h2{display:flex;align-items:center;justify-content:space-between;font-size:25px}
+  .conversation h2 small{font:19px var(--hand)}
+  .guess .crew .face{font-size:43px}
+  .guess .crew>div{font-size:17px;gap:6px}
+  .guess .feed{flex:1;height:auto;gap:7px;justify-content:start;padding-top:14px}
+  .guess .line{font-size:25px;min-height:34px}
+  .guess .line strong,.guess .hit{font-size:20px}
+  .guess .line .face{font-size:31px}
+  .guess .line:nth-last-child(n+4){display:flex}
+  .entry input{height:56px;font-size:24px}
+  .entry button{width:60px}
+  .answer{font-size:56px}
+}
+@media(min-width:900px){.keyboard{display:none}}
+@media(orientation:landscape) and (max-height:540px){
+  .guess{--kb:42dvh}
+  .guess .layout{height:100%;width:96%;padding:6px 0 10px;gap:8px 14px;grid-template-columns:1.2fr 1fr}
+  .guess .heading{font-size:26px}
+  .guess .clock{font-size:18px;padding:3px 9px}
+  .guess .page{padding:0 8px 6px}
+  .guess .by{top:7px;font-size:16px}
+  .guess .letters span{width:24px;height:26px;font-size:23px;border-width:3px}
+  .guess .conversation{padding:6px 12px;gap:5px}
+  .guess .crew .face{font-size:26px}
+  .guess .crew>div{font-size:14px;gap:1px}
+  .guess .feed{padding:3px 0;gap:2px}
+  .guess .line,.guess .line strong{min-height:23px;font-size:17px}
+  .guess .line .face{font-size:21px}
+  .guess .entry input{height:44px;font-size:19px}
+  .guess .entry button{min-height:44px}
+  .guess .answer{font-size:27px}
+  .guess .notice{padding:6px}
+  .guess .conversation h2,.typing .line:nth-last-child(n+3){display:none}
+  .keyboard{font-size:17px;padding:5px 8%;gap:5px;grid-template-rows:repeat(4,1fr)}
+  .keyboard footer{display:none}
+}
+
+/* A taped drawing, a hand-drawn arrow and a clay still travel together. */
+.pair{position:relative;width:100%;height:100%;gap:12%;isolation:isolate}
+.pair .sheet{width:40%;aspect-ratio:1.08;rotate:-8deg;padding:3%;display:grid;place-items:center}
+.pair img{display:block;object-fit:contain;width:100%;height:100%;min-height:0}
+.pair>.model{width:40%;height:96%;position:relative;rotate:7deg;filter:drop-shadow(0 6px 0 #172d4b32) drop-shadow(0 9px 9px #172d4b36)}
+.pair>.model:after{content:"";position:absolute;bottom:0;left:8%;width:84%;height:8%;border-radius:50%;background:#172d4b45;filter:blur(4px);z-index:-1}
+.pair:has(.swoop) .model img{filter:drop-shadow(3px 0 white) drop-shadow(-3px 0 white) drop-shadow(0 3px white) drop-shadow(0 -3px white)}
+.sparks{position:absolute;top:1%;right:-2%;width:25%;height:36%;overflow:visible;filter:drop-shadow(0 3px 1px #14234340)}
+.winner .sparks{right:0;width:21%}
+.swoop{position:absolute;width:23%;top:20%;left:39%;overflow:visible;z-index:1;filter:drop-shadow(0 3px 0 #172d4b55)}
+.logo{font-size:min(21vw,10vh);line-height:.82;rotate:-5deg;margin:0 auto 12px;width:max-content}
+.logo div:last-child{rotate:4deg}
+.logo span{display:inline-block}
+.logo span:nth-child(3n+1){rotate:-7deg}
+.logo span:nth-child(3n+2){rotate:6deg;translate:0 -3px}
+.home .back{filter:blur(1px);transform:scale(1.02)}
+.home::after{background:linear-gradient(#11768c 0%,#11768c44 34%,#73321036 57%,#743521ad 100%)}
+.cover{display:grid;place-items:center;width:min(94vw,460px);gap:8px;margin-top:44px}
+.cover .pair{height:min(30vh,275px);width:93%}
+.menu{width:94%;display:grid;gap:13px;padding:17px 18px 20px}
+.menu .row>*{flex:1;white-space:nowrap;padding:0 6px}
+.menu .go{font-size:28px}
+.name{font-size:19px;white-space:nowrap}
+.name input{height:44px;text-align:center}
+.menu .guess-link{font-size:19px}
+.flag{height:12px;width:100%;background:repeating-conic-gradient(var(--ink) 0 25%,var(--paper) 0 50%) 50%/24px 24px}
+.room,.results{width:min(94vw,480px);text-align:center;display:grid;gap:20px}
+.ticket,.roster,.places,.winner{padding:20px}
+.ticket h2,.winner h2{font-size:25px}
+.ticket .code{letter-spacing:.09em;font-size:64px;line-height:1.1;margin:4px auto 12px;color:var(--accent)}
+.roster{display:grid;gap:9px}
+.slot{justify-content:start;font-size:21px;gap:12px}
+.slot small{font:19px var(--hand);margin-left:auto}
+.slot .icon{color:var(--accent)}
+.react{margin-top:6px;display:flex;justify-content:center;gap:10px}
+.react button{background:white;font-size:23px}
+.roster .go,.places .go{width:100%;margin-top:12px}
+.room .flag{margin:12px auto 0}
+
+.studio{display:grid;gap:15px;width:min(94vw,460px);text-align:center}
+.prompt,.kit{padding:13px;display:grid;gap:10px;justify-items:center}
+.prompt .row,.kit .row{width:100%;justify-content:space-between}
+.prompt h1{font-size:29px}
+.board{aspect-ratio:1;width:100%;padding:4%;display:grid;place-items:center}
+.tray{gap:5px;width:100%;justify-content:space-evenly}
+.tray button{padding:0;width:44px;background:white;border-radius:12px;--edge:#d6c8ab}
+.tray .selected{outline:3px solid var(--ink);background:var(--sun)}
+.colors button{box-shadow:none;background:none}
+.colors i{background:var(--color);width:36px;height:36px;border-radius:50%;box-shadow:inset 0 -4px #172d4b26,inset 0 3px #ffffff55}
+.colors .selected i{outline:3px solid var(--ink);outline-offset:2px}
+.colors .selected{outline:0;background:transparent}
+.kit .go{flex:1}
+.kit h2{font-size:19px;display:none}
+
+.race::before,.race::after{display:none}
+.hud{position:absolute;inset:18px 14px auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.rank{font-size:31px;color:var(--sun);rotate:-4deg}
+.rank small{font-size:18px;color:white}
+.meter{flex:1;max-width:430px;padding:8px 14px;border-radius:18px;display:grid;gap:4px;text-align:center;background:var(--ink);color:white;font-size:16px}
+.track{height:9px;background:#70809a;border-radius:7px;position:relative;margin:4px}
+.track:before{content:"";position:absolute;left:0;background:var(--sun);width:41%;height:100%;border-radius:inherit}
+.track:after{content:"";position:absolute;left:41%;top:-5px;width:13px;height:13px;border-radius:50%;background:var(--ink);border:3px solid white}
+.drive{position:absolute;inset:auto 14px max(20px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:end;gap:10px}
+.drive .pad{display:grid;gap:10px;justify-items:end}
+.drive button{display:grid;place-content:center;justify-items:center;gap:2px;width:82px;height:76px;border-radius:26px;padding:0;font-size:17px}
+.drive .icon{width:30px;height:30px}
+.drive .go:after{border-radius:21px}
+.drive .ball{width:auto;height:46px;padding:0 15px;display:flex;gap:6px}
+.power{height:6px;background:#ffffff60;border-radius:5px;width:52px;overflow:hidden}
+.power:after{content:"";display:block;width:75%;height:100%;background:var(--sun)}
+.drive .stamp{font-size:16px;display:grid;justify-items:center;gap:3px}
+.drive .stamp .icon{width:42px}
+
+.winner .pair{height:175px;margin:4px auto}
+.winner h2{font-size:30px}
+.winner .stamp{margin:auto;font-size:18px;background:var(--good)}
+.places{display:grid;gap:7px}
+.place{display:grid;align-items:center;grid-template-columns:32px 1fr 27% 15% 44px;gap:5px;text-align:left;min-height:47px}
+.place .row{justify-content:start}
+.place .face{font-size:27px}
+.place .pair{height:46px;gap:5px}
+.place .pair .sheet{padding:2px;border-radius:4px;aspect-ratio:1}
+.place .pair img{max-height:41px}
+.place button{padding:0;background:white;font-size:16px}
+.place .points{text-align:right;padding-right:6px}
+.place .chosen .icon{fill:var(--ink)}
+.place .chosen{background:var(--sun)}
+.place:first-child{border-bottom:2px dashed #d9bd88;padding-bottom:5px}
+.places .action{margin-top:8px}
+.places .action button{margin:0}
+.places .go{flex:1}
+.results .note{font-size:19px}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+.confetti i{position:absolute;width:10px;height:20px;border-radius:3px;box-shadow:0 3px #172d4b26}
+.share{background:var(--ink)}
+.share::before,.share::after{opacity:.22}
+.postcard{width:min(1200px,100vw,177.77778dvh);aspect-ratio:16/9;container-type:inline-size;position:relative;overflow:hidden;isolation:isolate;text-align:center;display:grid;place-items:center}
+.postcard .back{background-image:linear-gradient(#075b7780,#854b1f22),url(../../lab/track/concept-desert-wide.png);filter:blur(3px);transform:scale(1.04)}
+.postcard .flag{position:absolute;inset:0 0 auto;height:2cqw;background-size:4cqw 4cqw}
+.postcard .heading{font-size:7.5cqw;position:absolute;top:5cqw;rotate:-2deg}
+.postcard .pair{height:34cqw;width:70%;position:absolute;top:13cqw}
+.postcard .stamp{font-size:3.6cqw;position:absolute;bottom:3cqw;rotate:2deg;padding:.7cqw 2cqw}
+.signature{position:absolute;bottom:1.5cqw;right:2cqw;font-size:2.7cqw;color:var(--paper);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill}
+@media(orientation:portrait){
+  .share .postcard{aspect-ratio:390/844;width:min(100vw,46.2085dvh)}
+  .postcard .back{background-image:linear-gradient(#075b7780,#854b1f22),url(../../lab/track/concept-desert.png)}
+  .postcard .heading{top:16cqw;font-size:15cqw;max-width:92%;line-height:1.08}
+  .postcard .pair{height:111cqw;width:96%;top:55cqw;display:block}
+  .postcard .pair .sheet{position:absolute;top:5%;left:7%;width:58%}
+  .postcard .model{position:absolute;bottom:0;right:8%;height:58%;width:55%}
+  .postcard .swoop{width:31%;rotate:80deg;left:63%;top:21%}
+  .postcard .sparks{right:0;top:52%}
+  .postcard .stamp{font-size:6.2cqw;bottom:31cqw;padding:3cqw}
+  .signature{font-size:7cqw;bottom:9cqw;right:0;width:100%}
+  .postcard .flag{height:5cqw;background-size:10cqw 10cqw}
+}
+@media(orientation:landscape){
+  .cover,.room,.results{grid-template-columns:1fr 1fr;gap:28px;width:min(94vw,1000px);margin:0;align-items:center}
+  .cover{width:min(92vw,1100px);grid-template-columns:1fr 1.4fr;gap:6px 50px}
+  .home::after{background:linear-gradient(90deg,#0d425eae,transparent 90%)}
+  .cover .pair{grid-column:2;grid-row:1/3;height:min(50vh,400px);width:96%;align-self:center}
+  .cover .logo{font-size:min(8.8vw,14vh);margin-bottom:22px}
+  .menu{max-width:398px;gap:16px;padding:25px}
+  .room h1,.results h1{grid-column:1/-1}
+  .winner .pair{height:248px}
+  .ticket .code{font-size:84px}
+  .roster,.places{padding:26px;gap:13px}
+  .studio{width:max-content;grid-template-columns:min(23vw,238px) min(47vw,78dvh) min(23vw,238px);align-items:center;gap:18px}
+  .studio .prompt,.studio .kit{padding:20px 12px;gap:22px}
+  .prompt .row,.kit .row{flex-direction:column;gap:18px}
+  .studio .crew{flex-wrap:wrap;gap:9px}
+  .studio .crew>div{min-width:25%}
+  .tray{flex-wrap:wrap;gap:10px 3px}
+  .kit .row button{width:90%}
+  .kit h2{display:block}
+  .hud{inset:24px 30px auto}
+  .drive{inset:auto 32px 32px}
+  .drive button{width:100px;height:90px;font-size:20px}
+}
+@media(orientation:landscape) and (max-height:540px){
+  .tools{top:8px;right:12px}
+  .cover{width:94vw;gap:0 26px;grid-template-columns:1fr 1.25fr}
+  .cover .logo{font-size:12vh;margin:0 auto 15px}
+  .menu{gap:8px;padding:10px 12px 13px}
+  .menu .go{min-height:46px}
+  .room,.results{gap:8px 20px}
+  .room h1,.results h1{font-size:30px}
+  .ticket,.roster,.winner,.places{padding:11px 16px;gap:3px}
+  .slot{font-size:18px}
+  .slot .face{font-size:29px}
+  .roster .go{margin-top:5px;min-height:44px}
+  .place{min-height:44px}
+  .place:first-child{padding-bottom:2px}
+  .places .action{margin-top:1px}
+  .places .go{min-height:44px}
+  .winner .pair{height:140px}
+  .studio{grid-template-columns:23vw 89vh 25vw;gap:14px}
+  .studio .prompt,.studio .kit{gap:9px;padding:12px 9px}
+  .studio .note{font-size:18px}
+  .prompt h1{font-size:23px}
+  .studio .row{gap:7px}
+  .kit .row{flex-direction:row}
+  .kit .go{font-size:19px;min-height:44px}
+  .kit .row button{width:auto}
+  .kit h2{display:none}
+  .tray{gap:4px}
+  .drive{inset:auto 12px 14px}
+  .drive button{width:78px;height:67px;font-size:16px}
+  .drive .icon{height:24px}
+  .hud{inset:10px 14px auto}
+  .meter{max-width:240px}
+}
+@media(orientation:portrait) and (max-height:780px){
+  .cover .pair{height:24vh;width:75%}
+  .cover .logo{font-size:9vh}
+  .menu{gap:10px;padding:12px}
+  .studio,.room,.results{gap:12px}
+  .winner,.roster,.ticket,.places{padding:12px}
+  .winner .pair{height:18vh}
+  .guess .layout{gap:9px}
+  .typing .feed{height:68px}
+  .typing .line:nth-last-child(n+3){display:none}
+}
+dialog{border:0;max-height:95dvh;border-radius:20px;background:var(--paper);color:var(--ink);width:min(92%,440px)}
+dialog::backdrop{background:#10213fcc}
+dialog nav{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+dialog header{display:flex;align-items:center;justify-content:space-between}
+dialog button{font-size:17px}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{animation:none!important;transition:none!important}}
+</style>
+<main></main>
+<dialog aria-label="Mock screens">
+  <header><h2>Mock screens</h2><button class="round" aria-label="Close" onclick="this.closest('dialog').close()">X</button></header>
+  <nav></nav>
+  <p class="note">Swipe or use the arrow keys. Tap a heading or press M to come back.</p>
+</dialog>
+<script src="shots/art/title.js"></script>
+<script>
+// A storyboard, not a game client. Only fixed artwork and example copy go into the templates.
+const stage = document.querySelector('main')
+const index = document.querySelector('dialog')
+const screens = {title:'Title',lobby:'Lobby',draw:'Drawing board',start:'First stroke',flow:'Live guesses',close:'So close!',solved:'Solved',artist:'Artist',reveal:'Reveal',race:'Race',podium:'Podium',share:'Share card'}
+const paths = {
+  pen:'M4 20l1-5L17 3l4 4L9 19zM14 6l4 4',
+  fill:'M4 12l8-8 8 8-8 8zM6 3l7 7M19 18l1-2 2 3q0 4-3 2z',
+  erase:'M3 14L14 3l7 7-10 10H9zM8 9l7 7M10 20h11',
+  undo:'M9 5L3 11l6 6M4 11h10q7 0 6 9',redo:'M15 5l6 6-6 6M20 11H10q-7 0-6 9',
+  more:'M5 12h.2M12 12h.2M19 12h.2',size:'M12 6a6 6 0 1 0 .1 0M12 9a3 3 0 1 0 .1 0',
+  check:'M4 12l5 5L20 6',send:'M3 4l18 8-18 8 3-8zM6 12h9',clock:'M12 6a8 8 0 1 0 .1 0M10 2h4M19 7l2-2M12 10v4l3 1',
+  play:'M6 3l14 9-14 9z',sound:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q6 7 0 14',
+  copy:'M4 16V4h12M9 9h11v12H9z',share:'M4 12v8h16v-8M12 15V3M7 8l5-5 5 5',
+  crown:'M3 6l5 4 4-7 4 7 5-4-2 11H5zM6 21h12',heart:'M12 21L3 12C-1 5 8 1 12 7c4-6 13-2 9 5z',
+  steer:'M2 12h20M7 7l-5 5 5 5M17 7l5 5-5 5',jump:'M4 13l8-9 8 9M5 20l7-8 7 8',
+  speed:'M4 5l6 7-6 7M13 5l6 7-6 7',ball:'M14 4a8 8 0 1 0 .01 0M2 6h4M1 10h2M12 9l2-1',
+  shift:'M2 13L12 3l10 10h-5v7H7v-7z',delete:'M2 12l7-8h13v16H9zM12 9l6 6M12 15l6-6',
+  smile:'M12 2a10 10 0 1 0 .1 0M8 10v-1M16 10v-1M8 14q4 5 8 0',
+  mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4'
+}
+const icon = id => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[id]}"/></svg>`
+const button = (label,style='',target='') => `<button class="${style}" ${target?`data-to="${target}"`:''}>${label}</button>`
+const clock = seconds => `<div class="stamp clock ${seconds<=5?'late':''}">${icon('clock')}${seconds}s</div>`
+const names = ['Pip','Mia','Dot','Zip','Moss']
+const shapes = [
+  'M4 20a16 16 0 1 0 32 0 16 16 0 1 0-32 0',
+  'M16 5Q20 1 24 5L36 27Q39 35 31 35H9Q1 35 4 27Z',
+  'M11 4H29Q36 4 36 11V29Q36 36 29 36H11Q4 36 4 29V11Q4 4 11 4',
+  'M16 4Q20 0 24 4L36 16Q40 20 36 24L24 36Q20 40 16 36L4 24Q0 20 4 16Z',
+  'M20 3Q29 3 29 10Q38 10 37 19Q37 25 32 27Q33 37 24 37L20 34Q10 40 7 31L8 27Q0 23 4 15Q6 10 11 10Q11 3 20 3'
+]
+function face(i,badge=''){
+  return `<span class="face"><svg viewBox="0 0 40 40" aria-hidden="true" stroke="var(--ink)" stroke-width="2.4">
+    <path fill="var(--p${i+1})" d="${shapes[i]}"/>
+    <g stroke-linecap="round" transform="translate(0 ${i===1?3:0})"><path d="M15 16v3M25 16v3" stroke-width="3.6"/>
+    <path d="${i%2?'M17 24q3 3 6 0':'M16 23q4 6 8 0'}" fill="none"/></g></svg>
+    ${badge?`<b class="${badge}" aria-label="${badge==='pen'?'Artist':'Done'}">${icon(badge)}</b>`:''}</span>`
+}
+function crew(done,me,artist=true){
+  return `<div class="crew">${names.map((name,i)=>`<div class="${done.includes(i)?'done':''}">${face(i,artist&&!i?'pen':done.includes(i)?'check':'')}${me===i?'You':name}</div>`).join('')}</div>`
+}
+
+// Each frame adds marks to the same wonky outline. The pencil sits on the last point.
+function drawing(step=4){
+  const marks = [
+    'M103 178 Q83 167 87 129 C91 97 96 94 99 73 Q99 32 126 24 C150 15 177 23 184 49',
+    'M184 49 Q191 63 188 83 C192 101 221 136 200 164 Q189 185 151 183 L103 178 M97 81 Q82 85 58 118 Q52 131 68 127 L88 116 M191 90 Q205 96 224 77 Q241 59 234 86 Q228 114 205 126',
+    'M129 176 C111 153 113 110 139 101 Q165 93 177 122 Q191 159 171 179 M130 55 L130 60 M171 54 l1 5',
+    'M115 179Q89 189 109 194L141 193 136 182 M163 184L158 194Q195 200 193 189L181 180'
+  ]
+  const tips = [[184,49],[205,126],[172,59],[181,180]]
+  return `<svg class="sketch" viewBox="10 0 280 210" fill="none" stroke="#213856" stroke-width="7" role="img" aria-label="Doodle in blue and orange">
+    ${step>=3?'<path fill="#ffae30" stroke="#ea8324" stroke-width="4" d="M115 179Q89 189 109 194L141 193 136 182 M163 184L158 194Q195 200 193 189L181 180"/>':''}
+    ${marks.slice(0,step+1).map((d,i)=>`<path pathLength="1" class="${step===i?'drawn':''}" d="${d}" ${i===3?'stroke="#eb8229" stroke-width="5"':''}/>`).join('')}
+    ${step>=3?`<path fill="#ffb72d" stroke="#ed8322" stroke-width="4" d="M138 67l28-4-14 15z"/>
+      <path stroke="#f28d95" stroke-width="6" d="M114 70l10 1m50-2 6-1"/>`:''}
+    ${step>=4?`<path stroke="#2482cd" stroke-width="8" d="M108 80l-5 32 15-22-18 48 11-13-8 24 9 14 M183 102l11 24-5-4 6 19-3 14 M104 59l15-25-3 9 24-14-8 8 17-7-2 4 13-2 11 7"/>
+      <path stroke="#eb8229" stroke-width="5" d="M51 72l14 3M61 52l11 9M80 45l-2-9m156 11 7-13m3 22 16-6"/>
+      <path stroke="#213856" stroke-width="5" d="M139 19l-7-10m10 9 7-11M36 147l23-3m-3 15 16-2"/>`:
+      `<g class="pencil" transform="translate(${tips[step].join(' ')})" stroke-width="2"><g transform="rotate(${step===0?-23:-45})">
+      <path fill="#ffcd52" d="M0 0l15-8h54q7 0 7 8t-7 8H15z"/><path fill="#ffd6a0" d="M0 0l15-8V8z"/>
+      <path fill="#213856" d="M1 0l6-3v6z"/><path fill="#fa8177" d="M60-8h10q6 0 6 8t-6 8H60z"/>
+      <path stroke="white" d="M20-4H51"/><path d="M56-8V8"/></g></g>`}
+  </svg>`
+}
+const clay = animal => `<img alt="" src="shots/art/${animal}.webp">`
+function pair(animal='penguin',small=false){
+  const deer = animal==='deer'
+  const ink = deer?'<img alt="" src="../../docs/images/reindeer-drawing.png">':animal==='penguin'?drawing():`<img alt="" src="shots/art/${animal}-ink.webp">`
+  return `<div class="pair"><div class="sheet ${small?'':'tape'}">${ink}</div>
+    ${small?'':`<svg class="swoop" viewBox="0 0 100 70" fill="none" stroke="var(--ink)" stroke-linecap="round" stroke-linejoin="round">
+    <defs><path id="curl" d="M2 56Q30 5 46 25C63 50 18 47 44 24Q73 1 95 35L93 12M95 35L73 32"/></defs>
+    <use href="#curl" stroke-width="15" stroke="white"/><use href="#curl" stroke-width="7"/></svg>`}
+    <div class="model">${deer?'<img alt="" src="../../docs/images/reindeer-clay.jpg">':clay(animal)}</div>
+    ${small?'':`<svg class="sparks" viewBox="0 0 100 100" fill="var(--sun)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round">
+      <path d="M62 9 Q64 33 84 34 Q65 38 62 58 Q58 37 41 34 Q59 30 62 9Z"/>
+      <path d="M91 50 Q93 66 105 66 Q93 70 91 83 Q89 69 76 67 Q89 64 91 50Z" fill="white"/>
+    </svg>`}</div>`
+}
+function keyboard(){
+  const keys=s=>[...s].map(k=>`<span>${k}</span>`).join('')
+  return `<div class="keyboard" aria-hidden="true"><div>${keys('qwertyuiop')}</div><div>${keys('asdfghjkl')}</div>
+    <div><span class="mod">${icon('shift')}</span>${keys('zxcvbnm')}<span class="mod">${icon('delete')}</span></div>
+    <div><span class="mod">123</span><span class="mod">${icon('smile')}</span><span class="space">space</span><span class="send">send</span></div>
+    <footer>${icon('smile')}<i></i>${icon('mic')}</footer></div>`
+}
+function guess(state,finishedInk=false){
+  const frame = ['start','flow','close','solved','artist','reveal'].indexOf(state)
+  const typing=frame<3, artist=frame===4, reveal=frame===5
+  const who=i=>i===(artist?0:2)?'You':names[i]
+  const line = (i,words,near=false)=>`<div class="line">${face(i)}<strong>${who(i)}</strong>${words}${near?'<span class="near pop">So close!</span>':''}</div>`
+  const got = i=>`<div class="line hit">${face(i)}${who(i)} got it! ${icon('check')}</div>`
+  const done=frame<2?[]:frame===2?[1]:[1,2]
+  const mask=['_______','_______','__N____','__N__I_','P_N__I_'][finishedInk?4:frame]
+  const log=[line(3,'a pear'),line(1,'seal'),line(4,'duck')]
+  if(frame>=2) log.push(got(1),line(2,'pengon',frame===2))
+  if(frame>=3) log.push(got(2))
+  if(frame>=4 || finishedInk) log.push(line(3,'puffin'))
+  const bottom = [
+    button(icon('send'),'go','flow'),button(icon('send'),'go','close'),button(icon('send'),'go','solved'),
+    `You got it! <span class="stamp pop">+75 pts</span>`,
+    `2 guessed yours! <span class="stamp pop">+50 pts</span>`,
+    `2 of 4 got it! ${button('Next doodle','dark','start')}`
+  ][frame]
+  stage.className=`guess ${typing?'typing':''}`
+  return `<div class="layout"><header><h1 class="heading">Guess the <em>Doodle</em></h1>${reveal?'<div class="stamp">Time!</div>':clock([16,13,10,8,4][frame])}</header>
+    <section class="page tape"><div class="picture"><div class="by">${icon('pen')} ${artist?'Your doodle':'By Pip'}</div>${drawing(finishedInk?4:Math.min(frame,4))}</div>
+      ${reveal?'<div class="answer pop">Penguin!</div>':`<div class="letters">${[...mask].map(l=>`<span class="${l==='_'?'':'known'}">${l==='_'?'':l}</span>`).join('')}</div>`}
+    </section>
+    <section class="paper conversation"><h2>${artist?'Your drawing':'Live guesses'}<small>${done.length} of 4 solved</small></h2>
+      ${crew(done,artist?0:2)}
+      <div class="feed" aria-live="polite">${frame===0?'<p class="only note">What could it be?</p>':log.join('')}</div>
+      ${typing?`<div class="entry"><input name="guess" aria-label="Your guess" autocomplete="off" enterkeyhint="send" placeholder="Type a guess..." value="${frame===1?'bir':''}">${bottom}</div>`:`<div class="row notice">${bottom}</div>`}
+    </section></div>${typing?keyboard():''}`
+}
+const logo=()=>`<h1 class="logo" aria-label="${gameTitle}">${gameTitle.split(' ').map(word=>`<div>${[...word].map(c=>`<span>${c}</span>`).join('')}</div>`).join(' ')}</h1>`
+function title(){
+  stage.className='home'
+  return `<div class="back"></div><div class="tools">${button('My creatures')}${button(icon('sound'),'round')}</div>
+    <section class="cover">${logo()}${pair()}
+      <div class="paper menu">
+        <label class="name">${face(0)}Name<input maxlength="12" value="Pip"></label>
+        ${button(icon('play')+'Play now','go','draw')}
+        <div class="row">${button('Create room','dark','lobby')}${button('Join with code','dark','lobby')}</div>
+        ${button(icon('pen')+'Guess the Doodle','guess-link','start')}
+      </div>
+    </section>`
+}
+function lobby(){
+  stage.className='snow'
+  return `<section class="room"><h1 class="heading">The <em>clubhouse</em></h1>
+    <div class="paper ticket stitch"><h2>Room code</h2><div class="code">WXYZ</div>
+      <div class="row">${button(icon('copy')+'Copy','dark')}${button(icon('share')+'Share link','dark')}</div>
+      <div class="flag"></div></div>
+    <div class="paper roster">${names.map((n,i)=>`<div class="slot">${face(i)}${n}${i===0?' (you)':''}
+      <small>${['Host','Joined','Joined','Joined','CPU until a friend joins'][i]}</small>${i===0?icon('crown'):i===4?'Zzz':icon('check')}</div>`).join('')}
+      <div class="react">${['&#128075;','&#128514;','&#128564;','&#128293;'].map(s=>button(s,'round')).join('')}</div>
+      ${button('Start game','go','draw')}
+    </div></section>`
+}
+function draw(){
+  stage.className='studio-bg'
+  const tools=['pen','fill','erase','size','undo','redo','more']
+  const palette=['#263544','#df3c39','#eb8229','#e9b72f','#13916e','#2482cd','#8a56c2']
+  return `<div class="studio"><section class="prompt paper"><div class="row"><h1>Draw your racer</h1>${clock(46)}</div>
+    <p class="note">Who can dash through sand and squelch through mud?</p>${crew([1,3],0,false)}</section>
+    <div class="board sheet tape">${drawing()}</div>
+    <section class="kit paper"><h2>Crayons</h2><div class="tray">${tools.map((id,i)=>button(icon(id),i===0?'selected':'')).join('')}</div>
+    <div class="tray colors">${palette.map((c,i)=>button(`<i style="--color:${c}"></i>`,i===5?'selected':'')).join('')}</div>
+    <div class="row">${button('Ideas')}${button('Done '+icon('check'),'go','start')}</div></section></div>`
+}
+function race(){
+  stage.className='race snow'
+  return `<div class="back"></div>
+    <header class="hud"><div class="stamp rank">5th <small>/ 5</small></div>
+    <div class="meter">Last Lift<div class="track"></div></div>${button(icon('sound'),'round')}</header>
+    <section class="drive"><div class="stamp">${icon('steer')}Drag to steer</div>
+    <div class="pad">${button(icon('ball')+' &times;3','ball')}
+    <div class="row">${button(icon('speed')+'Sprint<i class="power"></i>','dark')}${button(icon('jump')+'Jump','go')}</div></div></section>`
+}
+const confetti=()=>`<div class="confetti">${Array.from({length:48},(_,i)=>`<i style="top:${i*37%101}%;left:${i*73%101}%;rotate:${i*67%180}deg;background:var(--p${i%5+1})"></i>`).join('')}</div>`
+function podium(){
+  stage.className='finish'
+  const animals=['penguin','camel','deer','snake','spider']
+  return `${confetti()}<div class="results"><h1 class="heading">Pip takes <em>first!</em></h1>
+    <section class="paper winner stitch"><h2>Best comeback</h2>${pair()}
+      <div class="stamp">${icon('crown')}1st in Sun Beetle Canyon</div></section>
+    <div class="paper places"><p class="note">Race points &middot; Vote for best doodle</p>
+      ${animals.map((a,i)=>`<div class="place"><span>${['1st','2nd','3rd','4th','5th'][i]}</span>
+        <div class="row">${face(i)}${names[i]}</div>${pair(a,true)}
+        <span class="points">${[300,220,160,110,70][i]}</span>
+        <button aria-label="Vote for ${names[i]}" aria-pressed="${i===1}" class="${i===1?'chosen':''}">${icon('heart')}</button></div>`).join('')}
+      <div class="action">${button(icon('share')+'Share','dark','share')}${button('Next round','go','draw')}</div>
+    </div></div>`
+}
+function share(){
+  stage.className='share'
+  return `<article class="postcard"><div class="back"></div>${confetti()}<div class="flag"></div>
+    <h1 class="heading">Pip waddled into <em>1st!</em></h1>${pair()}
+    <div class="stamp">Best comeback on two tiny feet.</div><div class="signature">${gameTitle}</div></article>`
+}
+const keys=Object.keys(screens)
+const views={title,lobby,draw,race,podium,share}
+let timer,penFrame
+function followPen(){
+  cancelAnimationFrame(penFrame)
+  const path=stage.querySelector('.drawn')
+  if(!path || matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  const pencil=stage.querySelector('.pencil')
+  const length=path.getTotalLength()
+  function move(){
+    const offset=parseFloat(getComputedStyle(path).strokeDashoffset)
+    const {x,y}=path.getPointAtLength(length*(1-offset))
+    pencil.setAttribute('transform',`translate(${x} ${y})`)
+    if(offset>0)penFrame=requestAnimationFrame(move)
+  }
+  move()
+}
+function render(){
+  const id=location.hash.slice(1)
+  const state=keys.includes(id)?id:'title'
+  stage.dataset.screen=state
+  document.title=`${gameTitle} / ${screens[state]}`
+  stage.innerHTML=views[state]?views[state]():guess(state)
+  followPen()
+  stage.querySelectorAll('button:not([aria-label])').forEach(b=>{
+    if(!b.innerText.trim()){
+      const d=b.querySelector('path')?.getAttribute('d')
+      b.setAttribute('aria-label',Object.keys(paths).find(k=>paths[k]===d)||b.querySelector('i')?.style.getPropertyValue('--color'))
+    }
+  })
+}
+function stop(){clearInterval(timer)}
+function step(delta){
+  stop()
+  location.hash=keys[(keys.indexOf(stage.dataset.screen)+keys.length+delta)%keys.length]
+}
+function replay(){
+  const beats={16:'start',13:'flow',10:'close',8:'solved',0:'reveal'}
+  let seconds=16
+  if(location.hash==='#start')render()
+  else location.hash='start'
+  timer=setInterval(()=>{
+    seconds--
+    if(seconds in beats)location.hash=beats[seconds]
+    else{
+      if(seconds===4)stage.innerHTML=guess('solved',true)
+      stage.querySelector('.clock').outerHTML=clock(seconds)
+    }
+    if(!seconds)stop()
+  },1000)
+}
+function openIndex(){stop();index.showModal()}
+index.querySelector('nav').innerHTML=keys.map(k=>button(screens[k],'dark',k)).join('')+button('Replay guesses','go','replay')
+document.addEventListener('click',event=>{
+  const target=event.target.closest('[data-to]')?.dataset.to
+  if(target){
+    stop()
+    index.close()
+    if(target==='replay')replay()
+    else location.hash=target
+  }else if(event.target.closest('h1,.hud,.prompt h1')) openIndex()
+})
+document.addEventListener('keydown',e=>{
+  if(index.open)return
+  if(e.key==='Escape')return document.activeElement.blur()
+  if(e.target.matches('input')){
+    if(e.key==='Enter')e.target.nextElementSibling?.click()
+    return
+  }
+  if(e.key==='ArrowRight')step(1)
+  if(e.key==='ArrowLeft')step(-1)
+  if(e.key.toLowerCase()==='m')openIndex()
+})
+let startX
+stage.addEventListener('touchstart',e=>{startX=e.touches[0].clientX})
+stage.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-startX
+  if(Math.abs(dx)>75)step(dx<0?1:-1)
+})
+window.addEventListener('hashchange',render)
+render()
+</script>
+</html>
+</script>
+</html>
