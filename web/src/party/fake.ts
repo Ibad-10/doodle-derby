@@ -31,7 +31,7 @@ const lines = [
 export const sample: Stroke[] = lines.map(points => ({ points, size: 10, color: '#174940' }))
 
 function round(s: Snapshot, n: number): Snapshot {
-  return { you: s.you, ammo: 3, room: {
+  return { you: s.you, ammo: 3, room: { mode: 'derby',
     code: s.room.code, host: s.room.host, round: n, phase: 'riddle', phaseEndsAt: Date.now() + 6000,
     riddle: clues[n - 1], courseId: 'lake',
     players: s.room.players.map(p => {
@@ -98,7 +98,7 @@ export function fake(scene: Scene, name: string, count?: number, code = 'WXYZ'):
     id: String(i), name: i === 0 ? name || label : label, bot: i >= (count ?? 3),
     creatureId: ids[i], connected: true, drawn: false, ready: false, points: 0,
   }))
-  let s: Snapshot = { you: '0', ammo: 3, room: { code, host: guest ? '1' : '0', round: 1,
+  let s: Snapshot = { you: '0', ammo: 3, room: { mode: 'derby', code, host: guest ? '1' : '0', round: 1,
     phase: 'lobby', phaseEndsAt: null, players } }
   if (scene === 'late') {
     const race = fake('race', name, undefined, code)
