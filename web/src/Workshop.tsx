@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Racer } from './sim.js'
-import { api, fixtures, request, sound, speak, silence, RateLimit, type Creature, type Course } from './game'
+import { api, fixtures, request, RateLimit, type Creature, type Course } from './game'
 import type { Art } from './Draw'
 import { HatchingToy } from './Toy'
 import { Recovery } from './Recovery'
-import { voiceFor, callOut, loadClips, type Voice } from './game'
-import { VoiceNote } from './VoiceNote'
+import { voiceFor, loadClips, type Voice } from './game'
+import { Camp } from './camp/Camp'
+import { Coach } from './camp/Coach'
+import { setting } from './camp/replay'
 import { physics } from './engine'
 import { pollClay } from './Sculpture'
 import {saveCreature,addGlb} from './gallery-store'
@@ -54,18 +56,15 @@ async function train(
   art: Art,
   live: boolean,
   signal: AbortSignal,
-  update: (book: Book) => void,
-  legs?: number,
+  update: (book: Book, leaving: boolean) => void,
   resume?: Book,
 ) {
   let book: Book = resume ?? { events: [], team: [], id: '', demo: !live }
+  let leaving = false
   const publish = (events: Entry[], team: Creature[] = book.team) => {
     if (signal.aborted) return
     for (const e of events) {
       if (e.type === 'guess' && !book.demo) book.call ??= voiceFor(book.id)
-      if (e.type === 'roast' || e.type === 'decision')
-        void speak(e.text, e.type === 'roast' ? 'roast' : 'coach', book.id)
-      if (e.type === 'result') sound(e.data?.kept ? 'confirmation' : 'bong')
     }
     if (team[0] && !team[0].call) team[0].call = book.call ??= {}
     for(const rival of team.slice(1)){
@@ -73,8 +72,7 @@ async function train(
       if(/^(camel|penguin|snake|spider)$/i.test(rival.name))rival.skin_url??=`/fixtures/skins/${rival.name.toLowerCase()}.glb`
     }
     book = { ...book, events: [...book.events, ...events], team }
-    if (team[0]) team[0].heard = book.events.filter((e) => e.type === 'roast').map((e) => e.text)
-    update(book)
+    update(book, leaving)
   }
   if (live)
     try {
@@ -83,7 +81,7 @@ async function train(
         (await retry(signal, () =>
           request<{ id: string }>(
             api + '/creatures',
-            { riddle_id: course.id, doodle: art.doodle, legs },
+            { riddle_id: course.id, doodle: art.doodle },
             signal,
           ),
         ))
@@ -110,7 +108,10 @@ async function train(
         after = events.at(-1)?.i ?? after
         publish(events, batch.creature ? [{ ...batch.creature,doodle:art.doodle,colors:batch.creature.colors?.length?batch.creature.colors:art.colors }] : undefined)
         if (batch.done) {
-          if (!book.team.length) throw Error('missing creature')
+          if (!book.team.length) {
+            publish([{ type: 'error', i: -5, t: 0, text: 'Training stopped early.' }])
+            return
+          }
           const rivals = await retry(signal, () =>
             request<Creature[]>(
               `${api}/rivals?riddle_id=${encodeURIComponent(course.id)}`,
@@ -151,35 +152,31 @@ async function train(
       }
     } catch (e) {
       if (signal.aborted) return
-      if (e instanceof RateLimit || book.team.length || (book.id && book.events.length)) {
-        publish([
-          {
-            type: 'error',
-            i: -3,
-            t: book.events.at(-1)?.t ?? 0,
-            text:
-              e instanceof RateLimit
-                ? e.message
-                : 'The coach lost the connection. Check again to keep this racer.',
-          },
-        ])
-        return
-      }
+      publish([{
+        type: 'error', i: e instanceof RateLimit ? -4 : -3, t: book.events.at(-1)?.t ?? 0,
+        text: e instanceof RateLimit ? e.message : 'The coach lost the connection.',
+      }])
+      return
     }
   if (signal.aborted) return
   book = { events: [], team: [], id: 'demo', demo: true }
-  publish(
-    live ? [{ i: -1, t: 0, type: 'error', text: 'Coach offline. Switching to the recorded workshop.' }] : [],
-  )
   const [sample, team] = await Promise.all([request<Batch>('/fixtures/workshop.json'), fixtures(course.id)])
   const player = { ...(course.id === 'lake' ? sample.creature! : team[0]), ...art, id:`practice-${Date.now().toString(36)}`,cutout:undefined,skin_url:undefined,cpu: false }
   team[0] = player
+  publish([], [player])
   const start = performance.now()
+  const end = sample.events.find(e => e.type === 'gears')!.t
   for (const e of sample.events) {
     await delay(Math.max(0, e.t * 1300 - (performance.now() - start)))
     if (signal.aborted) return
+    // Keep the practice log, but never attach the recorded lizard's poses to a new drawing.
+    if (e.type === 'result' && e.data) {
+      delete e.data.frames
+      delete e.data.flop
+    }
     if (e.type === 'gears') e.data = { gears: player.gears }
-    publish([e], e.type === 'gears' ? team : [player])
+    leaving = e.t >= end - 1.5
+    publish([e], e.type === 'gears' ? team : book.team)
   }
 }
 
@@ -279,35 +276,6 @@ export function Belt({ c, event }: { c: Creature; event?: Entry }) {
     />
   )
 }
-function Coach({ speaking }: { speaking: boolean }) {
-  return (
-    <svg
-      className={'coach ' + (speaking ? 'talking' : '')}
-      aria-label="Coach with a whistle"
-      viewBox="0 0 90 90"
-    >
-      <path d="M5 87Q9 55 44 56T85 87" fill="#1c6959" />
-      <path d="M25 58L54 82 65 56" stroke="#ffc456" strokeWidth="3" fill="none" />
-      <circle cx="43" cy="39" r="29" fill="#f6bc88" />
-      <path d="M17 41Q6 45 11 60Q16 75 32 73L44 83Q77 73 72 44Q56 60 44 48Q31 59 17 41" fill="#fff" />
-      <path d="M13 29Q12 1 45 3L77 13 63 14 73 29" fill="#ce3441" />
-      <circle cx="78" cy="14" r="8" fill="white" />
-      <rect x="10" y="21" width="65" height="12" rx="6" fill="#fff" />
-      {[32, 55].map((x) => (
-        <g key={x}>
-          <circle cx={x} cy="41" r="10" stroke="#492c24" strokeWidth="2" fill="#fff5dc" />
-          <ellipse cx={x + 1} cy="41" rx="3" ry="5" fill="#322f31" />
-        </g>
-      ))}
-      <ellipse cx="44" cy="49" rx="8" ry="6" fill="#ec7954" />
-      <g className="whistle">
-        <path d="M44 60L69 56V65H44Z" fill="#e29131" />
-        <circle cx="68" cy="63" r="10" fill="#ffc449" stroke="#925127" strokeWidth="2" />
-        <rect x="65" y="57" width="7" height="4" rx="1" fill="#793e27" />
-      </g>
-    </svg>
-  )
-}
 function Containers({ events }: { events: Entry[] }) {
   const jobs = events.filter((e) => e.type === 'modal_job'&&!sculptor(e))
   const done = events.filter((e) => e.type === 'result'&&!sculptor(e))
@@ -397,7 +365,7 @@ export function Notebook({ book, art, archive = false,children }: { book: Book; 
           )}
         {active&&<div className="coach-says"><Coach speaking={last?.type==='decision'}/><span>{guess?.text}</span></div>}
         {active&&roasts.length>0&&<details><summary>Coach's roast</summary>{roasts.map(e=><p key={e.i}>{e.text}</p>)}</details>}
-        {replay&&team[0]&&<div className="comparison">
+        {!!replay?.data?.frames?.length&&team[0]&&<div className="comparison">
           <b>{replay.job?.style} / {replay.job?.world}</b><Belt event={replay} c={team[0]}/>
         </div>}
         {focus&&<div className="job-detail">
@@ -413,34 +381,8 @@ export function Notebook({ book, art, archive = false,children }: { book: Book; 
     {active&&(done?<div className="training-summary">{data.summary}</div>:<Containers events={events}/>)}
   </>
 }
-function Correction({ count, demo, fix }: { count: number; demo: boolean; fix: (legs: number) => void }) {
-  const [legs, set] = useState(count)
-  const [notice, notify] = useState(false)
-  return (
-    <div className="correction">
-      <span>
-        I count {legs} {legs === 1 ? 'leg' : 'legs'}
-      </span>
-      <button aria-label="One fewer leg" disabled={!legs} onClick={() => set(legs - 1)}>
-        -
-      </button>
-      <button aria-label="One more leg" disabled={legs === 8} onClick={() => set(legs + 1)}>
-        +
-      </button>
-      <button disabled={legs === count} onClick={() => (demo ? notify(true) : fix(legs))}>
-        Fix it
-      </button>
-      {notice && <small>This is a recording. Only a live coach can retrain it.</small>}
-    </div>
-  )
-}
-export function Workshop({
-  course,
-  art,
-  live,
-  ready,
-  demo,
-}: {
+
+export function Workshop({ course, art, live, ready, demo }: {
   course: Course
   art: Art
   live: boolean
@@ -448,156 +390,64 @@ export function Workshop({
   demo: (active: boolean) => void
 }) {
   const [book, set] = useState<Book>({ events: [], team: [], id: '', demo: !live })
-  const [legs, correct] = useState<number>()
   const [attempt, again] = useState(0)
-  const hatched = book.team[0]?.call
-  useEffect(()=>{void loadClips('race')},[])
-  useEffect(() => {
-    const stops = book.team.map((c) => pollClay(c))
-    return () => stops.forEach((stop) => stop?.())
-  }, [book.team])
-  useEffect(()=>{
-    const me=book.team[0]
-    if(book.team.length!==4||!me)return
-    void saveCreature(me,{
-      riddle:course.id,
-      guesses:book.events.find(e=>e.type==='guess')?.data?.guesses,
-      roast:book.events.find(e=>e.type==='roast')?.text,
-    })
-    return pollClay(me,bytes=>void addGlb(me.id,new Blob([bytes],{type:'model/gltf-binary'})))
-  },[book.team,course.id])
-  useEffect(() => {
-    if (!hatched) return
-    const handle = setTimeout(() => callOut(hatched), 800)
-    return () => clearTimeout(handle)
-  }, [hatched])
-  const [recorded, record] = useState(false)
-  const recording = useRef<Blob | undefined>(undefined)
+  const [backup, choose] = useState(false)
+  const [departing, depart] = useState(false)
   const resume = useRef<Book | undefined>(undefined)
-  const count = book.events.find((e) => e.type === 'guess')?.data?.legs
+  useEffect(() => { void loadClips('race') }, [])
   useEffect(() => {
     const ctrl = new AbortController()
-    demo(!live || recorded)
-    train(
-      course,
-      art,
-      live && !recorded,
-      ctrl.signal,
-      (b) => {
+    const update = (b: Book, leaving = false) => {
+      if (!ctrl.signal.aborted) {
         set(b)
+        depart(leaving)
         demo(b.demo)
-      },
-      legs,
-      resume.current,
-    ).catch(() => {
-      if (!ctrl.signal.aborted)
-        set((b) => ({
-          ...b,
-          events: [
-            ...b.events,
-            { type: 'error', i: -3, t: 0, text: 'Cannot load training. Please try again.' },
-          ],
-        }))
-    })
-    resume.current = undefined
-    return () => {
-      ctrl.abort()
-      silence()
+      }
     }
-  }, [course, art, live, legs, attempt, recorded])
-  const interrupted = book.events.some((e) => e.i === -3 || e.i === -2) && book.team.length < 4
-  return (
-    <section className="paper notebook pinned">
-      <header>
-        <h1>Coach's notebook</h1>
-        {book.events.length > 0 && (
-          <button
-            className="poke"
-            aria-label="Poke your racer"
-            onClick={(e) => {
-              callOut(book.call, false, true)
-              sound('click')
-              if (!matchMedia('(prefers-reduced-motion:reduce)').matches)
-                e.currentTarget.animate(
-                  [
-                    { transform: 'translateY(0)' },
-                    { transform: 'translateY(-14px) rotate(-15deg)' },
-                    { transform: 'translateY(0)' },
-                  ],
-                  340,
-                )
-            }}
-          >
-            <img alt="" src={art.doodle} />
-          </button>
-        )}
-        {(book.demo || interrupted) && live ? (
-          <button
-            onClick={() => {
-              resume.current =
-                interrupted && book.id && !book.demo
-                  ? { ...book, events: book.events.filter((e) => e.i >= 0) }
-                  : undefined
-              set(resume.current ?? { events: [], team: [], id: '', demo: false })
-              record(false)
-              again((n) => n + 1)
-            }}
-          >
-            Try live again
-          </button>
-        ) : (
-          <b>{book.demo ? 'Recorded session' : 'Live session'}</b>
-        )}
-      </header>
-      <Notebook book={book} art={art}>
-      {count != null ? (
-        <Correction
-          count={book.demo ? count : (legs ?? count)}
-          demo={book.demo}
-          fix={(n) => {
-            set({ events: [], team: [], id: '', demo: false })
-            correct(n)
-          }}
-        />
-      ) : (
-        legs != null && <b>My mistake! Recounting with {legs} legs...</b>
-      )}
-      <VoiceNote
-        keep={(clip) => {
-          recording.current = clip
-          if (book.call) book.call.recorded = clip
-        }}
-      />
-      </Notebook>
-      {book.team.length === 4 ? (
-        <footer>
-          <strong>Your gears</strong>
-          {book.team[0].gears.map((g, i) => (
-            <span key={i}>
-              {i + 1}. <b className={g.world}>{g.world}</b> / {g.label}
-            </span>
-          ))}
-          <button
-            onClick={() => {
-              const call = (book.team[0].call ??= {})
-              call.recorded = recording.current
-              ready(book)
-            }}
-          >
-            Race
-          </button>
-        </footer>
-      ) : (
-        <footer>
-          {interrupted ? (
-            <button onClick={() => record(true)}>Use recorded session</button>
-          ) : book.demo ? (
-            'Recorded training on sand and ice'
-          ) : (
-            'Training your creature'
-          )}
-        </footer>
-      )}
-    </section>
-  )
+    async function start() {
+      if (!backup) return train(course, art, live, ctrl.signal, update, resume.current)
+      const team = await fixtures(course.id)
+      const me = team[0] = { ...team[0], id: `practice-${Date.now().toString(36)}` }
+      update({ id: me.id, team, events: [], demo: true })
+    }
+    void start().catch(() => {
+      if (!ctrl.signal.aborted) set(b => ({
+        ...b, events: [...b.events, { type: 'error', i: -3, t: 0, text: 'Cannot load training.' }],
+      }))
+    })
+    return () => ctrl.abort()
+  }, [course, art, live, attempt, backup, demo])
+
+  useEffect(() => {
+    if (book.team.length !== 4) return
+    const [me, ...rivals] = book.team
+    void saveCreature(me, {
+      riddle: course.id,
+      guesses: book.events.find(e => e.type === 'guess')?.data?.guesses,
+      roast: book.events.find(e => e.type === 'roast')?.text,
+    })
+    // Share the bounded clay fetch with the race. Neither it nor the walk gates entry.
+    for (const rival of rivals) pollClay(rival)
+    pollClay(me, bytes => void addGlb(me.id, new Blob([bytes], { type: 'model/gltf-binary' })))
+    ready(book)
+  }, [book, course.id, ready])
+
+  const problem = [...book.events].reverse().find(e => e.i <= -2)?.i
+  const notice = problem === -2 ? 'Still warming up!' : problem === -4 ? 'Camp is full right now.' :
+    problem === -5 ? "Training didn't work out." : problem === -3 ? 'We lost the coach!' : undefined
+  const leaving = !notice && (departing || (!book.demo && !!book.team[0]) || book.events.some(e => e.type === 'gears'))
+  function retryCamp() {
+    resume.current = live && book.id && !book.demo && problem !== -5
+      ? { ...book, events: book.events.filter(e => e.i >= 0) } : undefined
+    set(resume.current ?? { events: [], team: [], id: '', demo: !live })
+    choose(false)
+    again(n => n + 1)
+  }
+  return <Camp key={attempt} id={book.id} art={art} creature={book.team[0]} events={book.events}
+    courseId={setting(course)} practice={book.demo} ready={leaving} notice={notice}>
+    {notice ? <>
+      <button onClick={() => { choose(true); again(n => n + 1) }}>Race a ready-made animal</button>
+      {problem !== -4 && <button onClick={retryCamp}>{problem === -2 ? 'Keep trying' : 'Try again'}</button>}
+    </> : null}
+  </Camp>
 }
