@@ -115,7 +115,7 @@ try {
         if (scene==='results') {
           await page.locator('.step0[data-material="clay"] img.sculpture').waitFor()
           await page.waitForTimeout(350)
-          const winner = await page.locator('.step0 .sculpture').boundingBox()
+          const winner = await page.locator('.step0 .sculpture').evaluate(e=>({height:e.offsetHeight})) // its size at rest: the jump squashes it
           assert.ok(winner.height>=height/3,`Winner ${winner.height} of ${height}`)
           await shot(`${width}-${world}-first`)
           await page.locator('.rostrum-show.paired').waitFor()
