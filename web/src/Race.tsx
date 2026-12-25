@@ -23,11 +23,12 @@ import { makeCamera } from './course/camera.js'
 import { foresee } from './course/driver.js'
 import { chooseCourse, LIMIT, makeHeat, worldFor, type HeatEvent } from './course/heat'
 import { makeFeel } from './course/feel'
+import { makeFilm } from './course/finish'
 import { makeBursts } from './course/bursts'
 import { budget, ladder, RUNGS } from './course/quality'
 import { Prepare } from './course/Prepare'
 import { CourseWorld } from './course/setting'
-import { Extras, Runner } from './course/Runner'
+import { Arch, Extras, Runner } from './course/Runner'
 import { Shapes } from './course/Shapes'
 import { Scene as Scenery } from './course/scene'
 import type { Link } from './party/link'
@@ -55,6 +56,7 @@ type Shared = {
 type Input = { keys: Set<string>; steer: number; jump: boolean; sprint: boolean; tapped: Set<'jump' | 'sprint'> }
 const query = new URLSearchParams(location.search), stats = query.has('stats') || 'heat' in window
 const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches
+const placed = (place: number) => ordinal[place - 1] ?? `${place}th`
 const colours = ['#64c7ff', '#ffb63e', '#ee93ce', '#42d6ac', '#c3afff']
 const knocks: Partial<Record<Kind, Parameters<typeof impact>[0]>> = { boulder: 'bauble', snowball: 'snowball', buckets: 'snowball', boots: 'drum', lift: 'snowball' }
 
@@ -84,7 +86,7 @@ function rehearse(racers: Model['r'][]) {
 function setup(models: Model[], team: Creature[], road: Road, seed: number, link?: Link) {
   const racers = models.map((m) => m.r), still = reduced()
   const afford = budget(rehearse(racers)) // before the heat, as it puts the racers back at the start
-  const heat = makeHeat(racers, road, { seed, ...(link && { me: link.focus, bots: link.skills, net: link.net, start: link.time() }) }), feel = makeFeel(heat, still), bursts = makeBursts(road)
+  const heat = makeHeat(racers, road, { seed, ...(link && { me: link.focus, bots: link.skills, net: link.net, start: link.time() }) }), feel = makeFeel(heat, still), film = makeFilm(heat, feel, still), bursts = makeBursts(road)
   heat.race.reach = afford(0, 0)
   const mine = heat.me, me = racers[mine], mic = commentary(team[mine])
   let last = -5, joke = false, stretch = false, started = heat.clock > 1, shown = heat.clock - 1, hint: ReturnType<typeof foresee> = null, cheer = 0, focus = mine
@@ -161,6 +163,8 @@ function setup(models: Model[], team: Creature[], road: Road, seed: number, link
     link?.tell(heat, events)
     if (heat.clock > 0) { input.tapped.clear(); heat.race.reach = afford(performance.now() - began, dt * 1000) }
     feel.step(dt, events)
+    if (!link || link.me >= 0) film.record()
+    if (link) film.fill(performance.now()) // somebody who only watches has no tape, and so no film
     for (const e of events) react(e, low ? 0.45 : 1)
     if (before < 0 && heat.clock >= 0) effect('crowd')
     if (!started && heat.clock >= 1) { started = true; say('start') }
@@ -191,12 +195,13 @@ function setup(models: Model[], team: Creature[], road: Road, seed: number, link
       result: heat.result,
     }
   }
-  return { models, heat, feel, bursts, mic, still, step, pilot: !link || link.me >= 0, get focus() { return focus }, get cheer() { return cheer }, labels: [] as (HTMLSpanElement | null)[] }
+  return { models, heat, feel, film, bursts, mic, still, step, pilot: !link || link.me >= 0, get focus() { return focus }, get cheer() { return cheer }, labels: [] as (HTMLSpanElement | null)[] }
 }
 type Session = ReturnType<typeof setup>
 type HUD = NonNullable<ReturnType<Session['step']>>
+type Showing = ReturnType<Session['film']['roll']>
 
-const Stage = memo(function Stage({ team, session, input, go, report, prepared, live }: {
+const Stage = memo(function Stage({ team, session, input, go, report, screen, prepared, live }: {
   team: Creature[]
   /** Clay may still come during the race. */
   live: boolean
@@ -205,9 +210,11 @@ const Stage = memo(function Stage({ team, session, input, go, report, prepared, 
   go: { current: boolean }
   /** Without news: the first picture is there. */
   report: (h?: HUD) => void
+  /** The photo finish begins, freezes, or is over. */
+  screen: (now: Showing) => void
   prepared: () => void
 }) {
-  const { heat, feel, still, bursts } = session, { road } = heat
+  const { heat, feel, film, still, bursts } = session, { road } = heat
   const [cheer, setCheer] = useState(0)
   // The scenery is chosen before the start and stays: building another one takes a slow phone seconds. In the race only the sharpness changes.
   const [level, setLevel] = useState(() => RUNGS[firstRung()].level)
@@ -215,7 +222,7 @@ const Stage = memo(function Stage({ team, session, input, go, report, prepared, 
   const plain = query.has('shapes')
   // With plain shapes the scenery gets the same road without its own obstacles.
   const land = useMemo(() => (plain ? { ...road, obstacles: [], course: { ...road.course, obstacles: [] } } : road), [road, plain])
-  const own = useRef({ rung: firstRung(), pace: ladder(firstRung()), follow: makeCamera(road, still), over: false, seen: heat.me, look: new Vector3(), from: new Vector3(), spot: new Vector3(), idle: 0 }).current
+  const own = useRef({ rung: firstRung(), pace: ladder(firstRung()), follow: makeCamera(road, still), over: false, last: undefined as HUD | undefined, showing: undefined as Showing, seen: heat.me, look: new Vector3(), from: new Vector3(), spot: new Vector3(), idle: 0 }).current
   useFrame(({ camera, size, setDpr, viewport, gl }, dt) => {
     if (own.over || !(camera instanceof PerspectiveCamera)) return
     const next = own.pace(dt * 1000)
@@ -224,11 +231,19 @@ const Stage = memo(function Stage({ team, session, input, go, report, prepared, 
     if (viewport.dpr !== dots) setDpr(dots)
     // A frame can be late, the clock cannot. Only a hidden tab stops the race.
     const began = stats ? performance.now() : 0
-    const hud = go.current ? session.step(Math.min(dt, 1), input, level === 0) : undefined
+    let hud = go.current && !own.last ? session.step(Math.min(dt, 1), input, level === 0) : undefined
+    // Alone, the results wait for the film. In a room it only covers the wait, and the race goes on underneath.
+    if (hud?.result && film.start(performance.now())) { own.last = hud; hud = undefined }
+    const showing = film.roll(performance.now())
+    if (showing !== own.showing) {
+      screen(own.showing = showing)
+      if (showing === 'photo') sound('click')
+    }
+    if (!showing) hud ??= own.last
     if (hud) { own.over = !!hud.result; report(hud) } else if (!own.idle++) report()
     if (session.cheer !== cheer) setCheer(session.cheer)
     const cost = stats ? performance.now() - began : 0
-    time.current = heat.now
+    time.current = showing ? film.time : heat.now
     if (own.seen !== session.focus) { own.seen = session.focus; own.follow = makeCamera(road, still) }
     const r = heat.racers[own.seen], portrait = size.height > size.width, view = own.follow(dt, r, portrait), [up, across] = feel.kick
     const place = (to: Vector3, [x, y, z]: number[]) => to.set(x, z, -y)
@@ -254,7 +269,12 @@ const Stage = memo(function Stage({ team, session, input, go, report, prepared, 
     camera.position.y += up
     camera.lookAt(own.look)
     camera.translateX(across)
-    const fov = view.fov + 7 * feel.rush
+    const side = showing && film.view(size.width / size.height)
+    if (side) {
+      place(camera.position, side.position)
+      camera.lookAt(place(own.look, side.target))
+    }
+    const fov = side ? side.fov : view.fov + 7 * feel.rush
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix() }
     camera.updateMatrixWorld()
     session.labels.forEach((el, i) => {
@@ -264,19 +284,21 @@ const Stage = memo(function Stage({ team, session, input, go, report, prepared, 
       el.style.transform = `translate(${((a.x + 1) * size.width) / 2}px,${((1 - a.y) * size.height) / 2}px) translate(-50%,-100%)`
     })
     const canvas = gl.domElement.dataset
-    if (stats) Object.assign(window, { heat, feel, cost })
+    if (stats) Object.assign(window, { heat, feel, film, cost })
     if (stats) canvas.frame = `${gl.info.render.triangles},${gl.info.render.calls},${(dt * 1000).toFixed(1)},${next}`
   }, -1)
-  const scenery = { road: land, time, racers: heat.racers, quality: level, cheer } // cheer: counts up at big moments, for the crowd
+  const runners = useMemo(() => heat.racers.map((r, i) => ({ get s() { return (film.on ? film.cast[i] : r).s }, get side() { return (film.on ? film.cast[i] : r).side } })), [heat, film])
+  const scenery = { road: land, time, racers: runners, quality: level, cheer } // cheer: counts up at big moments, for the crowd
   return (
     <>
       <Scenery {...scenery} />
+      <Arch film={film} />
       <Prepare world={road.course.id} level={level} late={() => go.current && heat.clock > (live ? -5 : -2.5)} lighter={() => { setLevel(0); keepRung(3) }} done={prepared} />
       <group rotation-x={-Math.PI / 2}>
         {plain && <Shapes road={road} time={time} />}
-        <Extras heat={heat} feel={feel} bursts={bursts} still={still} low={level === 0} />
+        <Extras heat={heat} feel={feel} film={film} bursts={bursts} still={still} low={level === 0} />
         {heat.racers.map((_, i) => (
-          <Runner key={i} heat={heat} feel={feel} i={i} c={team[i]} doodle={session.models[i].skin} still={still} live={live} />
+          <Runner key={i} heat={heat} feel={feel} film={film} i={i} c={team[i]} doodle={session.models[i].skin} still={still} live={live} />
         ))}
       </group>
     </>
@@ -301,18 +323,26 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin, room }
       finish(h.result)
     } else set(h)
   }, [finish, shown])
+  const [showing, screen] = useState<Showing>()
   const input = useRef<Input>({ keys: new Set(), steer: 0, jump: false, sprint: false, tapped: new Set() }).current
   const hold = useMemo(() => ({
     steer: (v: number) => { input.steer = -v },
     jump: (held: boolean) => { input.jump = held; if (held) input.tapped.add('jump') },
     sprint: (held: boolean) => { input.sprint = held; if (held) input.tapped.add('sprint') },
   }), [input])
+  const current = useRef<Session | undefined>(undefined), end = useRef(finish)
+  end.current = finish
   useLayoutEffect(() => {
     const root = stage.current
     let active = true
     const lost = (e: Event) => {
       if (e.type === 'webglcontextlost') e.preventDefault()
       if (active && root.isConnected && !complete.current) {
+        const result = current.current?.heat.result
+        if (result) { // the race is over and only the film was still running
+          complete.current = true
+          return end.current(result)
+        }
         console.warn('Race stopped:', e.type, e instanceof ErrorEvent ? e.message : '')
         active = false
         recover()
@@ -333,7 +363,6 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin, room }
       window.removeEventListener('error', lost)
     }
   }, [recover])
-  const current = useRef<Session | undefined>(undefined)
   const [soundsReady, loaded] = useState(false), [drawn, setDrawn] = useState(false)
   const prepared = useCallback(() => setDrawn(true), [])
   useLayoutEffect(() => { void loadClips('race').then(() => loaded(true)) }, [])
@@ -356,6 +385,7 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin, room }
   useLayoutEffect(() => {
     const used = ['KeyW', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight']
     function key(e: KeyboardEvent) {
+      if (current.current?.film.on) return void (e.type === 'keydown' && !e.repeat && current.current.film.stop())
       if (!go.current || !current.current?.pilot || (room && e.target instanceof HTMLInputElement)) return
       if (e.code === 'KeyF' && e.type === 'keydown' && !e.repeat) return void current.current?.heat.toss()
       if (!room && e.code === 'KeyR' && e.type === 'keydown' && !e.repeat) return restart()
@@ -386,7 +416,7 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin, room }
     <Canvas dpr={1} camera={{ fov: 60, far: 240 }} shadows={{ type: PCFShadowMap }} gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => { gl.debug.checkShaderErrors = import.meta.env.DEV }}>
       <Suspense fallback={null}>
-        <Stage team={looks} live={live} session={session} input={input} go={go} report={report} prepared={prepared} />
+        <Stage team={looks} live={live} session={session} input={input} go={go} report={report} screen={screen} prepared={prepared} />
       </Suspense>
     </Canvas>
   ), [looks, live, session, input, report, prepared])
@@ -403,7 +433,7 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin, room }
             </span>
           ))}
           <div className="race-top">
-            {pilot ? <div className="race-place"><b>{ordinal[hud.place - 1] ?? `${hud.place}th`}</b> / {team.length}</div>
+            {pilot ? <div className="race-place"><b>{placed(hud.place)}</b> / {team.length}</div>
               : <div className="race-place">Watching</div>}
             <div className="race-line" role="img" aria-label={`${Math.round(100 * hud.progress[mine])}% of the course done`}>
               <b>{road.course.name}</b>
@@ -419,6 +449,13 @@ function Heat({ team, finish, restart, recover, road, seed, ready, begin, room }
           {pilot && <TouchControls {...hold} toss={() => session?.heat.toss()} ammo={hud.ammo} target={hud.target} energy={hud.energy} way={hud.way} shift={hud.shift}
             sand={road.course.id !== 'mountain'} away={hud.done} />}
         </>
+      )}
+      {showing && session && (
+        <div className="finish-film" data-now={showing} onClick={session.film.stop}>
+          {showing === 'photo' && <i className="finish-flash" />}
+          <span className="finish-frame"><i />{showing === 'photo' && <b role="status">{placed(session.heat.place)}<small>Photo finish!</small></b>}</span>
+          {!session.still && <em>{matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Tap or press a key'} to skip</em>}
+        </div>
       )}
       {!ready && <Controls start={begin} />}
     </div>
