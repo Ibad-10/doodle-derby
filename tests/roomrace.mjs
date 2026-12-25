@@ -93,6 +93,8 @@ function watch() {
       // When GO was, by this phone. A late picture shows an old clock, so the freshest one counts.
       const go = Date.now() / 1000 - heat.clock
       window.go = race === heat ? Math.min(window.go, go) : go
+      // Who drives what, and when that changed: to read a jump by.
+      places.forEach((x, i) => { if (race !== heat || !was || was[i].remote !== x.remote) (seen.drove ??= []).push(`${heat.clock.toFixed(2)} s ${window.room.players[i].name} ${x.remote ? 'elsewhere' : 'here'} at ${x.s.toFixed(1)} m, picture ${Math.round(now - last)} ms`) })
       race = heat
       was = places
       clock = heat.clock
@@ -221,7 +223,7 @@ const bodies = [] // what everybody's own animal wears
 const small = [] // buttons and words that are too small, by screen
 const same = async (people, round) => {
   const seen = await Promise.all(people.map((x) => x.p.evaluate(() => JSON.stringify({ results: room.results.map((r) => [r.player, r.place, r.time, r.falls]), points: room.players.map((x) => [x.id, x.points]) }))))
-  assert.equal(new Set(seen).size, 1, `round ${round}: everybody has the same result`)
+  assert.equal(new Set(seen).size, 1, `round ${round}: everybody has the same result\n${seen.join('\n')}\n`)
   // And what they read on the podium is that result.
   for (const x of people) {
     await x.p.locator('.showtime h1').waitFor()
@@ -418,6 +420,10 @@ async function moves(all) {
     const seen = await x.p.evaluate(() => ({ ...seen, frames: seen.frames.slice(10).sort((a, b) => a - b) })), at = (q) => (seen.frames[Math.floor(seen.frames.length * q)] ?? 0).toFixed(0)
     log(`${x.name}: a remote animal moved at most ${seen.most.toFixed(2)} m between two pictures (${seen.at}); picture middle ${at(0.5)} ms, p95 ${at(0.95)} ms`)
     if (seen.big.length) log(`  more than 1 m only in long pictures: ${seen.big.slice(0, 8).map((x) => `${x.far} m in ${x.time} s`).join(', ')}`)
-    if (seen.extra >= 1) jumped = true
+    if (seen.extra >= 1) {
+      jumped = true
+      for (const b of seen.big.filter((b) => b.far > 4.2 * b.time)) log(`  JUMP racer ${b.i} at ${b.clock} s from ${b.from.toFixed(1)} to ${b.to.toFixed(1)} m, poses ${b.pose}`)
+    }
+    if (seen.drove) log(`  ${seen.drove.slice(-9).join(' | ')}`)
   }
 }

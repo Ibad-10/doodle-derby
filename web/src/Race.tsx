@@ -269,7 +269,7 @@ const Stage = memo(function Stage({ team, session, input, go, report, prepared, 
   return (
     <>
       <Scenery {...scenery} />
-      <Prepare level={level} late={() => go.current && heat.clock > -2.5} lighter={() => { setLevel(0); keepRung(3) }} done={prepared} />
+      <Prepare level={level} late={() => go.current && heat.clock > (live ? -5 : -2.5)} lighter={() => { setLevel(0); keepRung(3) }} done={prepared} />
       <group rotation-x={-Math.PI / 2}>
         {plain && <Shapes road={road} time={time} />}
         <Extras heat={heat} feel={feel} bursts={bursts} still={still} low={level === 0} />

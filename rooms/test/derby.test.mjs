@@ -294,6 +294,41 @@ test('a reload in the middle of the race: the same animal, from where it is', ()
   } finally { delete globalThis.localStorage; w.end() }
 })
 
+test('a reload on a phone that hangs while it builds the track: its animal does not go back to where it was before that', () => {
+  const w = world({ seed: 23 })
+  try {
+    const phones = gather(w, ['Ann', 'Bo']), [ann, bo] = phones, { me } = bo
+    run(w, phones, 10 + TIMES.countdown / 1000)
+    const kept = JSON.stringify({ code: 'ABCD', token: w.game.s.people.find((p) => p.id === me).token })
+    globalThis.localStorage = { getItem: () => kept, setItem() {}, removeItem() {} }
+    bo.client.ws.onclose = undefined
+    bo.client.ws.cut()
+    bo.close()
+    run(w, [ann], 4) // the page loads
+    const again = new Phone('Bo'), now = [ann, again]
+    run(w, now, 0.5)
+    assert.equal(again.me, me)
+    again.client.ws.hang()
+    run(w, [ann], 6) // nothing gets through while the track is built
+    again.open()
+    again.picture()
+    run(w, now, 0.1) // a few pictures come before the letters are read
+    const reached = ann.racers[ann.index(me)].s
+    again.client.ws.wake()
+    run(w, now, 0.6)
+    for (const p of now) assert.ok(p.racers[p.index(me)].s > reached - 1, `${p.name} saw it go back from ${reached.toFixed(1)} to ${p.racers[p.index(me)].s.toFixed(1)} m`)
+    run(w, now, 2.4)
+    const i = ann.index(me)
+    assert.ok(ann.racers[i].remote && !again.racers[i].remote)
+    assert.ok(again.racers[i].s > 12 && Math.abs(ann.racers[i].s - again.racers[i].s) < 1.2, `${ann.racers[i].s} and ${again.racers[i].s}`)
+    assert.ok(run(w, now, 140, finished(w)))
+    run(w, now, 0.5)
+    assert.deepEqual(order(ann), order(again))
+    assert.ok(ann.jump.most < 0.5, JSON.stringify(ann.jump))
+    now.forEach((p) => p.close())
+  } finally { delete globalThis.localStorage; w.end() }
+})
+
 for (const [how, go] of [['presses Leave', (p) => p.client.leave()], ['loses the line', (p) => { p.client.ws.onclose = undefined; p.client.ws.cut() }], ['falls asleep', (p) => { p.asleep = true }]])
   test(`the host ${how}: the next one drives the bots on, without a jump`, () => {
     const w = world({ seed: 31 })
