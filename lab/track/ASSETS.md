@@ -1,0 +1,9 @@
+# Two small scenery kits
+
+Use the same toy scale and matte finish in both places. Put detail where the road meets the landscape. Leave the middle quiet so a painted footprint still shows up.
+
+**Checked 25 Dec 2026.** Ran `find_free.py` for sand and snow surfaces, desert and snow skies, cactus and pine models (1,200 triangle limit). I chose matching Kenney kits over the mixed search models. I opened both maker pages, both OpenGameArt kit pages and each of the four linked Poly Haven pages. All list CC0. Maker means publishing studio or library. No attribution is required under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). No sign-up needed for the listed kits.
+
+The CSV counts indexed triangles per model, summed over mesh primitives (index count / 3). Desert counts come from reading the [Nature Kit](https://kenney.nl/assets/nature-kit) 2.1 archive on OpenGameArt in memory. Snow counts use the game's existing [Holiday Kit](https://kenney.nl/assets/holiday-kit) files. Zero means a texture or sky contributes no mesh. The two ground normals already exist at 512 px. Keep the colour painted, use weak relief, and blur a small sky crop behind sculpted peaks. Don't put a sharp photographic horizon behind a clay toy.
+
+**Proposed live limit**, not a measurement: reserve 55,000 triangles / 55 draws for five animals, 20,000 / 24 for road and moving parts, 15,000 / 16 for scenery, 10,000 / 15 for effects and spare capacity. Total 100,000 / 110 per frame including extra passes. For example, 20 firs, 16 piles, 10 fences and 4 lanterns cost 10,960 triangles before shadows. Batch by mesh and material as the existing prop renderer does. Use contact blobs if shadows cost too much. The pictures are offline geometric sketches, not captures of these downloads or proof of phone performance.

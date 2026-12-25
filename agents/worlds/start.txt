@@ -1,0 +1,1 @@
+Read agents/RULES.md and agents/worlds/BRIEF.md, then carry out the brief completely on your own. Stop when its 'Done when' list is met.
