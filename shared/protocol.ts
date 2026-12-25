@@ -40,6 +40,7 @@ export type Room = {
   phase: Phase
   phaseEndsAt: number | null // server time, ms
   courseId?: string
+  courseSeed?: number // with courseId, builds the same random course on every phone: mix(courseId, courseSeed)
   riddle?: string
   players: Player[] // order = start position
   doodle?: Doodle // during reveal

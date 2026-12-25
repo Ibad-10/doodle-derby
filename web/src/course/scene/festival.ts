@@ -42,7 +42,7 @@ function paper() {
 export function festival(r: Road, snow: boolean, mat: T.Material) {
   const group = new T.Group(), arch = new Clay(), rand = random(44)
   const accent = snow ? red : teal, w = r.width / 2
-  arch.at(r, r.length + 6)
+  arch.at(r, r.length)
   for (const d of [-1, 1]) {
     const y = (w + .26) * d
     arch.tube(accent, [0, y, 2.3], .46, .37, 5.15)
@@ -98,7 +98,7 @@ export function festival(r: Road, snow: boolean, mat: T.Material) {
   const line = r.at(r.length)
   return { group, update(x: number, time: number, contact: Contact) {
     finish.visible = Math.abs(x - line.x) < 42
-    if (finish.visible) for (const d of [-1, 1]) contact(r.length + 6, (w + .26) * d, 2.7, 2.7)
+    if (finish.visible) for (const d of [-1, 1]) contact(r.length, (w + .26) * d, 2.7, 2.7)
     flakes.visible = Math.abs(x - line.x) < 16
     if (flakes.visible) {
       for (let i = 0; i < flakes.count; i++) {

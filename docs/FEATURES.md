@@ -18,6 +18,9 @@ Status: `todo`, `building`, `done`. "Done when" is something anybody can check.
 | M7 | Training camp animation instead of the coach's notebook | Players do not care about jobs | No server words or numbers on screen | designing |
 | M9 | Phone screens that are easy to use | Most people play on a phone, and the owner found drawing cramped there | On 390 x 844 the paper fills the width and at least half the height; every button is 44 px or more; nothing is cut off or covered | building |
 | M10 | One new look: less Christmas, a colour and badge for each player in lobby, guessing, race and podium, less text, more movement between screens | The owner wants a real game, not a hackathon demo | Applied to every screen from `agents/ui/STYLE.md`, after the owner has seen the pictures | designing |
+| M11 | A new course every race: random bends, hills and obstacles from one seed | The owner asked for variety | Every phone builds the same course; 600 seeds pass the safety test; bots finish 20 random courses in each world | building |
+| M12 | Obstacles, crowd and finish that look finished | The owner is not sure about some obstacles, wants a better crowd and a line you cross under the board | The owner has seen and kept each obstacle; the arch stands on the line | building |
+| M13 | Runs smoothly on phones | Hits, jumps and new scenery must not make it heavy | Five racers under 6 ms a frame on the laptop, scene within 45,000 triangles and 55 draws, automatic quality, and tried on the owner's phone | building |
 
 ## Should have
 | ID | Feature | Done when | Status |
