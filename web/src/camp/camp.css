@@ -64,3 +64,7 @@
   .camp h1 { top:19% }
   .camp-tip { top:32% }
 }
+.camp-extras { position:fixed; z-index:3; left:12px; right:12px; bottom:max(10px,env(safe-area-inset-bottom)); display:flex; justify-content:space-between; pointer-events:none }
+.camp-extras button { pointer-events:auto; min-height:44px; padding:6px 14px; font:18px Patrick,sans-serif; border-radius:22px; color:#173e41; background:#fff4da; text-shadow:none; box-shadow:0 3px #deb789 }
+.camp-card.paper { position:fixed; z-index:4; left:50%; top:50%; transform:translate(-50%,-50%); width:min(92vw,400px); max-height:92dvh; overflow:auto; display:grid; gap:12px; justify-items:center; padding:20px }
+.camp-card button { min-height:44px }

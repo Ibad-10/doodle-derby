@@ -139,7 +139,7 @@ try {
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await at('Play').click()
+  await at('Play now').click()
   await at('Start drawing').click()
   const board = await page.locator('.board-sheet canvas[data-tool]').boundingBox()
   for (let i = 0; i <= 32; i++) {

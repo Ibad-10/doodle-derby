@@ -240,3 +240,9 @@
 @media (prefers-reduced-motion: reduce) {
   .stage *, .stage *:before, .stage *:after { animation: none !important; transition: none !important }
 }
+
+/* The race plays behind the title: the words and ticket move to the left and the drawn skater makes room for it. */
+.page-title:has(.running) .lineup { transform: translate(-27vw, 0) scale(.86); flex-direction: column; justify-content: center; gap: 8px }
+.page-title:has(.running) .lineup .skate { display: none }
+.page-title:has(.running) .lineup .bill h1 { font-size: min(9vw, 15dvh) }
+.page-title:has(.running) .lineup :is(input, label, a) { pointer-events: auto }

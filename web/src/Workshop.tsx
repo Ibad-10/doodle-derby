@@ -6,6 +6,7 @@ import { HatchingToy } from './Toy'
 import { Recovery } from './Recovery'
 import { voiceFor, loadClips, type Voice } from './game'
 import { Camp } from './camp/Camp'
+import { VoiceNote } from './VoiceNote'
 import { Coach } from './camp/Coach'
 import { setting } from './camp/replay'
 import { physics } from './engine'
@@ -58,6 +59,7 @@ async function train(
   signal: AbortSignal,
   update: (book: Book, leaving: boolean) => void,
   resume?: Book,
+  legs?: number,
 ) {
   let book: Book = resume ?? { events: [], team: [], id: '', demo: !live }
   let leaving = false
@@ -81,7 +83,7 @@ async function train(
         (await retry(signal, () =>
           request<{ id: string }>(
             api + '/creatures',
-            { riddle_id: course.id, doodle: art.doodle },
+            { riddle_id: course.id, doodle: art.doodle, legs },
             signal,
           ),
         ))
@@ -394,6 +396,9 @@ export function Workshop({ course, art, live, ready, demo }: {
   const [backup, choose] = useState(false)
   const [departing, depart] = useState(false)
   const resume = useRef<Book | undefined>(undefined)
+  const [legs, correct] = useState<number>()
+  const [card, open] = useState<'voice' | 'legs'>()
+  const recording = useRef<Blob | undefined>(undefined)
   useEffect(() => { void loadClips('race') }, [])
   useEffect(() => {
     const ctrl = new AbortController()
@@ -405,7 +410,7 @@ export function Workshop({ course, art, live, ready, demo }: {
       }
     }
     async function start() {
-      if (!backup) return train(course, art, live, ctrl.signal, update, resume.current)
+      if (!backup) return train(course, art, live, ctrl.signal, update, resume.current, legs)
       const team = await fixtures(course.id)
       const me = team[0] = { ...team[0], id: `practice-${Date.now().toString(36)}` }
       update({ id: me.id, team, events: [], demo: true })
@@ -416,7 +421,7 @@ export function Workshop({ course, art, live, ready, demo }: {
       }))
     })
     return () => ctrl.abort()
-  }, [course, art, live, attempt, backup, demo])
+  }, [course, art, live, attempt, backup, demo, legs])
 
   useEffect(() => {
     if (book.team.length !== 4) return
@@ -429,8 +434,13 @@ export function Workshop({ course, art, live, ready, demo }: {
     // Share the bounded clay fetch with the race. Neither it nor the walk gates entry.
     for (const rival of rivals) pollClay(rival)
     pollClay(me, bytes => void addGlb(me.id, new Blob([bytes], { type: 'model/gltf-binary' })))
+  }, [book, course.id])
+  // The race waits only while the player is recording a voice or counting legs.
+  useEffect(() => {
+    if (book.team.length !== 4 || card) return
+    if (recording.current) (book.team[0].call ??= {}).recorded = recording.current
     ready(book)
-  }, [book, course.id, ready])
+  }, [book, card, ready])
 
   const problem = [...book.events].reverse().find(e => e.i <= -2)?.i
   const notice = problem === -2 ? 'Still warming up!' : problem === -4 ? 'Camp is full right now.' :
@@ -443,11 +453,32 @@ export function Workshop({ course, art, live, ready, demo }: {
     choose(false)
     again(n => n + 1)
   }
-  return <Camp key={attempt} id={book.id} art={art} creature={book.team[0]} events={book.events}
+  const count = book.demo ? undefined : legs ?? book.events.find(e => e.type === 'guess')?.data?.legs
+  return <><Camp key={attempt} id={book.id} art={art} creature={book.team[0]} events={book.events}
     courseId={setting(course)} practice={book.demo} ready={leaving} notice={notice}>
     {notice ? <>
       <button onClick={() => { choose(true); again(n => n + 1) }}>Race a ready-made animal</button>
       {problem !== -4 && <button onClick={retryCamp}>{problem === -2 ? 'Keep trying' : 'Try again'}</button>}
     </> : null}
   </Camp>
+  {!notice && !card && <nav className="camp-extras" aria-label="Your animal">
+    <button onClick={() => open('voice')}>Give it a voice</button>
+    {count != null && <button onClick={() => open('legs')}>{count} {count === 1 ? 'leg' : 'legs'}?</button>}
+  </nav>}
+  {card && <div className="camp-card paper">
+    {card === 'voice' ? <VoiceNote keep={clip => { recording.current = clip }} />
+      : <Correction count={count ?? 0} fix={n => { open(undefined); correct(n); set({ events: [], team: [], id: '', demo: false }) }} />}
+    <button onClick={() => open(undefined)}>Done</button>
+  </div>}
+  </>
+}
+
+function Correction({ count, fix }: { count: number; fix: (legs: number) => void }) {
+  const [legs, set] = useState(count)
+  return <div className="correction">
+    <span>{legs} {legs === 1 ? 'leg' : 'legs'}</span>
+    <button aria-label="One fewer leg" disabled={!legs} onClick={() => set(legs - 1)}>-</button>
+    <button aria-label="One more leg" disabled={legs === 8} onClick={() => set(legs + 1)}>+</button>
+    <button disabled={legs === count} onClick={() => fix(legs)}>Fix it</button>
+  </div>
 }

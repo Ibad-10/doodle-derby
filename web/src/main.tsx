@@ -135,6 +135,12 @@ function App() {
   useEffect(() => mute(quiet), [quiet])
   useEffect(() => soundtrack(page), [page, quiet])
   const [showcase, showParade] = useState(false)
+  // The moving race behind the title. The title and its buttons load first.
+  useEffect(() => {
+    if (page !== 'title' || matchMedia('(prefers-reduced-motion:reduce),(max-width:680px),(max-height:400px)').matches) return
+    const t = setTimeout(() => showParade(true), 380)
+    return () => clearTimeout(t)
+  }, [page])
   useEffect(() => {
     if (page === 'draw' || (page === 'party' && room.scene !== 'guess')) preloadTrack()
   }, [page, room])
@@ -216,8 +222,7 @@ function App() {
           </Suspense>
         </Recovery>
       )}
-      {page === 'title' && !shelf && (showcase ?
-        <button className="back-ticket" onClick={() => showParade(false)}>Back to play</button> :
+      {page === 'title' && !shelf && (
         <Title play={play} parade={() => showParade(true)} help={() => explain(true)}
           invite={scene === 'join' ? '' : query.get('room')}
           enter={(scene,name,code) => { setRoom({scene,name,code}); show('party') }}/>)}
