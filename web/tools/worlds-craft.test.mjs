@@ -21,10 +21,15 @@ test('the complete toy library fits in 1.5 MB and has articulated models', async
   assert.ok(files.includes('course.glb'), 'missing course.glb')
   let bytes = 0
   for (const f of files) bytes += (await stat(new URL(f, assets))).size
+  const verge = await readFile(new URL('../ground/verge.glb', assets))
+  bytes += verge.length
   assert.ok(bytes < 1500000, `${bytes} bytes`)
   const data = await readFile(new URL('course.glb', assets))
   library = await (await scene('models')).decode(data.buffer.slice(data.byteOffset, data.byteOffset + data.length))
-  for (const name of ['Wheel', 'Sail', 'Pail', 'Collar', 'Spring', 'Wing', 'Rabbit', 'Bear', 'Frog']) {
+  const additions = await (await scene('models')).decode(verge.buffer.slice(verge.byteOffset, verge.byteOffset + verge.length))
+  assert.deepEqual(Object.keys(additions).filter(name => library[name]).sort(), ['Blade','BladeLow','Boot','BootLow'])
+  Object.assign(library, additions)
+  for (const name of ['Wheel', 'Sail', 'Pail', 'Collar', 'Spring', 'Wing', 'Rabbit', 'Bear', 'Frog', 'Leg', 'Motor', 'Beacon', 'Curl']) {
     assert.ok(library[name]?.attributes.color, name)
   }
   console.log(`${bytes} bytes`)
@@ -128,12 +133,23 @@ test('12 seconds of moving meshes clear scenery and other mechanisms on 20 seeds
   for (const id in COURSES) for (let seed = 1; seed <= 20; seed++) {
     const r = road(mix(id, seed)), snow = id === 'mountain'
     const toys = rig(r, finish, 2, library)
-    const hills = land(r, snow, 2, finish())
+    const hills = land(r, snow, 2, finish(), library)
     const people = spectators(r)
     for (const [j, a] of people.entries()) for (const b of people.slice(j + 1))
       assert.ok(Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y) >= .45 * (a.size + b.size), `seats ${id} ${seed}`)
-    const g = mergeGeometries([edging(r, snow, false), seating(r, snow, 2),
-      ...hills.group.children.slice(2).map(m => m.geometry).filter(g => g.index.count)])
+    // Bake every instance into road space, including those outside the camera.
+    const fixed = [edging(r, snow, false), seating(r, snow, 2)]
+    for (const mesh of hills.group.children) {
+      if (mesh === hills.floor) continue
+      if (!mesh.isInstancedMesh) fixed.push(mesh.geometry)
+      else for (let i = 0; i < mesh.count; i++) {
+        const m = new T.Matrix4()
+        mesh.getMatrixAt(i, m)
+        fixed.push(mesh.geometry.clone().applyMatrix4(m))
+      }
+    }
+    const g = mergeGeometries(fixed.filter(g => g.index.count).map(g =>
+      new T.BufferGeometry().setIndex(g.index).setAttribute('position', g.attributes.position)))
     g.computeBoundingBox()
     const scenery = { g, m: new T.Matrix4(), box: g.boundingBox, name: 'scenery' }
     for (let frame = 0; frame <= 240; frame++) {

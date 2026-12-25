@@ -153,7 +153,8 @@ function mechanism(r: Road, o: Obstacle, poses: Pose[], t: number, put: Put, sti
       case 'boots': {
         put('Boot', i, m, i % 2 ? berry : white)
         const mount = anchor(.245 + (i % 2)*1.6, 3.6-i*2.4, 5.18)
-        put('Spring', -1-i, join(point(m, .245, 0, .55), point(mount)))
+        if (models.Leg) put('Leg', -1-i, m, i % 2 ? berry : white)
+        put('Spring', -1-i, join(point(m, .225, 0, models.Leg ? 1.47 : .55), point(mount)))
         break
       }
       case 'logs':
@@ -179,6 +180,18 @@ function mechanism(r: Road, o: Obstacle, poses: Pose[], t: number, put: Put, sti
         put('Post', -1-i, join(bottom, top))
         put('Collar', -1-i, pin)
         put('Blade', i, m)
+        if (!models.Motor) break
+        put('Motor', -1-i, pin)
+        put('Beacon', -1-i, pin)
+        const stroke = cycle(t - 3.2*i, 6.4)
+        if (still || stroke <= 1.2 || stroke >= 3.1) break
+        const sweep = Math.sin(Math.PI*(stroke-1.2)/1.9)
+        for (let j = 0; j < 5; j++) {
+          const u = cycle(t*2.7 + j*.37, 1)
+          const size = sweep*(.84+.19*Math.sin(u*Math.PI))
+          const curl = shift(.02+u*.23, sign*(1.62-j*.81), .18+u*u*.44)
+          put('Curl', -1-i, m.clone().multiply(curl).scale(new T.Vector3(size,1.39*size,1.32*size)), white)
+        }
         break
       }
       case 'beetle':
@@ -230,6 +243,7 @@ export function rig(r: Road, finish: () => T.MeshPhongMaterial, level: Level, mo
       let batch = batches.get(name)
       if (!batch) {
         const material = finish()
+        if (name === 'Curl') material.emissive.set('#879eb7')
         if (name === 'Sail' || name === 'Shell') {
           const light = material.onBeforeCompile, key = material.customProgramCacheKey()
           material.customProgramCacheKey = () => key + name
@@ -246,7 +260,7 @@ export function rig(r: Road, finish: () => T.MeshPhongMaterial, level: Level, mo
                 }`}`)
           }
         }
-        if (['Glob', 'Dye', 'Drop', 'Crown', 'Pool', 'Jet'].includes(name)) {
+        if (['Glob', 'Dye', 'Drop', 'Crown', 'Pool', 'Jet', 'Blade'].includes(name)) {
           material.specular.set('#afdbef')
           material.shininess = 79
         }
@@ -283,6 +297,10 @@ export function rig(r: Road, finish: () => T.MeshPhongMaterial, level: Level, mo
       if (!root.visible) return
       for (const batch of batches.values()) {
         batch.visible = batch.count > 0
+        if (batch.name === 'Beacon') {
+          batch.material.emissive.set('#ff6506')
+          batch.material.emissiveIntensity = still ? .7 : .28 + 1.9 * Math.max(0, Math.sin(time*8))
+        }
         batch.instanceMatrix.needsUpdate = true
         if (batch.instanceColor) batch.instanceColor.needsUpdate = true
         batch.castShadow = level > 0 && distance < 14 && fade === 1 && batch.name !== 'Drop'

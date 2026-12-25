@@ -2,8 +2,28 @@
 
 The two worlds use the project's track sketches as references. The original
 Blender models in `art/blender/` ship as `web/public/assets/toys/course.glb`.
-The game draws the older shapes below while that file loads. No third-party
-models, textures or skies are bundled with the course.
+The game draws the older shapes below while that file loads.
+
+## Ground sources
+
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/): Poly Haven
+[Aerial Beach 01](https://polyhaven.com/a/aerial_beach_01),
+[Sandstone Cracks](https://polyhaven.com/a/sandstone_cracks) and
+[Snow 02](https://polyhaven.com/a/snow_02), and ambientCG
+[Ice003](https://ambientcg.com/view?id=Ice003). `art/blender/surfaces.py`
+resizes the normals, removes their tilt and packs greyscale detail for
+each pair of surfaces. The colours and road markings are original.
+
+`verge.glb` uses two meshes by YadroGames (credited as Erroratten in
+the downloads), both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+[Cactus | Pack](https://sketchfab.com/3d-models/cactus-pack-588596f1601d48e6ad4cb24b31c3f33c)
+and [Desert | Rock | (FIXED) Pack](https://sketchfab.com/3d-models/desert-rock-fixed-pack-00c4468f1bca48509d7d2bd66b564cbc).
+`ground.py` welds, simplifies, resizes and repaints cactus 2 and rock 10,
+adding spines, a flower and a sandstone band. The cluster, barrel cactus
+and snow pine are original. `winter.py` supplies the new boots, motor,
+blade and snow curl. The original toy file supplies the springs and pivots.
+
+## Course models
 
 | Blender source | Original models |
 | --- | --- |

@@ -145,8 +145,8 @@ def fan(fur, shirt):
     ball(wood,(0,-.252,.45),(.052,.043,.03),5)
 
 
-def export(name):
-    target = public / 'assets/toys' / (name + '.glb')
+def export(name, folder='toys'):
+    target = public / 'assets' / folder / (name + '.glb')
     bpy.ops.export_scene.gltf(filepath=str(target), export_format='GLB', use_selection=True,
                               export_yup=False, export_apply=True, export_materials='NONE',
                               export_vertex_color='ACTIVE', export_animations=False, export_texcoords=False)
@@ -154,12 +154,19 @@ def export(name):
 
 
 bpy.ops.object.select_all(action='DESELECT')
-for low in (False, True):
-    for name in 'cart buckets plough beetle geyser boots zipper lift logs pots boulder snowball rabbit bear frog'.split():
-        spectator = name in ('rabbit', 'bear', 'frog')
-        if low and spectator:
-            continue
-        runpy.run_path(str(here / (name + '.py')), init_globals=globals())
-export('course')
-bpy.ops.object.select_all(action='DESELECT')
-runpy.run_path(str(here / 'runners.py'), init_globals=globals())
+if '--' in sys.argv and sys.argv[sys.argv.index('--')+1] == 'ground':
+    spectator = False
+    for low in (False, True):
+        runpy.run_path(str(here / 'ground.py'), init_globals=globals())
+        runpy.run_path(str(here / 'winter.py'), init_globals=globals())
+    export('verge', 'ground')
+else:
+    for low in (False, True):
+        for name in 'cart buckets plough beetle geyser boots zipper lift logs pots boulder snowball rabbit bear frog'.split():
+            spectator = name in ('rabbit', 'bear', 'frog')
+            if low and spectator:
+                continue
+            runpy.run_path(str(here / (name + '.py')), init_globals=globals())
+    export('course')
+    bpy.ops.object.select_all(action='DESELECT')
+    runpy.run_path(str(here / 'runners.py'), init_globals=globals())

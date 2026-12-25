@@ -2,8 +2,9 @@ import * as T from 'three'
 import { area, type Road } from '../course.js'
 import { Clay, cream, gold, ink, paint, random, red, teal } from './clay'
 import { busy, flagSites } from './place'
+import { surface } from './surface'
 
-const colors = { sand: '#ffbd67', mud: '#ba6945', snow: '#ebf8ff', ice: '#69cef7', grass: '#aad766', jelly: '#ff8d86' }
+const colors = { sand: '#f8bb74', mud: '#b96e4b', snow: '#dceeff', ice: '#469ed7', grass: '#aad766', jelly: '#ff8d86' }
 const runOut = 14
 
 function roadPaint(r: Road) {
@@ -19,12 +20,18 @@ function roadPaint(r: Road) {
     const w = r.width / 2
     c.fillStyle = colors[r.surface(0)]
     c.fillRect(-w, -runOut, r.width, r.length + runOut * 2)
+    const snow = r.course.id === 'mountain'
     for (const { from, to, world } of r.surfaces) {
-      c.fillStyle = colors[world]
-      c.fillRect(-w, from, r.width, to - from + .02)
+      if (world !== 'mud' && world !== 'ice') continue
       c.save()
       c.beginPath()
-      c.rect(-w, from, r.width, to - from)
+      for (const d of [1,-1]) for (let j = 0; j <= 64; j++) {
+        const x = d * w * (j / 32 - 1)
+        c.lineTo(x, (d === 1 ? from : to) + seam(x))
+      }
+      c.closePath()
+      c.fillStyle = colors[world]
+      c.fill()
       c.clip()
       if (world === 'mud') {
         // Shared jittered corners keep the cracks joined.
@@ -40,7 +47,7 @@ function roadPaint(r: Road) {
             for (const [a, b] of [last[j], last[j - 1], row[j - 1]]) c.lineTo(a, b)
             c.closePath()
             c.lineWidth = .024 + rand() * .034
-            c.strokeStyle = '#8d4839'
+            c.strokeStyle = '#79392b70'
             c.stroke()
             c.fillStyle = `rgba(255,197,107,${rand() * .3})`
             c.fill()
@@ -49,19 +56,56 @@ function roadPaint(r: Road) {
         }
       }
       if (world === 'ice') {
-        for (let i = 0; i < 135; i++) {
+        for (let i = 0; i < 65; i++) {
           const x = (rand() - .5) * r.width, y = from + rand() * (to - from + 4) - 4
           c.beginPath()
           c.moveTo(x, y)
           c.lineTo(x + rand() * 2 - 1, y + 1 + rand() * 5)
-          c.strokeStyle = i % 4 ? '#eaffff96' : '#1389ce66'
+          c.strokeStyle = i % 4 ? '#eaffff60' : '#1463af66'
           c.lineWidth = .015 + .045 * rand()
+          c.stroke()
+          for (let j = 0; j < 4; j++) {
+            const a = rand() * .087 + .025
+            c.beginPath()
+            c.arc(x + rand() * .5, y + rand() * .42, a, 0, Math.PI * 2)
+            c.fillStyle = j % 2 ? '#00519059' : '#c4fbff80'
+            c.fill()
+            c.strokeStyle = '#dbffffa1'
+            c.lineWidth = .023
+            c.stroke()
+          }
+        }
+      }
+      for (const y of [from,to]) {
+        c.beginPath()
+        for (let j = 0; j <= 64; j++) {
+          const x = w * (j / 32 - 1)
+          c.lineTo(x, y + seam(x))
+        }
+        for (const width of [1.25,.81,.46,.23]) {
+          c.strokeStyle = colors[r.surface(0)] + '60'
+          c.lineWidth = width
           c.stroke()
         }
       }
       c.restore()
     }
-    for (let i = 0; i < r.length * 28; i++) {
+    // Twin worn grooves, pale ridges and short drifts across the running line.
+    for (const d of [-1,1]) for (const offset of [0,.12]) {
+      c.beginPath()
+      for (let s = -runOut; s <= r.length + runOut; s += .25)
+        c.lineTo(d * (1.82 + offset) + .16 * Math.sin(s*.46) + .28*Math.sin(s*.21), s)
+      c.strokeStyle = offset ? '#ffffeb56' : snow ? '#4674ae3a' : '#9e4b2340'
+      c.lineWidth = offset ? .063 : .145
+      c.stroke()
+    }
+    for (let s = -4; s < r.length; s += 3 + rand()*6) {
+      c.fillStyle = snow ? '#ffffff77' : '#ffe4a961'
+      c.beginPath()
+      c.ellipse(rand() * 8 - 4, s, 1 + rand()*2, .13 + rand()*.21, rand()*.6-.3, 0, 2*Math.PI)
+      c.fill()
+    }
+    for (let i = 0; i < r.length * 13; i++) {
       const s = rand() * (r.length + 20) - 10
       c.fillStyle = i % 3 ? '#ffffff42' : r.surface(s) === 'sand' ? '#be551a42' : '#3772af33'
       c.beginPath()
@@ -69,7 +113,7 @@ function roadPaint(r: Road) {
       c.fill()
     }
     const edge = c.createLinearGradient(-w, 0, w, 0)
-    for (const a of [0, .07, .93, 1]) edge.addColorStop(a, a === 0 || a === 1 ? '#59283570' : '#59283500')
+    for (const a of [0, .12, .88, 1]) edge.addColorStop(a, (snow ? '#4672aa' : '#97431c') + (a === 0 || a === 1 ? '77' : '00'))
     c.fillStyle = edge
     c.fillRect(-w, -runOut, r.width, r.length + runOut * 2)
     for (const o of r.obstacles) {
@@ -148,42 +192,78 @@ function roadPaint(r: Road) {
   })
 }
 
-export function deck(r: Road, snow: boolean, material: T.MeshPhongMaterial, low: boolean) {
+function seam(x: number) {
+  return .18*Math.sin(2*x) + .12*Math.cos(5*x)
+}
+
+export function relief(s: number, side: number) {
+  const drift = Math.max(0, Math.sin(s*1.07 + side*.48)) ** 4
+  const rut = Math.max(0, 1 - Math.abs(Math.abs(side)-1.8))
+  return .019*drift - .013*rut + .011*Math.max(0, Math.abs(side)-4)
+}
+
+export function deckGeometry(r: Road, low: boolean) {
   const w = r.width / 2, end = r.length + runOut
-  const pos: number[] = [], uv: number[] = [], index: number[] = []
-  const column = (end + runOut) / 4, segments = Math.ceil(column * 2)
+  const pos: number[] = [], uv: number[] = [], index: number[] = [], lane: number[] = []
+  const column = (end + runOut) / 4, segments = Math.ceil(column * (low ? 1 : 1.45))
+  const sides = [-w, -1.8, 0, 1.8, w]
+  const patches = r.surfaces.filter(a => a.world === 'ice' || a.world === 'mud')
   for (let j = 0; j < 4; j++) for (let i = 0; i <= segments; i++) {
     const t = i * column / segments
     const s = j * column + t - runOut
-    const k = pos.length / 3
-    for (const side of [-w, w]) {
+    for (const side of sides) {
       const p = r.at(s, side)
-      pos.push(p.x, p.y, p.z)
+      const k = pos.length / 3, n = k + sides.length
+      pos.push(p.x, p.y, p.z + relief(s, side))
+      const a = s - seam(side)
+      lane.push(s, side, patches.some(({from,to}) => a >= from && a < to) ? 1 : 0)
       uv.push((j + .5 + .99 * side / r.width) / 4, 1 - t / column)
+      if (i < segments && side < w) index.push(k, n, k+1, k+1, n, n+1)
     }
-    if (i < segments) index.push(k, k + 2, k + 1, k + 1, k + 2, k + 3)
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('lane', new T.Float32BufferAttribute(lane, 3))
   geo.setIndex(index)
   geo.computeVertexNormals()
+  return geo
+}
+
+export function deck(r: Road, snow: boolean, material: T.MeshPhongMaterial, low: boolean) {
   material.map = roadPaint(r)
-  const road = new T.Mesh(geo, material)
+  const road = new T.Mesh(deckGeometry(r, low), material)
+  surface(road, snow, low)
   road.receiveShadow = true
-  return { road, edges: edging(r, snow, low) }
+  const edges = edging(r, snow, low)
+  const offsets: number[] = edges.userData.offsets
+  function trim(view: number) {
+    const start = Math.max(0, Math.floor((view + runOut - 14)/2))
+    const end = Math.min(offsets.length-1, Math.ceil((view + runOut + 58)/2))
+    if (start < end) edges.setDrawRange(offsets[start], offsets[end] - offsets[start])
+  }
+  return { road, edges, trim }
 }
 
 export function edging(r: Road, snow: boolean, low: boolean) {
   const w = r.width / 2, end = r.length + runOut
   const edges = new Clay(low)
   const accent = snow ? red : teal
+  // Both sides and their flags share one draw, ordered in two-metre slices.
+  const slices = Array.from({ length: Math.ceil((end+runOut)/2) }, () => [] as number[])
   for (const sign of [-1, 1]) {
     // Flush crossings where machinery sweeps over the verge.
     const n = low ? 2 : 4
     for (let s = -runOut; s < end; s += 2) {
       if (busy(r, s + 1, 2)) continue
+      edges.indices = slices[(s+runOut)/2]
       const color = new T.Color(s % 4 ? accent : cream)
+      const bank = new T.Color(snow ? '#edf9ff' : '#ffce8b')
+      if (!busy(r, s+1, 3.7)) {
+        const h = (snow ? .43 : .31) * (.75 + .24*Math.sin(s*1.33+sign))
+        edges.at(r, s+1, sign * (w+.32), -.095)
+        edges.ball(snow ? '#ecf7ff' : '#ffca81', [0,0,0], [1.34,.43,h+.12], undefined, 6)
+      }
       for (const t of [s, s + 1, s + 2]) for (let i = 0; i <= n; i++) {
         const p = r.at(t, sign * w)
         const angle = i * Math.PI / n, a = Math.cos(angle), b = Math.sin(angle)
@@ -191,11 +271,13 @@ export function edging(r: Road, snow: boolean, low: boolean) {
         const k = edges.positions.length / 3
         edges.positions.push(p.x + .175 * dx, p.y + .175 * dy, p.z + .16 * b)
         edges.normals.push(dx, dy, b)
-        edges.colors.push(color.r, color.g, color.b)
+        const tint = i === 0 || i === n ? color.clone().lerp(bank,.28) : color
+        edges.colors.push(tint.r, tint.g, tint.b)
         if (i < n && t < s + 2) edges.indices.push(k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1)
       }
     }
     for (const s of flagSites(r, low)) {
+      edges.indices = slices[Math.floor((s+runOut)/2)]
       edges.at(r, s, sign * (w + .1))
       edges.tube(ink, [0, 0, .78], .046, .04, 1.75, undefined, 6)
       edges.ball(gold, [0, 0, 1.68], [.084, .084, .09], undefined, 4)
@@ -204,5 +286,9 @@ export function edging(r: Road, snow: boolean, low: boolean) {
         edges.box(cream, [-.034, sign * .31 + d * .105, 1.29], [.025, .31, .08], 0, [-d * .65, 0, 0])
     }
   }
-  return edges.geometry()
+  edges.indices = slices.flat()
+  const geo = edges.geometry(), offsets = [0]
+  for (const slice of slices) offsets.push(offsets.at(-1)! + slice.length)
+  geo.userData.offsets = offsets
+  return geo
 }

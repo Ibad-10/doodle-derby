@@ -6,8 +6,11 @@ import { build, createServer } from 'vite'
 
 // Exercise the same scene and scale models as the tour, with a deterministic clock.
 const stage = process.argv[2] ?? 'craft'
-assert.ok(['before', 'draft', 'after', 'craft', 'proof', 'budget'].includes(stage))
-await mkdir('tools/photos', { recursive: true })
+assert.ok(['before', 'draft', 'after', 'craft', 'proof', 'budget', 'ground-before', 'ground-draft', 'ground-after'].includes(stage))
+const ground = stage.startsWith('ground-')
+const folder = ground ? '../agents/ground/shots' : process.env.WORLDS_PHOTOS || 'tools/photos'
+const prefix = ground ? stage : `toys-${stage}`
+await mkdir(folder, { recursive: true })
 if (stage === 'after' || stage === 'craft') {
   const bundle = await build({ envDir: false, logLevel: 'error', build: {
     write: false, lib: { entry: 'src/course/scene/index.tsx', formats: ['es'] },
@@ -35,7 +38,7 @@ try {
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   await page.exposeFunction('save', async (name, url) => {
-    await writeFile(`tools/photos/toys-${stage}-${name}.jpg`, Buffer.from(url.split(',')[1], 'base64'))
+    await writeFile(`${folder}/${prefix}-${name}.jpg`, Buffer.from(url.split(',')[1], 'base64'))
   })
   await page.goto(server.resolvedUrls.local[0] + 'worlds.html')
   const results = await page.evaluate(async stage => {
@@ -43,7 +46,7 @@ try {
     const { pack, runnersReady, splash } = await import('/src/worlds.tsx')
     const { toysReady } = await import('/src/course/scene/models.ts')
     const [models, skins] = await Promise.all([toysReady, runnersReady])
-    if (!models || !skins) throw Error('A GLB failed to load')
+    if (!models?.Shale || !skins) throw Error('A GLB failed to load')
     const { road, COURSES, STARTS } = await import('/src/course/course.js')
     const { mix } = await import('/src/course/mix.js')
     const { follow } = await import('/src/course/scene/follow.ts')
@@ -91,7 +94,42 @@ try {
         gl.render(scene, camera)
         return gl.info.render
       }
-      return { draw, end() { dispose(course.root); dispose(bodies) } }
+      return { draw, get ready() { return course.ready }, end() { dispose(course.root); dispose(bodies) } }
+    }
+    if (stage.startsWith('ground-')) {
+      for (const id of ['desert', 'mountain']) {
+        const snow = id === 'mountain'
+        const r = road({ ...COURSES[id], start: 0,
+          sections: [[31,0,0,snow ? 'snow' : 'sand'], [12,0,0,snow ? 'ice' : 'mud'], [42,0,0,snow ? 'snow' : 'sand']],
+          obstacles: snow ? [{ kind: 'boots', s: 51 }, { kind: 'plough', s: 69 }] : [] })
+        const tour = setup(road(COURSES[id]), 2, false), detail = setup(r, 2, true)
+        for (const view of [tour, detail]) view.draw(0, 0, 390, 844)
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        if (!(await Promise.all([tour.ready, detail.ready])).every(Boolean)) throw Error('Missing ground texture')
+        sheet.width = 1670
+        sheet.height = 1564
+        for (let i = 1; i <= 16; i++) tour.draw(i * .5, i / 5, 390, 844)
+        tile(0,0,390,844,'390 x 844')
+        tour.draw(8, 3.2, 844, 390)
+        tile(390,0,844,390,'844 x 390')
+        tour.draw(snow ? 54 : 48, 21, 1280, 720)
+        tile(390,390,806,454,'1280 x 720')
+        detail.draw(25, 4, 864, 844, { s:31, side:0, back:4.8, up:3, aim:0, angle:.33, fov:54 })
+        tile(1234,0,436,426,'transition')
+        detail.draw(10, 4, 948, 836, { s:13, side:7.8, back:6.5, up:2.6, aim:1.3, angle:.6, fov:48 })
+        tile(1196,426,474,418,'verge')
+        for (const [i, [s,t,label]] of (snow ? [[51,.96,'stamp'],[51,0,'raised'],[69,2.16,'sweep'],[69,3.46,'return']] :
+          [[9,1,'sand'],[22,1,'plants'],[36,1,'mud'],[56,1,'canyon']]).entries()) {
+          detail.draw(s-5,t,1044,450,{ s, side:snow ? 2.4 : i%2 ? -7.8 : 0, up:snow ? 2.7 : 2.2,
+            back:snow ? 6.5 : 5, aim:snow ? (i===0 ? 1.6 : i===2 ? .9 : 3) : i%2 ? 1.3 : 0, angle:.54, fov:39 })
+          tile(i%2*835,844+Math.floor(i/2)*360,835,360,label)
+        }
+        await window.save(id, sheet.toDataURL('image/jpeg', .96))
+        tour.end()
+        detail.end()
+      }
+      gl.dispose()
+      return []
     }
     const before = stage === 'before'
     const times = {
@@ -158,7 +196,10 @@ try {
       for (const seed of id === 'desert' ? [16479, 29842, 71883] : [20471, 125, 8997]) {
         const r = road(mix(id, seed))
         for (const level of [2, 0]) {
-          const { draw, end } = setup(r, level, false)
+          const ride = setup(r, level, false)
+          const { draw, end } = ride
+          draw(0, 0, 390, 844)
+          if (!await ride.ready) throw Error(`Ground did not load: ${id} level ${level}`)
           let triangles = 0, calls = 0, peak = 0
           for (const [width, height] of [[390, 844], [844, 390], [1280, 720]]) {
             for (let s = 0; s <= r.length + 5; s += ['draft','proof'].includes(stage) ? 4 : 1) {
@@ -191,7 +232,7 @@ try {
     return results
   }, stage)
   for (const r of results) console.log(`${r.id} ${r.seed} ${r.level ? 'high' : 'low'}: ${r.triangles} tris / ${r.calls} draws (peak ${r.peak} m)`)
-  if (!['before', 'proof', 'budget'].includes(stage)) {
+  if (!stage.startsWith('ground-') && !['before', 'proof', 'budget'].includes(stage)) {
     await page.goto(server.resolvedUrls.local[0] + 'worlds.html?tour')
     await page.waitForSelector('canvas[data-frame]')
     for (const [width, height] of [[390, 844], [844, 390], [1280, 720]]) {
@@ -207,7 +248,7 @@ try {
         const b = el.getBoundingClientRect()
         return b.height >= 44 && b.width >= 44 && b.left >= 0 && b.right <= innerWidth
       })))
-      await page.screenshot({ path: `tools/photos/toys-${stage}-${width}.jpg`, quality: 94 })
+      await page.screenshot({ path: `${folder}/${prefix}-${width}.jpg`, quality: 94 })
     }
     console.log('Tour: New course, seed, step, Ride, Stop and touch targets OK at all three sizes')
     await page.emulateMedia({ reducedMotion: 'reduce' })
