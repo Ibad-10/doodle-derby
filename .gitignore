@@ -26,3 +26,4 @@ skin/test-*.json
 video/
 agents/*/devin.log
 lab/**/devin.log
+lab/phone/dist/

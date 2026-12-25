@@ -6,16 +6,18 @@ import type { RoomClient } from '../room'
 export function makeLink(client: RoomClient) {
   const { room, you } = client.getSnapshot(), players = room!.players
   const me = players.findIndex(p => p.id === you), late = client.raceTime() > 0.3
-  let asked: number | undefined, given = false
+  let asked: number | undefined, waited = 0, given = false
   /** The host's phone looks after my animal while I am away. Once I know that, I let go of the old one, see where it is now, and take it back.
    *  A page that hung, for instance while it built the track, has only old news at first: it waits a moment for fresh news. */
   function mine() {
-    if (!client.getSnapshot().taken.includes(you!)) { given = false; asked = undefined; return true }
+    if (!client.getSnapshot().taken.includes(you!)) { given = false; asked = undefined; waited = 0; return true }
     if (!client.informed) return false
     if (given) return true
     const now = client.raceTime(), news = client.latest(me)
     if (asked === undefined) { asked = now; return false }
-    return given = (!!news && now - news.time < 0.5) || now - asked > 1.5
+    waited += Math.min(now - asked, 0.25) // a picture that took seconds is no time in which news could be read
+    asked = now
+    return given = (!!news && now - news.time < 0.5) || waited > 1.5
   }
   const net: Net = {
     late,

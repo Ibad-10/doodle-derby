@@ -381,7 +381,7 @@ try {
       await ann.p.waitForTimeout(5200)
       await Promise.all(all.map(async (x) => { await x.shot('podium'); await x.fits('podium') }))
       for (const x of all) await x.p.getByRole('button', { name: /^Vote for/ }).first().click()
-      await ann.until(() => window.room.awards.some((a) => a.kind === 'votes'), 'the votes')
+      await Promise.all(all.map((x) => x.until(() => window.room.awards.some((a) => a.kind === 'votes'), 'the votes')))
       await same(all, round)
     }
     const host = all[(await Promise.all(all.map((x) => x.p.evaluate(() => room.host === you)))).indexOf(true)]

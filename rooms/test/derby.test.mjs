@@ -312,6 +312,7 @@ test('a reload on a phone that hangs while it builds the track: its animal does 
     run(w, [ann], 6) // nothing gets through while the track is built
     again.open()
     again.picture()
+    run(w, [ann], 3) // and it hangs once more, on its first picture
     run(w, now, 0.1) // a few pictures come before the letters are read
     const reached = ann.racers[ann.index(me)].s
     again.client.ws.wake()
