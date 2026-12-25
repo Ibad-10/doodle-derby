@@ -15,10 +15,10 @@
 
 /* Lobby: the two games as pictures */
 .r-games { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0 6px }
-.g-stage .r-games button { flex-direction: column; padding: 0 0 10px; overflow: hidden; border-radius: 20px; font-size: clamp(18px, 5.2vw, 25px); line-height: 1.1; gap: 8px; box-shadow: inset 0 0 0 3px #ffffff80, 0 6px #bf701c, 0 11px 14px #11264630; background: var(--gold) }
+.g-stage .r-games button { display: grid; grid-template-rows: auto 1fr; grid-template-columns: 100%; padding: 0 0 10px; overflow: hidden; border-radius: 20px; font-size: clamp(18px, 4.6vw, 25px); line-height: 1.1; gap: 8px; box-shadow: inset 0 0 0 3px #ffffff80, 0 6px #bf701c, 0 11px 14px #11264630; background: var(--gold) }
 .r-games span { position: relative; display: block; width: 100%; height: clamp(84px, 17cqh, 132px); overflow: hidden }
 .r-games .r-run { background: linear-gradient(#5cc3cf, #ffeeae 58%, #eba85b 58% 63%, #f6c98a 63%) }
-.r-games .r-run i { position: absolute; left: 50%; bottom: 7%; height: 92%; aspect-ratio: 1; margin-left: -23%; background-size: 400% 400%; animation: r-gallop .5s steps(1) infinite; filter: drop-shadow(0 4px 2px #5b32244d) }
+.r-games .r-run i { position: absolute; left: 50%; bottom: 7%; height: 92%; aspect-ratio: 1; translate: -50% 0; background-size: 400% 400%; animation: r-gallop .5s steps(1) infinite; filter: drop-shadow(0 4px 2px #5b32244d) }
 @keyframes r-gallop { 0% { background-position: 0 66.7% } 25% { background-position: 33.3% 66.7% } 50% { background-position: 66.7% 66.7% } 75% { background-position: 100% 66.7% } }
 .r-games .r-guess-it { background: #64c7ff }
 .g-stage .r-games svg { position: absolute; inset: 6% 0 0; width: 100%; height: 100% }

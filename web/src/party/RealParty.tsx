@@ -114,7 +114,7 @@ function Lobby({ client, feed, react, home }: {
         const p = players[i]
         return <li key={i} data-empty={!p || undefined} data-away={p && !p.connected || undefined}>
           {p ? <Face seat={i}/> : <i aria-hidden="true">?</i>}
-          <b>{p ? p.id === you ? 'You' : p.name : 'Free'}</b>
+          <b title={p?.name}>{p ? p.id === you ? 'You' : p.name : 'Free'}</b>
           {p?.id === host && <small>Host</small>}
           {last && 'emoji' in last && last.player === p?.id && <output key={feed.length}>{last.emoji}</output>}
         </li>

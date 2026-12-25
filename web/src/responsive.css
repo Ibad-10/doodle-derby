@@ -16,8 +16,8 @@ body:has(.race) {
 .stage .home-button{position:fixed;top:max(5px,env(safe-area-inset-top));left:max(5px,env(safe-area-inset-left));padding:0;z-index:14;width:44px;height:44px;background:none;box-shadow:0 3px 6px #10334152;border-radius:12px}
 .home-button img{display:block;width:100%}
 .stage:not(.page-title) .demo{left:55px}
-.stage.page-race .demo{left:8px;top:calc(50% + 44px);font-size:13px;pointer-events:none}
-.stage.page-workshop .demo,.stage.page-saved .demo,.stage.page-results .demo{top:48px;left:2px;font-size:11px;writing-mode:vertical-lr;pointer-events:none}
+.stage.page-race .demo{left:8px;top:calc(50% + 44px);font-size:14px;pointer-events:none}
+.stage.page-workshop .demo,.stage.page-saved .demo,.stage.page-results .demo{top:56px;left:2px;font-size:14px;writing-mode:vertical-lr;pointer-events:none}
 .page-race .race .standings{top:58px}
 .page-workshop .notebook header,.page-saved .notebook header,.page-recovery .notebook header{padding-left:26px}
 @media(pointer:coarse){
@@ -763,7 +763,7 @@ body:has(.race) {
   .stage:not(.page-title):not(:has(.race)) .demo {
     writing-mode: vertical-lr;
     left: 4px;
-    font-size: 12px;
+    font-size: 14px;
   }
   .stage:not(.page-title) > .paper {
     width: min(100vw - 115px, 970px);

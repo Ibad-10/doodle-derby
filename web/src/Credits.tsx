@@ -11,12 +11,14 @@ export function Credits({ onBack }: { onBack: () => void }) {
   useEffect(() => { back.current?.focus() }, [])
   return <main className="game-credits">
     <article>
-      <button ref={back} onClick={onBack}>Back</button>
-      <h1>Credits</h1>
-      <p>{title}</p>
+      <header>
+        <button ref={back} onClick={onBack}>Back</button>
+        <h1>Credits</h1>
+        <p>{title}</p>
+      </header>
       <h2>Doodles</h2>
-      <p>Players drew the originals for Google&rsquo;s <a href="https://github.com/googlecreativelab/quickdraw-dataset">Quick, Draw!</a> dataset.
-        We selected, resized and replayed the strokes, and grouped the drawings by difficulty. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+      <p>Players drew these for Google&rsquo;s <a href="https://github.com/googlecreativelab/quickdraw-dataset">Quick, Draw!</a>
+        {' '} We resized and replayed their strokes and grouped the drawings by difficulty. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
       <h2>Clay and scenery</h2>
       <p>Clay pictures: <a href="https://huggingface.co/black-forest-labs/FLUX.2-klein-4B">FLUX.2 klein 4B</a> (Apache 2.0).
         Models: <a href="https://github.com/Stability-AI/stable-fast-3d">Stable Fast 3D</a> (Stability AI Community License)

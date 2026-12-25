@@ -44,10 +44,10 @@ async function cast() {
   }))
 }
 
-export async function loadReplay(weak:boolean) {
+export async function loadReplay(count:number) {
   const [models,sand,snow] = await Promise.all([cast(),unpack(desert),unpack(mountain)])
   const reels:Record<'desert'|'mountain',Clip[]> = {desert:await sand.json(),mountain:await snow.json()}
-  const runners = (weak?[0,1]:[0,1,2,3,0]).map((id,i)=>{
+  const runners = [0,1,2,3,0].slice(0,count).map((id,i)=>{
     const {name,geometry,map,inverse} = models[id]
     const root = new T.Group()
     root.name=i===4?'Rose penguin':name

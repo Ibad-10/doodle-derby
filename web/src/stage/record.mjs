@@ -13,7 +13,7 @@ try {
   const page = await browser.newPage()
   await page.route('**/blank', r=>r.fulfill({contentType:'text/html',body:'<!doctype html>'}))
   await page.goto(server.resolvedUrls.local[0]+'blank')
-  const { sheets, rig, times } = await page.evaluate(async () => {
+  const { sheets, rig, times } = await page.evaluate(async only => {
     const { Racer } = await import('/src/sim.js')
     const { physics } = await import('/src/engine.ts')
     const { makeClaySkin } = await import('/src/clay-skin.js')
@@ -23,6 +23,7 @@ try {
     const team = await (await fetch('/fixtures/rivals-lake.json')).json()
     let rig
     for (const c of team) {
+      if (only && c.name.toLowerCase()!==only) continue
       const r = new Racer(await physics,c)
       const skin = makeClaySkin((await new GLTFLoader().loadAsync(c.skin_url)).scene,r,{guess:c.name})
       const sheet = document.createElement('canvas'), size = 352
@@ -50,13 +51,13 @@ try {
     }
     camera.dispose()
     return {sheets, rig, times}
-  })
+  },process.argv[2])
   for (const [name,data] of Object.entries(sheets)) {
     const bytes=Buffer.from(data,'base64')
     await writeFile(new URL(name+'.webp',import.meta.url),bytes)
     console.log(name,bytes.length,times[name[0].toUpperCase()+name.slice(1)])
   }
-  await writeFile(new URL('stride.json',import.meta.url),JSON.stringify(rig,(_,v)=>typeof v==='number'?+v.toFixed(5):v))
+  if (rig) await writeFile(new URL('stride.json',import.meta.url),JSON.stringify(rig,(_,v)=>typeof v==='number'?+v.toFixed(5):v))
 } finally {
   await browser?.close()
   await server.close()

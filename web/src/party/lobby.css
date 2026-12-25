@@ -4,8 +4,11 @@
   display: grid; place-items: center; flex: 0 1 1.25em; min-width: 0; height: 1.35em; border-radius: 14px;
   background: white; color: var(--ink); box-shadow: 0 4px #d5af79;
 }
-.r-lobby p { margin: 0 }
-.r-lobby p[role=status] { min-height: 1.25em }
+.g-menu .r-lobby p { margin: 0 }
+.r-lobby p[role=status] { min-height: 1.25em; color: var(--good) }
+.g-stage .r-lobby > button { background: var(--good); color: white; box-shadow: 0 4px #123d53 }
+.g-stage .r-lobby > .g-actions:last-child button { font-size: 17px; box-shadow: none; text-decoration: underline; text-underline-offset: 4px }
+.g-menu .r-lobby { animation: r-rise .32s ease-out }
 .r-lobby ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 0; margin: 4px 0 12px; list-style: none }
 .r-lobby li { position: relative; display: grid; justify-items: center; align-content: start; min-width: 0; font-size: 15px }
 .r-lobby li svg, .r-lobby li > i { width: min(100%, 62px); aspect-ratio: 1; height: auto }

@@ -168,6 +168,13 @@ export default function Party({ scene, name, code, home, play, retry }: Props) {
   const standalone = scene === 'guess'
   const sendMessage = (m: ToRoom) => set(prev => send(prev, m))
   const client: Client = { ...s, now: Date.now, send: sendMessage }
+  // The preview retains the last heat. The cup, like the live room, uses match totals.
+  if (room.phase==='champion') {
+    const results = room.players.filter(p=>!p.bot).sort((a,b)=>b.points-a.points).map((p,i)=>({
+      player:p.id, place:i+1, points:p.points, time:null, falls:0,
+    }))
+    client.room = {...room,results}
+  }
   // The real client supplies snapshots and its server-adjusted clock instead of these scripted beats.
   useEffect(() => {
     if (notice) return

@@ -48,25 +48,30 @@ function Photos({team,save}:{team:Creature[];save:(i:number,p:Portrait)=>void}) 
     set(lens)
     return ()=>lens.dispose()
   },[])
-  return camera && models?.map((model,i)=><Photo key={i} camera={camera} c={team[i]} model={model} save={p=>save(i,p)}/>)
+  return camera && models?.map((model,i)=><Recovery key={i} fallback={null}>
+    <Photo camera={camera} c={team[i]} model={model} save={p=>save(i,p)}/>
+  </Recovery>)
 }
 
 type Choice = { name:string; action:()=>void } | { name:string; content:ReactNode }
 type Props = {
   team:Creature[]; order:number[]; mine:number; world:'desert'|'mountain'; seed?:number
   headline:ReactNode; time?:number|null; dnf?:boolean; line?:string; tip?:string; spotlight?:number
-  labels?:string[]; points?:number[]; missed?:boolean[]; choices:Choice[]; initial?:string
+  labels?:string[]; points?:number[]; missed?:boolean[]; champion?:boolean; choices:Choice[]; initial?:string
   again?:()=>void; mainLabel?:string; home?:()=>void; room?:()=>void
 }
 
-export function Podium({team,order,mine,world,seed,headline,time,dnf,line,tip,spotlight,
-  labels,points,missed,choices,initial,again,mainLabel,home,room}:Props) {
+export function Podium({team,order,mine,world,seed,headline,time,dnf:missedRace,line,tip,spotlight,
+  labels,points,missed,champion,choices,initial,again,mainLabel,home,room}:Props) {
   const still = useStill()
   const [photos,set] = useState<Portrait[]>([])
   const [second,pair] = useState(false)
   const [panel,open] = useState(initial)
   const burst = useRef<HTMLCanvasElement>(null!)
   const rank = order.indexOf(mine)
+  // The scripted preview omits the clock for cup totals; a missed heat has a null clock.
+  const standings = champion ?? (points && time===undefined && rank>=0)
+  const dnf = !standings && missedRace
   const medal = !dnf && rank>=0 && rank<3
   const ready = !!photos[order[0]]
   useEffect(()=>{
@@ -95,7 +100,9 @@ export function Podium({team,order,mine,world,seed,headline,time,dnf,line,tip,sp
       {places(order.length).map(place=>{
         const i=order[place], c=team[i], photo=photos[i]
         const name=i===mine?'You':labels?.[i]??c.name
+        const reaction=place===0?'leap':place===order.length-1?'sulk':'watch'
         return <div key={i} className={`standee step${place} ${spotlight===place?'singing':''}`} data-triangles={photo?.triangles}
+          data-reaction={reaction}
           data-material={photo?.clay?'clay':'ink'}>
           <div className="partners">
             <div className="keepsake"><img src={c.doodle} alt={`Drawing by ${name}`}/></div>
@@ -103,9 +110,9 @@ export function Podium({team,order,mine,world,seed,headline,time,dnf,line,tip,sp
               style={{'--ratio':Math.min(1.24,Math.max(1,photo?.aspect??1))} as React.CSSProperties}/>
           </div>
           <div className="plinth">
-            <strong>{missed?.[place] || (i===mine&&dnf)?'DNF':placeName(place)}</strong>
+            <strong>{(!standings && missed?.[place]) || (i===mine&&dnf)?'DNF':placeName(place)}</strong>
             <span title={labels?.[i]??name}><Badge seat={i}/><b>{name}</b></span>
-            {points&&<small>+{points[place]}</small>}
+            {points&&<small>{standings?'':'+'}{points[place]}</small>}
           </div>
         </div>
       })}
