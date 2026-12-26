@@ -63,12 +63,12 @@ def spend(kind):
     return coach.claim(store, f"count:{kind}:{time.strftime('%Y%m%d')}", DAILY[kind])
 
 
-def start_sculpture(cid, png, plan, notes, colors):
+def start_sculpture(cid, png, seen, colors):
     """Doodle to clay GLB on a GPU (skin/app.py). A bonus: any failure just means the drawing itself races."""
     if not spend("skin"):
         return None
     try:
-        call = modal.Function.from_name("doodle-derby-skin", "make_skin").spawn(png, plan, notes, colors)
+        call = modal.Function.from_name("doodle-derby-skin", "make_skin").spawn(png, {**seen["plan"], "view": seen.get("view"), "parts": seen.get("parts", ""), "sure": seen["guesses"][0]["confidence"]}, seen["notes"], colors)
         store[f"{cid}:skin"] = {"state": "making"}
         return call
     except Exception as e:
@@ -109,7 +109,7 @@ def coach_run(cid, png, colors, riddle, legs=None, cutout=None):
     creature = None
     try:
         try:
-            seen = coach.read_doodle(cutout or png)
+            seen = coach.read_doodle(cutout or png, legs)
         except Exception as e:
             emit("error", f"The drawing reader did not answer ({type(e).__name__}). Guessing a four-legged body.")
             seen = {"guesses": [{"name": "mystery beast", "confidence": 0.0}], "notes": "", "roasts": [], "plan": clean_plan({})}
@@ -120,7 +120,7 @@ def coach_run(cid, png, colors, riddle, legs=None, cutout=None):
         emit("guess", f"Is it... {top}?", data={"guesses": seen["guesses"], "legs": plan["legs"], "notes": seen["notes"]})
         for r in seen["roasts"][:2]:
             emit("roast", r)
-        clay = start_sculpture(cid, cutout or png, plan, seen["notes"], colors)
+        clay = start_sculpture(cid, cutout or png, seen, colors)
         if clay:
             emit("modal_job", "Sculpt the doodle in clay on a GPU", job={"key": "sculpture", "style": "sculpt", "world": "clay", "call_id": clay.object_id})
 

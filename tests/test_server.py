@@ -212,3 +212,42 @@ def test_a_crash_while_launching_cancels_the_jobs_already_running():
     with pytest.raises(ConnectionError):
         coach.run(sim.clean_plan({}), ["sand", "ice"], launch, lambda *a, **k: None, planner=coach.plan_by_rules)
     assert len(stopped) == 2
+
+
+def paper(name):
+    from pathlib import Path
+    im = Image.open(Path(__file__).parent / "data" / name).convert("RGBA")
+    return Image.alpha_composite(Image.new("RGBA", im.size, "white"), im).convert("RGB")
+
+
+@pytest.mark.parametrize("name, facts", [("two-legs-and-arms.png", (2, True)), ("dog.png", (4, False)), ("reindeer-in-snow.png", (4, False)), ("idea-spider.png", (0, True))])
+def test_legs_are_measured_on_the_paper(name, facts):
+    """A real drawing on two legs, with arms, was called an elephant and given four. 0: the ruler cannot tell, the model decides."""
+    assert coach.measure(coach.only_creature(paper(name))) == facts
+
+
+def test_the_ruler_and_the_artist_beat_the_model(monkeypatch):
+    asked = []
+    answer = {"guesses": [{"name": "elephant", "confidence": 0.8}], "legs": 4}
+    monkeypatch.setattr(coach, "ask", lambda m, **k: asked.append(m[1]["content"][0]["text"]) or answer)
+    blue = coach.as_png(paper("two-legs-and-arms.png"))
+    seen = coach.read_doodle(blue)
+    assert (seen["plan"]["legs"], seen["view"]) == (2, "front") and "facing us" in asked[0]
+    assert coach.read_doodle(blue, legs=3)["plan"]["legs"] == 3 and "exactly 3 legs" in asked[1]
+    answer["object"] = True  # a car shows two of its four wheels
+    assert coach.read_doodle(blue)["plan"]["legs"] == 4
+    answer["legs"] = 2  # a bicycle is still made from the side
+    assert coach.read_doodle(blue)["view"] == "side"
+    answer.update(object=False, legs=0)
+    assert coach.read_doodle(blue)["plan"]["legs"] == 0
+    for odd in ("4", None, "four"):
+        answer["legs"] = odd
+        assert coach.read_doodle(blue)["plan"]["legs"] == 2, odd
+
+
+def test_odd_papers_can_be_measured():
+    for box in ((9, 9, 9, 9), (0, 200, 511, 201), (200, 0, 201, 511), (0, 0, 511, 511)):
+        im = Image.new("RGB", (512, 512), "white")
+        ImageDraw.Draw(im).rectangle(box, "black")
+        assert coach.measure(im)[0] < 3, box
+    assert coach.measure(Image.new("RGB", (512, 512), "white")) == (0, False)

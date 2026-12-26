@@ -171,6 +171,11 @@ def _has(text, words):
     return any(re.search(rf"\b{re.escape(w)}s?\b", text) for w in words)
 
 
+def faces_us(plan):
+    """Drawn from the front on one or two legs, like a person or a robot. Four-legged animals are always made in profile."""
+    return plan.get("view") == "front" and 1 <= int(plan.get("legs", 0) or 0) <= 2
+
+
 def build_prompt(plan, notes, colors):
     legs = max(0, int(plan.get("legs", 0) or 0))
     name = str(plan.get("name") or "creature")[:40]
@@ -184,6 +189,8 @@ def build_prompt(plan, notes, colors):
                    "along the ground from head to tail, not coiled, with only the head slightly raised.")
     elif legs == 0:
         leg_txt = "It has NO legs, NO feet and NO stand or pedestal; its own body rests directly on the ground."
+    elif legs == 2:
+        leg_txt = "It stands upright on exactly 2 legs" + (", one left and one right" if faces_us(plan) else "") + ". It has only those 2 legs, never 4."
     elif legs % 2 == 0:
         leg_txt = f"It has exactly {legs} legs ({legs // 2} on each side), every leg separate and clearly visible, and no other legs."
     else:
@@ -192,15 +199,20 @@ def build_prompt(plan, notes, colors):
     col_txt = ("Colour each part as in the doodle: keep every colour exactly where the child put it"
                + (f" (the colours are {', '.join(names[:-1]) + ' and ' + names[-1] if len(names) > 1 else names[0]})" if names else "")
                + ", and do not add any other colour.")
-    notes = " ".join(str(notes or "").split())[:200]
+    notes = " ".join(str(plan.get("parts") or notes or "").split())[:260]
+    # A name pulls in the whole animal: "elephant" gave a two-legged doodle with arms four legs and a trunk. So only a sure name on a side view is used.
+    front = faces_us(plan)
+    if front or float(plan.get("sure", 1) or 0) < 0.6:
+        name = "made-up creature"
     return " ".join(p for p in [
         f"Turn this child's doodle of a {name} into a real 3D soft clay toy figure, fully volumetric and solid (not flat, not a line drawing).",
-        "Keep the doodle's own shape and funny proportions exactly (sizes of head, body, neck, legs and tail as drawn), "
+        f"Keep the doodle's own shape and funny proportions exactly (sizes of head, body, {'arms and legs' if front else 'neck, legs and tail'} as drawn), "
         "even if they look wrong; do not make it realistic. The child must recognise their own drawing.",
         leg_txt,
         col_txt,
         "Make only the creature itself: add nothing that is not in the doodle, no extra wheels, hats, snow, stars, ground or base.",
         notes and f"Notes about the creature (leave out anything in them that is not part of its body): {notes}.",
+        "Seen exactly from the front, facing the camera, in the same pose and outline as the doodle, arms and all, the whole body in frame, standing on the ground." if front else
         "Seen exactly from the side, a profile view: it faces the right edge of the picture, the whole body in frame, standing on the ground.",
         f"Plain {'light blue' if is_pale(colors) else 'white'} background, soft even studio light, nothing else in the picture.",
     ] if p)
@@ -319,12 +331,15 @@ def smooth_clay(mesh, passes=2):
     mesh.vertices = np.asarray(welded.vertices)[inv]
 
 
-def face_plus_x(mesh):
+def face_plus_x(mesh, front=False):
     """Turn the mesh so its face looks along +x. SF3D keeps the picture's axes: image-right is -x (camera on -z), and the
     prompt draws the body in profile facing right, so the face is -x. An elongated body may sit a little turned (a 3/4
     picture), so its long axis refines that within 50 degrees; round or upright bodies keep the rule. Returns degrees."""
     import trimesh
 
+    if front:  # it looks at the camera, along -z
+        mesh.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [0, 1, 0]))
+        return -90.0
     v = np.asarray(mesh.vertices)
     x, z = v[:, 0] - v[:, 0].mean(), v[:, 2] - v[:, 2].mean()
     c = np.cov(np.stack([x, z]))
@@ -453,7 +468,7 @@ def _run(doodle, plan, notes, colors, seconds, checks):
 
     t0 = time.time()
     smooth_clay(mesh)
-    checks["facing_deg"] = face_plus_x(mesh)
+    checks["facing_deg"] = face_plus_x(mesh, faces_us(plan or {}))
     glb = mark_glb(to_glb(mesh))
     seconds["export"] = round(time.time() - t0, 2)
     checks["glb_bytes"] = len(glb)
