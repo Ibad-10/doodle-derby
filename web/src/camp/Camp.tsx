@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useModels, type Model } from '../Toy'
-import { useClay } from '../Sculpture'
+import { clayLost, useClay } from '../Sculpture'
 import { Recovery } from '../Recovery'
 import { physics } from '../engine'
 import { sound, type Creature } from '../game'
 import type { Art } from '../Draw'
 import type { Entry } from '../Workshop'
+import type { Chat } from './chat'
 import { Coach } from './Coach'
 import { rehearsal, replay } from './replay'
 import { toy } from './stage.js'
@@ -22,7 +23,9 @@ type Props = {
   ready?: boolean
   practice?: boolean
   notice?: string
-  chat?: string
+  chat?: Chat
+  trained?: () => void // the player has seen it train
+  skip?: () => void // race without waiting for the clay
   children?: ReactNode
 }
 type Binding = { model: Model; clay: ReturnType<typeof useClay>; mj: Awaited<typeof physics> }
@@ -44,6 +47,8 @@ function Animal(props: AnimalProps) {
   return model ? <Bind {...props} model={model} /> : null
 }
 
+// A cold sculptor needs up to 85 s. After this long with everything else done, the drawing trains as it is.
+const patience = 45
 const lines = {
   wake: 'Rise and shine!', run: 'Look at you go!', flop: 'Steady... whoops!',
   walk: 'To the start line!', line: 'Ready to race!',
@@ -54,8 +59,9 @@ export function Camp(props: Props) {
 }
 
 function Session(props: Props) {
-  const { id, art, events, courseId, creature, compact, ready, notice, chat, children } = props
+  const { id, art, events, courseId, creature, compact, ready, notice, chat, skip, children } = props
   const guess = events.find(e => e.type === 'guess')?.data
+  const talk = chat?.step ?? 'done'
   const legs = guess?.legs, name = guess?.guesses?.[0]?.name ?? ''
   const desert = courseId !== 'mountain' && courseId !== 'snow'
   const stage = useRef<HTMLCanvasElement>(null!), scenery = useRef<HTMLCanvasElement>(null!)
@@ -66,6 +72,8 @@ function Session(props: Props) {
   const [line, say] = useState(lines.wake)
   const [skin, show] = useState('paper')
   const [finished, finish] = useState(false)
+  const step = talk === 'done' && skin === 'paper' ? 'clay' : talk === 'done' ? 'train' : talk
+  const hurry = step === 'clay' && !!skip
   const sculpted = events.some(e => e.type === 'sculpture')
   const provisional = useMemo(() => legs == null || props.practice || finished ? undefined : rehearsal(art, id, legs, name),
     [art, id, legs, name, props.practice, finished])
@@ -89,14 +97,18 @@ function Session(props: Props) {
     observer.observe(host)
     resize()
     let raf = 0, last = performance.now(), change = -Infinity, message = ''
-    let binding: Binding | null = null, play = replay(0), lastBeat = '', width = 0
+    let binding: Binding | null = null, play = replay(0), lastBeat = '', width = 0, waiting = Infinity, told = false, drilled = 0, idled = 0
     function draw(now: number) {
       const dt = Math.min(.08, (now - last) / 1000)
       last = now
-      const { practice, events, ready } = latest.current
+      const { practice, events, ready, chat, creature, trained } = latest.current
       const still = reduced.matches, t = now / 1000
       // Keep the moving preview until its replacement has the same skin.
-      const next = final.current && (!preview.current?.clay || final.current.clay) ? final.current : preview.current
+      let next = final.current && (!preview.current?.clay || final.current.clay) ? final.current : preview.current
+      // First the coach has his say, then the clay. The puffed drawing is only for when there will be no clay.
+      if (creature) waiting = Math.min(waiting, t)
+      const over = !!creature && (!creature.skin_url || clayLost(creature) || t - waiting > patience)
+      if (!binding && !practice && ((chat && chat.step !== 'done') || !(next?.clay || over))) next = null
       if (binding !== next) {
         const size = next?.model.r.data.qpos.length ?? 0
         if (size !== width) play = replay(width = size)
@@ -114,6 +126,11 @@ function Session(props: Props) {
       const running = practice && final.current && events.some(e => e.type === 'result')
       if (running && beat.kind === 'wake') beat.kind = 'run'
       const kind = beat.kind
+      // One tumble and one good run, or a short look when there is no recording of this body.
+      if (binding && (kind === 'flop' || kind === 'run')) drilled += dt
+      else if (binding && creature) idled += dt
+      const stuck = !binding && over && chat?.step === 'done' && t - waiting > patience + 5 // no body to show at all
+      if (!told && !practice && (drilled > 7.2 || idled > 4 || stuck)) { told = true; trained?.() }
       const text = ready ? lines[kind] : age < 1.35 ? 'Go, go, go!' :
         binding?.clay && t-change < 1.7 ? 'You turned to clay!' : lines[kind]
       if (message !== text) { say(text); message = text }
@@ -147,7 +164,7 @@ function Session(props: Props) {
     }
   }, [courseId, compact, id])
 
-  return <section className={`camp${compact ? ' camp-small' : ''}`} data-skin={skin} aria-label="Training camp">
+  return <section className={`camp${compact ? ' camp-small' : ''}`} data-skin={skin} data-step={step} aria-label="Training camp">
     <canvas ref={scenery} aria-hidden />
     <canvas ref={stage} aria-label="Your drawing on the treadmill" />
     {provisional && <Recovery key={legs} fallback={null}>
@@ -162,13 +179,18 @@ function Session(props: Props) {
         const n = i - 6
         return <i aria-hidden key={i} data-letter={letter} style={{ transform: `translateY(${n*n*.005}em) rotate(${n*1.6+(i%2?2:-2)}deg)` }}>{letter}</i>
       })}</h1>
-      <div className="camp-tip"><Coach speaking={!!chat} desert={desert} /><span role="status">{notice || (!ready && chat) || line}</span></div>
+      <div className="camp-tip" data-long={(chat?.text?.length ?? 0) > 70 || undefined}><Coach speaking={!!chat} desert={desert} /><span role="status">{notice || (!ready && chat?.text) || (!ready && step === 'guess' ? 'Let me see...' : !ready && step === 'clay' ? 'Now let me squish it into clay!' : line)}</span></div>
       {cheers > 0 && !ready && <div key={cheers} className="camp-hearts" aria-hidden>
         {[-3,-2,-1,1,2,3].map(i => <svg key={i} viewBox="-19 -14 38 30" style={{ left: `${50+i*15}%`, top: `${13*Math.abs(i)}%` }}>
           <path d="M0 13C-33 -5 -10 -20 0 -7C10 -20 33 -5 0 13" stroke="#fff4da" strokeWidth="2" />
         </svg>)}
       </div>}
-      {!ready && <div className="camp-actions">{children ?? <button onClick={() => {
+      {!notice && !ready && !props.practice && skin === 'paper' && !hurry && !!guess?.guesses?.length && <ol className="camp-guess" aria-label="The coach's guesses">
+        {guess.guesses.slice(0, 3).map(g => <li key={g.name}>
+          <b>{g.name}</b><i><i style={{ width: `${Math.round(g.confidence * 100)}%` }} /></i><span>{Math.round(g.confidence * 100)}%</span>
+        </li>)}
+      </ol>}
+      {!ready && (children || hurry || skin !== 'paper') && <div className="camp-actions">{children ?? (hurry ? <button onClick={skip}>Race now</button> : <button onClick={() => {
         tap.current = performance.now()/1000
         cheer(n => n+1)
         sound('confirmation')
@@ -182,7 +204,7 @@ function Session(props: Props) {
             <ellipse cx="36" cy="22" rx="2" ry="9" fill="#a63130" stroke="none"/>
           </g>
         </svg>Cheer!
-      </button>}</div>}
+      </button>)}</div>}
     </>}
   </section>
 }

@@ -68,3 +68,26 @@
 .camp-extras button { pointer-events:auto; min-height:44px; padding:6px 14px; font:18px Patrick,sans-serif; border-radius:22px; color:#173e41; background:#fff4da; text-shadow:none; box-shadow:0 3px #deb789 }
 .camp-card.paper { position:fixed; z-index:4; left:50%; top:50%; transform:translate(-50%,-50%); width:min(92vw,400px); max-height:92dvh; overflow:auto; display:grid; gap:12px; justify-items:center; padding:20px }
 .camp-card button { min-height:44px }
+.camp-guess {
+  position:absolute; left:50%; top:86%; transform:translate(-50%,-50%); width:min(86vw,460px); margin:0; padding:12px 18px; display:grid; gap:8px;
+  list-style:none; background:var(--cream); border-radius:20px; box-shadow:0 5px #deb789,0 10px 14px #11253542;
+  color:#173e41; font:clamp(17px,2.6dvh,24px)/1.15 Patrick,sans-serif
+}
+.camp-guess li { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1.2fr) 3em; align-items:center; gap:10px }
+.camp-guess b { font-weight:400; text-transform:capitalize; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.camp-guess span { text-align:right }
+.camp-guess li > i { height:.75em; border-radius:1em; background:#e5d3a8; overflow:hidden }
+.camp-guess li > i > i { display:block; height:100%; border-radius:1em; background:#ce9a3a }
+.camp-guess li:first-child > :not(i) { font-size:1.2em }
+.camp-tip[data-long] { font-size:clamp(15px,min(4.7vw,2.9dvh),30px) }
+.camp-guess li:first-child > i > i { background:#e2413f }
+@media (prefers-reduced-motion:no-preference) {
+  .camp-guess li > i > i { animation:camp-fill .9s .25s cubic-bezier(.2,.8,.3,1) backwards }
+  .camp-guess li:nth-child(2) > i > i { animation-delay:.6s }
+  .camp-guess li:nth-child(3) > i > i { animation-delay:.95s }
+  [data-step=clay] .camp-sketch { animation:camp-squish .5s alternate infinite ease-in-out }
+  @keyframes camp-fill { from { width:0 } }
+  @keyframes camp-squish { from { scale:1.08 .9; rotate:-7deg } to { scale:.9 1.08; rotate:2deg } }
+}
+@media (min-aspect-ratio:146/100) { .camp-guess { left:auto; right:2.5%; top:50%; transform:translateY(-50%); width:min(29%,400px) } }
+@media (max-height:500px) { .camp-guess { font-size:15px; padding:8px 12px; gap:5px } .camp-guess li { gap:6px } }

@@ -60,11 +60,21 @@ try {
   const shot = async name => {
     if (shots) await page.screenshot({ path: `${root}src/camp/${name}.png` })
   }
-  let mode = 'busy', polls = 0, posts = 0, skins = 0
+  let mode = 'busy', polls = 0, posts = 0, skins = 0, warmed = 0
+  const jokes = ['Four legs, all the same length. Did you use a ruler?', 'I have seen tables with more bounce.']
+  // Every look and step the camp goes through, in order.
+  await page.addInitScript(() => {
+    window.steps = []
+    new MutationObserver(() => {
+      const d = document.querySelector('.camp')?.dataset, now = d && `${d.step}/${d.skin}`
+      if (now && window.steps.at(-1) !== now) window.steps.push(now)
+    }).observe(document, { subtree: true, childList: true, attributes: true })
+  })
   await page.route('**/*', async route => {
     const url = new URL(route.request().url())
     if (url.hostname !== '127.0.0.1') return route.abort()
     if (!url.pathname.startsWith('/mock/')) return route.continue()
+    if (url.pathname === '/mock/warm') { warmed++; return route.fulfill({ json: { ok: true } }) }
     if (url.pathname === '/mock/creatures') {
       posts++
       if (mode === 'busy') return route.fulfill({ status: 429, body: 'GPU limit 123' })
@@ -72,9 +82,9 @@ try {
     }
     if (url.pathname === '/mock/creatures/mine') {
       if (mode === 'failed') return route.fulfill({ json: { events: [], done: true, creature: null } })
-      if (!polls++) return route.fulfill({ json: { events: [events[0], { i: 3, type: 'sculpture' }, dive], done: false, creature: null } })
+      if (!polls++) return route.fulfill({ json: { events: [events[0], { i: 1, t: 1, type: 'roast', text: jokes[0] }, { i: 2, t: 1, type: 'roast', text: jokes[1] }, ...(mode === 'broken' ? [] : [{ i: 3, type: 'sculpture' }]), dive], done: false, creature: null } })
       if (mode === 'wait') return route.fulfill({ json: { events: [], done: false, creature: null } })
-      return route.fulfill({ json: { events: [best], done: true, creature: { ...creature, id: 'mine', skin_url: '/skins/mine.glb' } } })
+      return route.fulfill({ json: { events: [best], done: true, creature: { ...creature, id: 'mine', skin_url: mode === 'broken' ? null : '/skins/mine.glb' } } })
     }
     if (url.pathname === '/mock/skins/mine.glb') {
       if (!skins++) return route.fulfill({ status: 202 })
@@ -94,17 +104,29 @@ try {
   assert.equal(posts, 2)
   mode = 'wait'
   await page.goto('/camp.html?live')
-  await page.locator('[data-skin="doodle"][data-beat="flop"]').waitFor()
+  await page.locator('.camp-guess').getByText(`${Math.round(events[0].data.guesses[0].confidence * 100)}%`).first().waitFor()
+  assert.equal(await at('Cheer!').count(), 0)
+  await page.waitForTimeout(1300)
+  await shot('camp-guess')
+  for (const joke of jokes) await page.locator('.camp-tip').getByText(joke).waitFor()
+  await shot('camp-roast')
+  await page.locator('[data-skin="clay"][data-beat="flop"]').waitFor()
   await at('Cheer!').click()
   await page.getByText('Go, go, go!').waitFor()
   await shot('camp-cheer')
-  await page.locator('[data-skin="clay"]').waitFor()
   assert.equal(skins, 2)
   await page.locator('[data-beat="run"]').waitFor()
   mode = 'done'
   await page.locator('[data-skin="clay"][data-beat="walk"]').waitFor()
   await at('Start race').waitFor()
   assert.equal(posts, 3)
+  const steps = await page.evaluate(() => window.steps)
+  assert.deepEqual(steps.filter(s => !/^clay\//.test(s)), ['guess/paper', 'roast/paper', 'train/clay'], steps.join(' '))
+  mode = 'broken'; polls = 0
+  await page.goto('/camp.html?live')
+  await page.locator('[data-skin="doodle"][data-step="train"]').waitFor({ timeout: 25000 }) // no clay will come: the drawing trains
+  await at('Start race').waitFor({ timeout: 25000 })
+  assert.equal(posts, 4); posts = 3
   console.log('Limit, failed training, ready-made fallback, flop, cheer, late clay, run, walk and missing rivals OK')
 
   if (shots) {

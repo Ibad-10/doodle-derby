@@ -23,6 +23,13 @@ function source(c: Creature) {
   return { url, entry }
 }
 
+/** There will be no sculpture: it failed, or it took too long. */
+export function clayLost(c: Creature) {
+  if (saved.has(c)) return false
+  const item = source(c)
+  return !item || (!item.entry.bytes && Date.now() >= item.entry.end)
+}
+
 // The workshop and countdown share a deadline and bytes, never a live rig or material.
 export function pollClay(c: Creature, ready?: (bytes: ArrayBuffer) => void, r?: Racer) {
   const local=saved.get(c)

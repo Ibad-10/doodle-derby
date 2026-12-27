@@ -396,6 +396,8 @@ export function Workshop({ course, art, live, ready, demo }: {
   const [attempt, again] = useState(0)
   const [backup, choose] = useState(false)
   const [departing, depart] = useState(false)
+  const [seen, see] = useState('') // the animal whose training was shown
+  const [walked, walk] = useState('')
   const resume = useRef<Book | undefined>(undefined)
   const [legs, correct] = useState<number>()
   const [card, open] = useState<'voice' | 'legs'>()
@@ -438,15 +440,20 @@ export function Workshop({ course, art, live, ready, demo }: {
   }, [book, course.id])
   // The race waits only while the player is recording a voice or counting legs.
   useEffect(() => {
-    if (book.team.length !== 4 || card) return
+    if (book.team.length !== 4 || card || (!book.demo && walked !== book.id)) return
     if (recording.current) (book.team[0].call ??= {}).recorded = recording.current
     ready(book)
-  }, [book, card, ready])
+  }, [book, card, ready, walked])
 
   const problem = [...book.events].reverse().find(e => e.i <= -2)?.i
   const notice = problem === -2 ? 'Still warming up!' : problem === -4 ? 'Camp is full right now.' :
     problem === -5 ? "Training didn't work out." : problem === -3 ? 'We lost the coach!' : undefined
-  const leaving = !notice && (departing || (!book.demo && !!book.team[0]) || book.events.some(e => e.type === 'gears'))
+  const leaving = !notice && (departing || (book.demo ? book.events.some(e => e.type === 'gears') : book.team.length === 4 && seen === book.id))
+  useEffect(() => {
+    if (!leaving || book.demo) return
+    const timer = setTimeout(() => walk(book.id), 2200) // the walk to the start line
+    return () => clearTimeout(timer)
+  }, [leaving, book.demo, book.id])
   function retryCamp() {
     resume.current = live && book.id && !book.demo && problem !== -5
       ? { ...book, events: book.events.filter(e => e.i >= 0) } : undefined
@@ -459,7 +466,8 @@ export function Workshop({ course, art, live, ready, demo }: {
   useEffect(() => { if (card) cancelSpeech() }, [card]) // the microphone would hear him
   const count = book.demo ? undefined : legs ?? book.events.find(e => e.type === 'guess')?.data?.legs
   return <><Camp key={attempt} id={book.id} art={art} creature={book.team[0]} events={book.events}
-    courseId={setting(course)} practice={book.demo} ready={leaving} notice={notice} chat={chat}>
+    courseId={setting(course)} practice={book.demo} ready={leaving} notice={notice} chat={chat} trained={() => see(book.id)}
+    skip={!book.demo && book.team.length === 4 ? () => { see(book.id); walk(book.id) } : undefined}>
     {notice ? <>
       <button onClick={() => { choose(true); again(n => n + 1) }}>Race a ready-made animal</button>
       {problem !== -4 && <button onClick={retryCamp}>{problem === -2 ? 'Keep trying' : 'Try again'}</button>}

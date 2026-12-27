@@ -174,6 +174,8 @@ function App() {
       }).catch(goHome)
     }
   }, [])
+  // A cold sculptor needs 25 to 85 s, about as long as drawing takes. Rooms wake it themselves.
+  useEffect(() => { if (page === 'draw' && api) void request(api + '/warm', { kind: 'clay' }).catch(() => {}) }, [page])
   useEffect(() => {
     if (page === 'draw' || (page === 'party' && room.scene !== 'guess')) preloadTrack()
   }, [page, room])

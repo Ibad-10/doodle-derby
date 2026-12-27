@@ -101,7 +101,8 @@ function Round({ client, snapshot, feed, react, guess, home, corner }: Props & {
   const [art, keep] = useState<Art>(), [training, learn] = useState<Training>(), [answer, name] = useState<string>()
   const sent = useRef(false), gaveUp = useRef(false), typed = useRef('')
   const stop = useRef<AbortController>(null)
-  const chat = useChat({ id: training?.id ?? '', events: training?.events ?? [], practice: !!training?.id.startsWith('practice-') })
+  const chat = useChat({ id: training?.id ?? '', events: training?.events ?? [], practice: !!training?.id.startsWith('practice-'),
+    paused: !me?.drawn && answer === undefined }) // the artist is still typing its name
   const now = () => client.now()
   function start(a: Art, resume?: string) {
     keep(a)
