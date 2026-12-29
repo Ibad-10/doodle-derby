@@ -157,7 +157,7 @@ The coach's instructions include notes taken from 504 earlier training jobs on o
 - A car gets short legs. Wheels would make every track the same.
 - Race times come from the browser. The server rejects impossible ones, but it cannot prove the rest.
 - There are daily and hourly limits on training and voices, because the game is public. The voice only reads lines the game or its coach wrote (`web/src/lines.json` holds the fixed ones).
-- A leaderboard time needs a race that lasted at least that long on the server's clock, and each race counts once. The race itself runs in the browser, so a determined cheat can still shave seconds off, down to a floor set by the creature's trained speed.
+- A leaderboard time needs a race that lasted at least that long on the server's clock, and each race counts once. The race itself runs in the browser, so a determined cheat can still shave seconds off, down to a floor set by the creature's trained speed and the length of the road.
 
 ## Run it yourself
 
