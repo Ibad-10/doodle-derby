@@ -380,6 +380,11 @@ def script(lines, names, extra=()):
     return {line(t.replace("{guess}", n), 200) for t in fixed for n in (names if "{guess}" in t else [""])} | {line(t, 200) for t in extra}
 
 
+# Seconds nobody can beat in the race of the day. Its road is at least 84 m (web/src/course/mix.js), while the track in a
+# creature's file is the 26 to 32 m training one. A sprint tops out near 5 m/s (web/src/sim.js); this allows 5.6 for jumps and slides.
+DAY_FLOOR = 84 / 5.6
+
+
 def fastest(creature):
     """A time no honest race can beat: trained speed on each surface, with room for sprinting and slides."""
     speed = {g["world"]: max(0.5, g["distance"] / 4) for g in creature["gears"]}

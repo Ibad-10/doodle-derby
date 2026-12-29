@@ -137,5 +137,6 @@ def test_the_race_of_the_day_has_its_own_board_and_a_list_of_winners(api):
     assert race(now - 1, 30).status_code == 200, "a race that began before midnight"
     assert race(now - 2, 30).status_code == race(now + 1, 30).status_code == 400
     assert race(now, 30, ground(now + 1)).status_code == 400, "trained for another course"
+    assert race(now, 14).status_code == 400, "nobody runs an 84 m road in 14 s, however short the training track was"
     assert web.get(f"/leaderboard?day={now - 5}").status_code == 400
     assert not web.get(f"/leaderboard?riddle_id={json.loads(turns)[now % 6]}").json(), "the old boards stay apart"

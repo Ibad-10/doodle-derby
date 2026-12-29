@@ -366,12 +366,13 @@ def web():
             raise HTTPException(400, "that is not the race of the day")
         key = f"board:{rid}" if day is None else f"board:day:{day}"
         # The race runs in the browser, so times are claims. A claim needs a race that lasted at least that long on our clock,
-        # counts once, and cannot beat the creature's trained speed. A patient cheat can still shave time off above that floor.
+        # counts once, and cannot beat the creature's trained speed or the length of the day's road. A patient cheat can still shave time off above that floor.
         try:
             began = store.pop(f"{id}:race")
         except KeyError:
             raise HTTPException(409, "start a race first")
-        if not coach.fastest(creature) < time_ < min(600, time.time() - began + 5):  # 5 s: the start call can be slow to arrive
+        floor = max(coach.fastest(creature), 0 if day is None else coach.DAY_FLOOR)
+        if not floor < time_ < min(600, time.time() - began + 5):  # 5 s: the start call can be slow to arrive
             raise HTTPException(400, "that time is not possible")
         # ponytail: read-then-write can lose a score if two arrive together; fine for a friendly board
         board, row = coach.add_score(store.get(key, []), creature, round(time_, 2), falls)
