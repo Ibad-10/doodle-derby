@@ -30,6 +30,18 @@ assert.equal(judge('bat', 'cat'), 'wrong')
 assert.equal(judge('dog', 'horse'), 'wrong')
 assert.equal(judge('', 'horse'), 'wrong')
 
+// Names in any alphabet can be guessed; an emoji has no letters, so nothing matches it.
+assert.equal(judge('Кошка!', 'кошка'), 'right')
+assert.equal(judge('γάτα', 'γατα'), 'right')
+assert.equal(judge('猫', '猫'), 'right')
+assert.equal(judge('बिल्ली', 'बिल्ली'), 'right')
+assert.equal(judge('собака', 'кошка'), 'wrong')
+assert.equal(judge('🐱', '🐱'), 'wrong')
+// Some emoji carry an invisible mark, which must not count as a word.
+assert.equal(judge('cat', 'cat \u2764\ufe0f'), 'right')
+assert.equal(judge('cat\u2764\ufe0f', 'cat'), 'right')
+assert.equal(judge('\u2764\ufe0f', '\u2600\ufe0f'), 'wrong')
+
 assert.equal(levelOf(1), 'easy')
 assert.equal(levelOf(0.75), 'easy')
 assert.equal(levelOf(0.749), 'medium')

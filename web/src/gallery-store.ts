@@ -1,9 +1,10 @@
 import type { Creature } from './game'
 import { connect, currentPlayer, logOut, restorePlayer } from './player'
+import { KEPT, mergeResults, type Result } from './history'
 
 // A guest's shelf stays in this browser. A player's shelf is also copied to their account.
 // Every call resolves quietly when storage is blocked or full.
-export type Result = { track: string; time: number; place: number; at?: number }
+export type { Result }
 export type Extra = {
   riddle?: string
   guess?: string
@@ -173,7 +174,7 @@ export function addResult(id: string, { track, time, place }: Result) {
   return serial(async () => {
     if (!Number.isFinite(time) || !Number.isFinite(place)) return
     await update(id, (item) => {
-      item.results = [...item.results, { track: String(track), time, place, at: Date.now() }].slice(-60)
+      item.results = [...item.results, { track: String(track), time, place, at: Date.now() }].slice(-KEPT)
       item.unsent = true
     })
     void send()
@@ -220,15 +221,21 @@ async function upload(owner: string, item: Saved) {
     const { error } = await db.storage.from('clay').upload(clay(owner, item.id), file, { upsert: true })
     if (error) throw error
   }
+  // Another device may have raced this creature since our last sync: add to the account's races, never replace them.
+  const { data: row, error: unread } = await db
+    .from('creatures').select('data,has_glb').eq('user_id', owner).eq('id', item.id).maybeSingle()
+  if (unread) throw unread
+  const results = mergeResults((row?.data as Saved | undefined)?.results ?? [], item.results)
   const { error } = await db.from('creatures').upsert({
     user_id: owner,
     id: item.id,
-    data,
-    has_glb: !!glb,
+    data: { ...data, results },
+    has_glb: !!glb || !!row?.has_glb,
     saved: new Date(item.saved).toISOString(),
     updated: new Date().toISOString(),
   })
   if (error) throw error
+  return results
 }
 
 /** Sends everything the account does not have yet. Returns false when something is still waiting. */
@@ -239,12 +246,13 @@ async function sendAll() {
   for (const item of await listCreatures()) {
     if (!item.unsent || currentPlayer()?.id !== owner) continue
     try {
-      await upload(owner, item)
+      const results = await upload(owner, item)
       await serial(async () => {
         const now = await get(item.id)
         // A race that finished during the upload stays marked and goes out next time.
-        if (!now || now.results.length !== item.results.length || now.glb?.size !== item.glb?.size) return
+        if (!now || now.results.at(-1)?.at !== item.results.at(-1)?.at || now.glb?.size !== item.glb?.size) return
         delete now.unsent
+        now.results = results
         await put(now)
       })
     } catch {

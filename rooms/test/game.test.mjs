@@ -190,6 +190,20 @@ test('a drawing nobody could train still gets guessed, and its artist drives a b
   assert.ok([t.game.s.show.artist, ...t.game.s.queue].includes(t.ids[0]))
 })
 
+test('a doodle named in another alphabet can be guessed; one named with an emoji is not shown', () => {
+  const t = friends(2)
+  t.say(t.ids[0], { t: 'start' })
+  t.wait(TIMES.riddle)
+  t.say(t.ids[0], { t: 'drawn', creatureId: hex(1), answer: 'кошка', strokes: ink })
+  t.say(t.ids[1], { t: 'drawn', creatureId: hex(2), answer: '🐱', strokes: ink })
+  assert.equal(t.game.s.seats.find((x) => x.id === t.ids[1]).answer, undefined)
+  for (let i = 0; i < 400 && t.game.s.show?.artist !== t.ids[0]; i++) t.wait(500)
+  assert.equal(t.game.s.show.artist, t.ids[0])
+  t.wait(Math.max(0, t.game.s.show.startsAt - t.now()))
+  t.say(t.ids[1], { t: 'guess', text: 'Кошка' })
+  assert.deepEqual(t.game.s.show.solved, [t.ids[1]])
+})
+
 test('reveal: timing, points, no answer leaks', () => {
   for (let seed = 1; seed <= 25; seed++) {
     const t = friends(1 + (seed % 5), seed)
