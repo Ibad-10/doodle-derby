@@ -37,6 +37,10 @@ assert.equal(judge('猫', '猫'), 'right')
 assert.equal(judge('बिल्ली', 'बिल्ली'), 'right')
 assert.equal(judge('собака', 'кошка'), 'wrong')
 assert.equal(judge('🐱', '🐱'), 'wrong')
+// Some emoji carry an invisible mark, which must not count as a word.
+assert.equal(judge('cat', 'cat \u2764\ufe0f'), 'right')
+assert.equal(judge('cat\u2764\ufe0f', 'cat'), 'right')
+assert.equal(judge('\u2764\ufe0f', '\u2600\ufe0f'), 'wrong')
 
 assert.equal(levelOf(1), 'easy')
 assert.equal(levelOf(0.75), 'easy')

@@ -9,7 +9,8 @@ function fold(text: string) {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/&/g, ' and ')
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ') // any alphabet; marks too, because they are vowels in Hindi or Thai
+    // Any alphabet. Marks stay after a letter, where they are vowels in Hindi or Thai, but not after an emoji like ❤️.
+    .replace(/[^\p{L}\p{M}\p{N}]+\p{M}*|^\p{M}+/gu, ' ')
     .trim()
 }
 

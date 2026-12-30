@@ -250,7 +250,7 @@ async function sendAll() {
       await serial(async () => {
         const now = await get(item.id)
         // A race that finished during the upload stays marked and goes out next time.
-        if (!now || now.results.length !== item.results.length || now.glb?.size !== item.glb?.size) return
+        if (!now || now.results.at(-1)?.at !== item.results.at(-1)?.at || now.glb?.size !== item.glb?.size) return
         delete now.unsent
         now.results = results
         await put(now)
