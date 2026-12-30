@@ -451,7 +451,7 @@ export class Game {
     seat.creatureId = m.creatureId || undefined
     seat.own = !!m.creatureId // '' = this drawing could not be trained; it is still guessed
     const answer = clean(m.answer, 24)
-    seat.answer = answer && !rude(answer) ? answer : undefined
+    seat.answer = letters(answer) && !rude(answer) ? answer : undefined // an emoji alone cannot be guessed
     this.strokes[seat.id] = strokes
   }
 

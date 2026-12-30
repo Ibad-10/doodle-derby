@@ -9,7 +9,7 @@ function fold(text: string) {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ') // any alphabet; marks too, because they are vowels in Hindi or Thai
     .trim()
 }
 

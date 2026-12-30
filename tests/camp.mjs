@@ -60,7 +60,7 @@ try {
   const shot = async name => {
     if (shots) await page.screenshot({ path: `${root}src/camp/${name}.png` })
   }
-  let mode = 'busy', polls = 0, posts = 0, skins = 0, warmed = 0
+  let asked, mode = 'busy', polls = 0, posts = 0, skins = 0, warmed = 0
   const jokes = ['Four legs, all the same length. Did you use a ruler?', 'I have seen tables with more bounce.']
   // Every look and step the camp goes through, in order.
   await page.addInitScript(() => {
@@ -77,10 +77,13 @@ try {
     if (url.pathname === '/mock/warm') { warmed++; return route.fulfill({ json: { ok: true } }) }
     if (url.pathname === '/mock/creatures') {
       posts++
+      asked = route.request().postDataJSON()
       if (mode === 'busy') return route.fulfill({ status: 429, body: 'GPU limit 123' })
       return route.fulfill({ json: { id: 'mine' } })
     }
     if (url.pathname === '/mock/creatures/mine') {
+      if (mode === 'lost') return route.fulfill({ status: 500 })
+      if (mode === 'found') return route.fulfill({ json: { events: [{ ...events[0], data: { ...events[0].data, legs: 4 } }], done: false, creature: null } })
       if (mode === 'failed') return route.fulfill({ json: { events: [], done: true, creature: null } })
       if (!polls++) return route.fulfill({ json: { events: [events[0], { i: 1, t: 1, type: 'roast', text: jokes[0] }, { i: 2, t: 1, type: 'roast', text: jokes[1] }, ...(mode === 'broken' ? [] : [{ i: 3, type: 'sculpture' }]), dive], done: false, creature: null } })
       if (mode === 'wait') return route.fulfill({ json: { events: [], done: false, creature: null } })
@@ -127,6 +130,18 @@ try {
   await page.locator('[data-skin="doodle"][data-step="train"]').waitFor({ timeout: 25000 }) // no clay will come: the drawing trains
   await at('Start race').waitFor({ timeout: 25000 })
   assert.equal(posts, 4); posts = 3
+  // After a lost connection, correcting the legs still trains a new body.
+  mode = 'lost'
+  await page.goto('/camp.html?live')
+  await at('Try again').waitFor({ timeout: 30000 })
+  mode = 'found'
+  await at('Try again').click()
+  await at('4 legs?').click()
+  await at('One fewer leg').click()
+  await at('Fix it').click()
+  await page.waitForTimeout(1500)
+  assert.equal(asked.legs, 3)
+  posts = 3
   console.log('Limit, failed training, ready-made fallback, flop, cheer, late clay, run, walk and missing rivals OK')
 
   if (shots) {

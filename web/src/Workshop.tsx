@@ -479,7 +479,7 @@ export function Workshop({ course, art, live, ready, demo }: {
   </nav>}
   {card && <div className="camp-card paper">
     {card === 'voice' ? <VoiceNote keep={clip => { recording.current = clip }} />
-      : <Correction count={count ?? 0} fix={n => { open(undefined); correct(n); set({ events: [], team: [], id: '', demo: false }) }} />}
+      : <Correction count={count ?? 0} fix={n => { open(undefined); resume.current = undefined; correct(n); set({ events: [], team: [], id: '', demo: false }) }} />}
     <button onClick={() => open(undefined)}>Done</button>
   </div>}
   </>
